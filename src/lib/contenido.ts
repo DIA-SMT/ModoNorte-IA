@@ -133,8 +133,8 @@ export const HITOS: Hito[] = [
     },
     epoca: "presente",
     motivo: "andamio",
-    foto: "/mercado/historia/2023-torre-reloj.webp",
-    pie: "La torre restaurada, con el reloj en hora · Prensa SMT",
+    foto: "/mercado/historia/2023-fachada-restaurada.webp",
+    pie: "La fachada restaurada, con el reloj en hora · AyC Revista",
   },
   {
     anio: "2026",

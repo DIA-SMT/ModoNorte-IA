@@ -82,7 +82,7 @@ export function NuevoMercado() {
           <Revelar modo="cortina">
             <figure className="grano relative aspect-[4/5] overflow-hidden rounded-sm bg-papel-200">
               <Image
-                src="/mercado/reloj-sepia.webp"
+                src="/mercado/esquina-noche-sepia.webp"
                 alt=""
                 fill
                 sizes="(min-width: 1024px) 40vw, 100vw"
@@ -92,8 +92,8 @@ export function NuevoMercado() {
                 }}
               />
               <Image
-                src="/mercado/reloj.webp"
-                alt="La torre del reloj del Mercado del Norte, restaurada"
+                src="/mercado/esquina-noche.webp"
+                alt="La esquina del Mercado del Norte iluminada de noche, con el reloj encendido"
                 fill
                 sizes="(min-width: 1024px) 40vw, 100vw"
                 className="object-cover"
@@ -111,7 +111,7 @@ export function NuevoMercado() {
             </figure>
           </Revelar>
           <p className="mt-3 text-[0.65rem] tracking-wider text-slate-400">
-            Foto: Prensa — Municipalidad de San Miguel de Tucumán
+            Foto: AyC Revista
           </p>
         </div>
 
