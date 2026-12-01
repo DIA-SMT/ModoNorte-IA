@@ -5,27 +5,16 @@ import { useProgreso } from "@/components/movimiento/progreso";
 const TEXTO =
   "Hay lugares que no se visitan: se heredan. El olor a pan y a especias, el piso de mosaico, la pizza comida de parado, el reloj de la esquina marcando que ya era hora de volver a casa. El Mercado del Norte es de esos lugares. Y vuelve.";
 
-const RUBROS = [
-  "Fiambrerías",
-  "Pastas frescas",
-  "Empanadas",
-  "Verdulerías",
-  "Pizza de parado",
-  "Humitas y tamales",
-  "Especias",
-  "Carnicerías",
-];
-
 /**
  * Un párrafo grande que se va «encendiendo» palabra por palabra a medida que
- * pasa por la pantalla, y debajo una cinta con los rubros de siempre.
+ * pasa por la pantalla.
  */
 export function Manifiesto() {
   const ref = useProgreso<HTMLDivElement>("atravesar");
   const palabras = TEXTO.split(" ");
 
   return (
-    <section className="relative overflow-hidden bg-tinta-950 pt-28 text-white sm:pt-40">
+    <section className="relative overflow-hidden bg-tinta-950 py-28 text-white sm:py-40">
       <div ref={ref} className="mx-auto max-w-5xl px-5 sm:px-8">
         <p className="titulo text-[clamp(1.6rem,3.7vw,3.1rem)] leading-[1.28] font-medium">
           {palabras.map((palabra, i) => (
@@ -44,23 +33,6 @@ export function Manifiesto() {
             </span>
           ))}
         </p>
-      </div>
-
-      <div
-        aria-hidden="true"
-        className="mt-24 flex overflow-hidden border-y border-white/10 py-6 sm:mt-32"
-      >
-        <div className="flex w-max shrink-0 animate-[cinta_40s_linear_infinite] items-center">
-          {[...RUBROS, ...RUBROS].map((rubro, i) => (
-            <span
-              key={i}
-              className="titulo flex items-center gap-10 pr-10 text-4xl whitespace-nowrap text-white/30 italic sm:text-5xl"
-            >
-              {rubro}
-              <span className="size-2 rotate-45 bg-acento-400" />
-            </span>
-          ))}
-        </div>
       </div>
     </section>
   );
