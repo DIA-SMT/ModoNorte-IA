@@ -1,0 +1,42 @@
+﻿# dependencias
+/node_modules
+/.pnp
+.pnp.*
+
+# build
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+
+# entorno
+.env
+.env.local
+.env*.local
+
+# padrón de Feria Digital: datos personales de unas mil personas. El extractor
+# ya se niega a escribirlo adentro de un repositorio; esto es la segunda red,
+# por si alguien lo copia acá a mano o importa un export dejado en la raíz.
+padron*.json
+*.reporte.json
+
+# testing / logs
+/coverage
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# editores y sistema operativo
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+
+# vercel
+.vercel
+
+# material descargado sin procesar
+/descargas
