@@ -33,7 +33,8 @@ Todas en `public/mercado/`. Los originales sin procesar no se versionan.
 
 | Archivo | Qué muestra | Tomada de | Titular |
 |---|---|---|---|
-| `esquina-aerea`, `reloj`, `reloj-sepia`, `historia/2005-techo`, `historia/2023-reloj`, `historia/2026-esquina` | Vista aérea de la esquina (2026) y recortes | Nota oficial de reapertura, comunicacionsmt.gob.ar | Prensa — Municipalidad de SMT |
+| `esquina-aerea`, `reloj`, `reloj-sepia`, `historia/2005-techo`, `historia/2023-torre-reloj` | Vista aérea de la esquina (2026) y recortes | Nota oficial de reapertura, comunicacionsmt.gob.ar | Prensa — Municipalidad de SMT |
+| `historia/2026-interior-lucarna` | La planta alta con la lucarna y las columnas-árbol, durante la recorrida del 26/5/2026 | Nota oficial «Con locales, patio de comidas y tecnología moderna…», comunicacionsmt.gob.ar | Prensa — Municipalidad de SMT |
 | `historia/1860-carretas` | Carretas en el mercado (ilustración coloreada) | La Gaceta, 14/3/2021 | Archivo La Gaceta, autor sin identificar |
 | `historia/1880-viejo-mercado` | Interior del viejo mercado, antes de 1938 | La Gaceta, 1/2/2021 | Archivo La Gaceta |
 | `historia/1900-calle-maipu` | Postal «Tucumán, calle Maipú» con el mercado almenado | La Gaceta, 14/3/2021 | Postal de época |

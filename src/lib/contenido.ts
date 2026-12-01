@@ -133,8 +133,8 @@ export const HITOS: Hito[] = [
     },
     epoca: "presente",
     motivo: "andamio",
-    foto: "/mercado/historia/2023-reloj.webp",
-    pie: "El reloj restaurado · Prensa SMT",
+    foto: "/mercado/historia/2023-torre-reloj.webp",
+    pie: "La torre restaurada, con el reloj en hora · Prensa SMT",
   },
   {
     anio: "2026",
@@ -144,8 +144,8 @@ export const HITOS: Hito[] = [
       "Ochenta y siete años después de aquel diciembre, el Mercado del Norte vuelve a recibir a los tucumanos, con su historia intacta y una vida nueva adentro.",
     epoca: "presente",
     motivo: "sol",
-    foto: "/mercado/historia/2026-esquina.webp",
-    pie: "La esquina, hoy · Prensa SMT",
+    foto: "/mercado/historia/2026-interior-lucarna.webp",
+    pie: "La planta alta bajo la nueva lucarna, mayo de 2026 · Prensa SMT",
   },
 ];
 
