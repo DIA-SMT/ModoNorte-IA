@@ -81,7 +81,12 @@ function Lamina({ hito, indice }: { hito: Hito; indice: number }) {
   return (
     <div
       className={cn(
-        "grano group/lamina relative aspect-[3/2] overflow-hidden rounded-sm",
+        // En escritorio el alto de la foto sale del alto de la pantalla: el
+        // álbum queda fijo entre el encabezado y el riel de años, y con un
+        // alto fijo las láminas se metían debajo del encabezado en pantallas
+        // bajas. Los 38.5rem son lo que ocupa todo lo demás (encabezado, año,
+        // título, texto, cita y riel).
+        "grano group/lamina relative aspect-[3/2] overflow-hidden rounded-sm lg:aspect-auto lg:h-[clamp(8rem,calc(100vh-38.5rem),16.6rem)]",
         memoria
           ? "bg-papel-200 text-papel-800"
           : "bg-linear-to-br from-municipal-600 to-tinta-900 text-white",
@@ -307,7 +312,7 @@ export function LineaDeTiempo() {
         style={{ height: `${HITOS.length * 62}vh` }}
       >
         <div
-          className="sticky top-0 flex h-screen flex-col justify-center overflow-hidden pt-16 pb-20"
+          className="sticky top-0 flex h-screen flex-col justify-center overflow-hidden pt-[5.5rem] pb-24"
           style={{
             background:
               "color-mix(in oklab, var(--color-papel-50) calc(var(--p, 0) * 100%), var(--color-papel-200))",
