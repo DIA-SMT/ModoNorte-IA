@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { RUBROS as RUBROS_DE_EJEMPLO } from "@/lib/ejemplos";
-import { opcionesDe, PLANTAS, RUBROS } from "@/lib/etiquetas";
+import {
+  opcionesDe,
+  PLANTAS,
+  RUBROS,
+  ubicacionDeLocal,
+} from "@/lib/etiquetas";
 
 describe("etiquetas de los rubros", () => {
   it("se escriben igual que en las páginas de presentación", () => {
@@ -23,5 +28,20 @@ describe("opcionesDe", () => {
       { valor: "BAJA", etiqueta: "Planta baja" },
       { valor: "ALTA", etiqueta: "Planta alta" },
     ]);
+  });
+});
+
+describe("ubicacionDeLocal", () => {
+  it("antepone «Local» a un número de puesto", () => {
+    expect(ubicacionDeLocal("BAJA", "12")).toBe("Planta baja · Local 12");
+    expect(ubicacionDeLocal("ALTA", " 04 ")).toBe("Planta alta · Local 04");
+  });
+
+  it("deja como está un puesto que ya dice qué es", () => {
+    expect(ubicacionDeLocal("ALTA", "Isla 3")).toBe("Planta alta · Isla 3");
+  });
+
+  it("sin número queda sólo la planta", () => {
+    expect(ubicacionDeLocal("BAJA", "  ")).toBe("Planta baja");
   });
 });

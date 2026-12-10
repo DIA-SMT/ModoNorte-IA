@@ -14,6 +14,7 @@ const COLUMNAS = [
     titulo: "MODO NORTE+",
     enlaces: [
       { href: "/beneficios", texto: "Beneficios" },
+      { href: "/locales", texto: "Locales" },
       { href: "/negocios", texto: "Negocios" },
       { href: "/datos", texto: "Datos" },
     ],

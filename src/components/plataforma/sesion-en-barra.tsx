@@ -1,0 +1,85 @@
+import Link from "next/link";
+
+import { cerrarSesion } from "@/actions/auth";
+import { destinoSegunRol, RUTA_INGRESO } from "@/lib/destinos";
+import type { SesionApp } from "@/lib/session";
+
+interface Props {
+  /** Lo que devolvió `obtenerSesion()` en la página. */
+  sesion: SesionApp | null;
+  /** La ruta actual, con sus filtros: a donde volver después de ingresar. */
+  volverA: string;
+}
+
+const ENLACE =
+  "rounded-full px-3 py-2 font-medium whitespace-nowrap transition-colors duration-300";
+
+/**
+ * A dónde va el enlace «a lo tuyo» de cada quien.
+ *
+ * Para la administración y el comerciante es su panel. Para el vecino,
+ * `destinoSegunRol` da `/beneficios` —que es donde ya está—, así que su enlace
+ * va a sus cupones.
+ */
+function zonaDe(sesion: SesionApp): { href: string; texto: string } {
+  if (sesion.rol === "VECINO") {
+    return { href: "/mis-cupones", texto: "Mis cupones" };
+  }
+  return {
+    href: destinoSegunRol(sesion.rol),
+    texto: sesion.rol === "ADMIN" ? "Administración" : "Mi local",
+  };
+}
+
+/**
+ * El lado derecho de la barra de secciones: «Ingresar», o quién está y cómo
+ * salir.
+ *
+ * No lee la sesión: la recibe. Lo montan sólo las páginas que ya son dinámicas
+ * (`/beneficios`, `/locales` y sus detalles), que la leen una vez y la pasan
+ * acá y a donde más la necesiten. Ver la nota en `CascaronPlataforma`.
+ *
+ * «Salir» es un formulario con una Server Action y no un enlace: cerrar sesión
+ * cambia estado, y un GET que cambia estado lo dispara cualquier página ajena
+ * con una imagen. Anda sin JavaScript.
+ */
+export function SesionEnBarra({ sesion, volverA }: Props) {
+  if (!sesion) {
+    return (
+      <Link
+        href={`${RUTA_INGRESO}?volverA=${encodeURIComponent(volverA)}`}
+        className={`${ENLACE} bg-tinta-900 px-4 text-white hover:bg-municipal-500`}
+      >
+        Ingresar
+      </Link>
+    );
+  }
+
+  const zona = zonaDe(sesion);
+  // «María Laura Pérez» → «María». Si el nombre viniera vacío, no se saluda.
+  const nombreDePila = sesion.nombre.trim().split(/\s+/)[0];
+
+  return (
+    <>
+      {nombreDePila && (
+        <span className="hidden max-w-[10rem] truncate text-slate-500 md:inline">
+          Hola, <span className="font-medium text-tinta-900">{nombreDePila}</span>
+        </span>
+      )}
+      <Link
+        href={zona.href}
+        className={`${ENLACE} text-municipal-600 hover:bg-municipal-50 hover:text-municipal-700`}
+      >
+        {zona.texto}
+      </Link>
+      <form action={cerrarSesion}>
+        <button
+          type="submit"
+          className={`${ENLACE} cursor-pointer text-slate-500 hover:bg-tinta-900/5 hover:text-tinta-900`}
+        >
+          Salir
+        </button>
+      </form>
+    </>
+  );
+}

@@ -42,6 +42,7 @@ const HERRAMIENTAS = [
 export default function Negocios() {
   return (
     <MarcoPlataforma
+      seccion="negocios"
       volanta="MODO NORTE+ Negocios · Para comerciantes"
       titulo="Tecnología para crecer"
       enfasis={["crecer"]}

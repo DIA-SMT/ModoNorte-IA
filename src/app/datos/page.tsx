@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: "MODO NORTE+ Datos" };
 export default function Datos() {
   return (
     <MarcoPlataforma
+      seccion="datos"
       volanta="MODO NORTE+ Datos · Para la gestión municipal"
       titulo="El pulso del Mercado, en números"
       enfasis={["pulso"]}

@@ -115,3 +115,16 @@ export function opcionesDe<Clave extends string>(
     etiqueta: etiquetas[valor],
   }));
 }
+
+/**
+ * Dónde está un local dentro del edificio: «Planta baja · Local 12».
+ *
+ * `numeroLocal` es texto libre porque no todos los puestos son un número
+ * («Isla 3»). Cuando empieza con un dígito se le antepone «Local»; cuando no,
+ * ya dice qué es y se deja como está, para no escribir «Local Isla 3».
+ */
+export function ubicacionDeLocal(planta: Planta, numeroLocal: string): string {
+  const numero = numeroLocal.trim();
+  if (!numero) return PLANTAS[planta];
+  return `${PLANTAS[planta]} · ${/^\d/.test(numero) ? `Local ${numero}` : numero}`;
+}

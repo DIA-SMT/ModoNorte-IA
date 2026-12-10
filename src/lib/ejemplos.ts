@@ -3,7 +3,15 @@
  *
  * Nada de esto es real: los locales no llevan nombre propio a propósito
  * («Local 12»), para que nadie los confunda con un comercio que existe. Se
- * reemplazan por la base de datos cuando la plataforma se conecte.
+ * reemplazan por la base de datos a medida que la plataforma se conecta.
+ *
+ * Qué sigue usando cada cosa:
+ *
+ *  · `PROMOCIONES` ya no la muestra ninguna página: `/beneficios` lee la
+ *    base. Sigue acá porque es de donde `prisma/seed.ts` saca los cupones de
+ *    ejemplo que carga. No borrarla sin mover esos datos al seed.
+ *  · `RUBROS` y `Promocion` los usa la maqueta del panel de `/negocios`.
+ *  · El resto, las maquetas de `/negocios` y `/datos`.
  */
 
 export const RUBROS = [
