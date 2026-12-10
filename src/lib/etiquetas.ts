@@ -1,0 +1,117 @@
+import type {
+  EstadoCanje,
+  EstadoComercio,
+  EstadoCupon,
+  Planta,
+  Rol,
+  Rubro,
+} from "@prisma/client";
+
+/**
+ * Cómo se le muestra a la gente cada valor de los enums de la base.
+ *
+ * En la base van en mayúsculas y sin tildes (`ALMACEN_Y_FIAMBRERIA`); en
+ * pantalla, en castellano. Están todos acá para que un mismo estado no se
+ * llame de dos formas según la pantalla, y como `Record<Enum, …>` para que el
+ * compilador avise si se agrega un valor al enum y falta su texto.
+ *
+ * Sólo se importan **tipos** de Prisma, así que este archivo se puede usar
+ * también desde componentes de cliente sin arrastrar el cliente de la base.
+ */
+
+/** Los colores de `Badge` (src/components/ui/badge.tsx). */
+export type TonoBadge =
+  "azul" | "celeste" | "amarillo" | "verde" | "rojo" | "neutro";
+
+/**
+ * Los rubros, escritos igual que en las páginas de presentación
+ * (`src/lib/ejemplos.ts`): el vecino tiene que encontrar «Almacén y
+ * fiambrería» con el mismo nombre en el prototipo y en el directorio.
+ */
+export const RUBROS: Record<Rubro, string> = {
+  GASTRONOMIA: "Gastronomía",
+  ALMACEN_Y_FIAMBRERIA: "Almacén y fiambrería",
+  INDUMENTARIA: "Indumentaria",
+  HOGAR: "Hogar",
+  SERVICIOS: "Servicios",
+  OTROS: "Otros",
+};
+
+/** Sin estado bueno ni malo: el tono sólo ayuda a distinguirlos de un vistazo. */
+export const TONO_RUBRO: Record<Rubro, TonoBadge> = {
+  GASTRONOMIA: "amarillo",
+  ALMACEN_Y_FIAMBRERIA: "verde",
+  INDUMENTARIA: "celeste",
+  HOGAR: "azul",
+  SERVICIOS: "neutro",
+  OTROS: "neutro",
+};
+
+export const PLANTAS: Record<Planta, string> = {
+  BAJA: "Planta baja",
+  ALTA: "Planta alta",
+};
+
+export const TONO_PLANTA: Record<Planta, TonoBadge> = {
+  BAJA: "neutro",
+  ALTA: "celeste",
+};
+
+export const ESTADOS_COMERCIO: Record<EstadoComercio, string> = {
+  PENDIENTE: "Pendiente de aprobación",
+  APROBADO: "Aprobado",
+  RECHAZADO: "Rechazado",
+};
+
+export const TONO_ESTADO_COMERCIO: Record<EstadoComercio, TonoBadge> = {
+  PENDIENTE: "amarillo",
+  APROBADO: "verde",
+  RECHAZADO: "rojo",
+};
+
+export const ESTADOS_CUPON: Record<EstadoCupon, string> = {
+  BORRADOR: "Borrador",
+  PUBLICADO: "Publicado",
+  PAUSADO: "Pausado",
+  FINALIZADO: "Finalizado",
+};
+
+export const TONO_ESTADO_CUPON: Record<EstadoCupon, TonoBadge> = {
+  BORRADOR: "neutro",
+  PUBLICADO: "verde",
+  PAUSADO: "amarillo",
+  FINALIZADO: "neutro",
+};
+
+export const ESTADOS_CANJE: Record<EstadoCanje, string> = {
+  EMITIDO: "Sin usar",
+  CANJEADO: "Canjeado",
+  VENCIDO: "Vencido",
+  ANULADO: "Anulado",
+};
+
+export const TONO_ESTADO_CANJE: Record<EstadoCanje, TonoBadge> = {
+  EMITIDO: "azul",
+  CANJEADO: "verde",
+  VENCIDO: "neutro",
+  ANULADO: "rojo",
+};
+
+export const ROLES: Record<Rol, string> = {
+  VECINO: "Vecino",
+  COMERCIANTE: "Comerciante",
+  ADMIN: "Administración",
+};
+
+/**
+ * Las opciones de un enum para un `<Seleccion>`, en el orden en que está
+ * declarado el `Record`.
+ */
+export function opcionesDe<Clave extends string>(
+  etiquetas: Record<Clave, string>,
+): Array<{ valor: Clave; etiqueta: string }> {
+  return (Object.keys(etiquetas) as Clave[]).map((valor) => ({
+    valor,
+    etiqueta: etiquetas[valor],
+  }));
+}

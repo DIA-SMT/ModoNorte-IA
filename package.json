@@ -5,17 +5,32 @@
   "description": "Sitio del Mercado del Norte — Municipalidad de San Miguel de Tucumán",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:admin": "tsx --env-file-if-exists=.env prisma/crear-admin.ts",
+    "db:clave": "tsx --env-file-if-exists=.env prisma/cambiar-clave.ts",
+    "test": "vitest run",
+    "test:ver": "vitest"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@prisma/client": "^6.3.0",
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.2.14",
     "next": "^15.5.29",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "sharp": "^0.34.5",
-    "tailwind-merge": "^3.6.0"
+    "tailwind-merge": "^3.6.0",
+    "zod": "^3.24.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",
@@ -25,10 +40,17 @@
     "eslint": "^9.18.0",
     "eslint-config-next": "^15.5.29",
     "postcss": "^8.5.0",
+    "prisma": "^6.3.0",
     "tailwindcss": "^4.0.0",
-    "typescript": "^5.7.0"
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^5.0.5"
   },
   "allowScripts": {
+    "prisma": true,
+    "@prisma/client": true,
+    "@prisma/engines": true,
+    "esbuild": true,
     "sharp": true,
     "unrs-resolver": true
   }

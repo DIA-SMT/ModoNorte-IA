@@ -1,0 +1,148 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+import {
+  NOMBRE_COOKIE,
+  opcionesCookie,
+  opcionesParaBorrar,
+} from "@/lib/auth/cookie";
+import { convieneRenovar, emitirToken, leerToken } from "@/lib/auth/token";
+import {
+  destinoSegunRol,
+  PARAMETRO_SESION_VENCIDA,
+  rolPuedeEntrar,
+  RUTA_INGRESO,
+  VALOR_SESION_VENCIDA,
+  zonaDe,
+} from "@/lib/destinos";
+
+/**
+ * Protege las rutas por rol y renueva el token.
+ *
+ *   /admin/*            → sólo ADMIN
+ *   /negocios/panel/*   → sólo COMERCIANTE
+ *   /negocios/alta      → cualquiera con sesión (todavía no tiene comercio)
+ *   /mis-cupones/*      → cualquiera con sesión
+ *   /ingresar           → manda a su pantalla a quien ya tiene sesión
+ *
+ * `/negocios` a secas es pública y no se toca. Qué pide cada ruta está en
+ * `zonaDe` (src/lib/destinos.ts), no acá, para que el ingreso y la vuelta de
+ * CiDiTuc decidan con la misma tabla.
+ *
+ * El rol se lee del token, que está firmado con un secreto que sólo conoce el
+ * servidor: nadie puede escribirse uno propio. Igual es sólo la primera barrera
+ * —las páginas y las Server Actions vuelven a verificar contra la tabla
+ * `usuarios` con los helpers de `src/lib/session.ts`—, y eso importa porque acá
+ * no se consulta la base: un rol que cambió hace un minuto todavía puede venir
+ * viejo en el token.
+ *
+ * Es una verificación de firma local, sin red: no agrega una consulta por
+ * página y el sitio no deja de abrirse porque un tercero esté lento.
+ */
+export async function middleware(peticion: NextRequest) {
+  const credencial = await leerToken(peticion.cookies.get(NOMBRE_COOKIE)?.value);
+
+  const { nextUrl } = peticion;
+  const zona = zonaDe(nextUrl.pathname);
+
+  /**
+   * Renovación deslizante.
+   *
+   * Pasada la mitad de la vida del token se emite otro, así quien usa la
+   * plataforma no se desloguea nunca y quien la abandona caduca a los tres
+   * días. Si la emisión fallara —falta el secreto, por ejemplo— se sigue con la
+   * sesión actual en vez de tirar la petición: el token viejo todavía vale.
+   *
+   * Sólo en lecturas (GET y HEAD). Una Server Action es un POST a la misma
+   * página, y «cerrar sesión» es una: si acá se renovara, la respuesta saldría
+   * con dos `Set-Cookie` para la misma cookie —el token nuevo de acá y el
+   * borrado de la acción— y cuál gana depende del orden en que el navegador los
+   * lea. Con una sesión por la mitad de su vida, cerrar sesión podía no cerrar
+   * nada. Renovar en la siguiente lectura no le cuesta nada a nadie.
+   */
+  async function conTokenRenovado(respuesta: NextResponse): Promise<NextResponse> {
+    const esLectura = peticion.method === "GET" || peticion.method === "HEAD";
+    if (!credencial || !esLectura || !convieneRenovar(credencial)) {
+      return respuesta;
+    }
+
+    try {
+      const token = await emitirToken(credencial.usuarioId, credencial.rol);
+      respuesta.cookies.set(NOMBRE_COOKIE, token, opcionesCookie());
+    } catch (error) {
+      console.error("[auth] no se pudo renovar el token:", error);
+    }
+
+    return respuesta;
+  }
+
+  function redirigirA(destino: string): Promise<NextResponse> {
+    return conTokenRenovado(NextResponse.redirect(new URL(destino, nextUrl)));
+  }
+
+  if (zona === "acceso") {
+    if (!credencial) return NextResponse.next();
+
+    // Una página dijo que esta sesión ya no vale aunque el token esté bien
+    // firmado (cuenta borrada o sesiones revocadas): se borra la cookie y se
+    // deja ver el ingreso. Sin esto la persona queda rebotando entre su panel
+    // y esta pantalla. Ver `RUTA_SESION_VENCIDA`.
+    //
+    // Cualquiera puede escribir el parámetro a mano, y lo único que consigue
+    // es cerrar su propia sesión.
+    if (
+      nextUrl.searchParams.get(PARAMETRO_SESION_VENCIDA) === VALOR_SESION_VENCIDA
+    ) {
+      const respuesta = NextResponse.next();
+      respuesta.cookies.set(NOMBRE_COOKIE, "", opcionesParaBorrar());
+      return respuesta;
+    }
+
+    // Ya autenticado: no tiene sentido volver a ver la pantalla de ingreso.
+    return redirigirA(destinoSegunRol(credencial.rol));
+  }
+
+  if (zona !== "publica") {
+    if (!credencial) {
+      const consulta = new URLSearchParams({
+        // Para volver a donde quería entrar después de iniciar sesión.
+        volverA: nextUrl.pathname + nextUrl.search,
+      });
+      return redirigirA(`${RUTA_INGRESO}?${consulta}`);
+    }
+
+    // Quien no tiene el rol pedido va a su propia pantalla, no a un cartel de
+    // «prohibido»: casi siempre es alguien que siguió un link que no era para
+    // él, no un ataque.
+    if (!rolPuedeEntrar(credencial.rol, zona)) {
+      return redirigirA(destinoSegunRol(credencial.rol));
+    }
+  }
+
+  return conTokenRenovado(NextResponse.next());
+}
+
+/**
+ * Corre en todas las páginas y no sólo en las protegidas, por la renovación:
+ * un vecino pasa casi todo su tiempo en páginas públicas (`/beneficios`, el
+ * directorio), y si el token sólo se renovara al entrar a `/mis-cupones` se le
+ * caería la sesión a los tres días aunque use el sitio a diario.
+ *
+ * Lo que se saltea, y por qué:
+ *
+ *  · `_next/static`, `_next/image` y todo lo que termina en extensión de
+ *    imagen, ícono o fuente: son archivos, no páginas. No tienen sesión que
+ *    mirar y son la enorme mayoría de las peticiones.
+ *  · `mercado/`: las fotos del sitio, en `public/mercado`.
+ *  · `archivos/`: las imágenes que suben los comercios (las sirve nginx o
+ *    `src/app/archivos`).
+ *  · `auth/`: la ida y la vuelta de CiDiTuc. La vuelta **abre** una sesión; si
+ *    el middleware renovara ahí la sesión anterior, la respuesta llevaría dos
+ *    cookies de sesión distintas.
+ *
+ * Tiene que ser un literal: Next lo lee al compilar, sin ejecutar el archivo.
+ */
+export const config = {
+  matcher: [
+    "/((?!_next/static|_next/image|mercado/|archivos/|auth/|favicon\\.ico|.*\\.(?:png|jpg|jpeg|gif|webp|avif|svg|ico|woff2?|txt|xml|webmanifest)$).*)",
+  ],
+};

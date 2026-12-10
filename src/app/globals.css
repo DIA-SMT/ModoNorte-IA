@@ -23,6 +23,11 @@
   /* Títulos y texto usan la misma familia: Poppins. */
   --font-display: var(--fuente-institucional), ui-sans-serif, system-ui, sans-serif;
 
+  /* El fondo de tarjetas, campos y diálogos de la plataforma. Lo usan los
+     componentes de `src/components/ui`, que vienen de FerIA: allá cambia con
+     el tema oscuro; acá el sitio es sólo claro y vale siempre blanco. */
+  --color-superficie: #ffffff;
+
   --color-municipal-50: #eff6ff;
   --color-municipal-100: #dbeafe;
   --color-municipal-200: #bfdbfe;
@@ -43,13 +48,21 @@
   --color-celeste-500: #0e97f0;
   --color-celeste-600: #0279cd;
   --color-celeste-700: #0361a6;
+  --color-celeste-800: #075289;
+  --color-celeste-900: #0c4571;
+  --color-celeste-950: #082b4b;
 
+  --color-acento-50: #fefce8;
   --color-acento-100: #fef9c3;
   --color-acento-200: #fef08a;
   --color-acento-300: #fde047;
   --color-acento-400: #f5d90a;
   --color-acento-500: #dfc008;
+  --color-acento-600: #c09503;
   --color-acento-700: #996b07;
+  --color-acento-800: #7e540e;
+  --color-acento-900: #6b4512;
+  --color-acento-950: #3e2506;
 
   /* Papel: del crema claro al sepia de una foto vieja. */
   --color-papel-50: #fbf8f1;

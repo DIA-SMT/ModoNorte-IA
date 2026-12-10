@@ -21,6 +21,11 @@ next-env.d.ts
 padron*.json
 *.reporte.json
 
+# imágenes que suben los comercios, en desarrollo. Es el default de
+# ALMACENAMIENTO_LOCAL cuando no está definida (ver src/lib/storage.ts). En
+# producción la carpeta vive fuera del repositorio.
+/.archivos
+
 # testing / logs
 /coverage
 npm-debug.log*

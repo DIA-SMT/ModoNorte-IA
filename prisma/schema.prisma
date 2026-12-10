@@ -1,0 +1,310 @@
+// ---------------------------------------------------------------------------
+// MODO NORTE+ — Mercado del Norte, Municipalidad de San Miguel de Tucumán
+// ---------------------------------------------------------------------------
+// Etapa 1: directorio de locales, cupones con canje por QR de un solo uso y
+// alta de comercios con aprobación municipal.
+//
+// · Los ids son UUID que genera la aplicación (`randomUUID()`), no la base:
+//   así una cuenta y su comercio se pueden crear en una sola escritura, con
+//   los ids ya conocidos. Es la misma convención que FerIA.
+//
+// · Las credenciales viven acá, en `usuarios`, y no en un servicio aparte.
+//   Vecinos y comerciantes entran por CiDiTuc y no tienen contraseña; sólo la
+//   administración la tiene. Ver src/lib/auth/.
+//
+// · Las tablas van en plural y snake_case (`@@map`); las columnas conservan el
+//   nombre del campo, así que en SQL crudo van entre comillas: "creadoEn".
+// ---------------------------------------------------------------------------
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  // La que usa la aplicación. Puede pasar por un pooler.
+  url       = env("DATABASE_URL")
+  // Conexión directa: la usan las migraciones, que necesitan una estable.
+  directUrl = env("DIRECT_URL")
+}
+
+// --------------------------------- Enums -----------------------------------
+
+/// Qué puede hacer una cuenta.
+///
+/// Todos entran como VECINO. A COMERCIANTE se pasa cuando la Municipalidad
+/// aprueba el alta de su local, nunca por registrarse. ADMIN es el personal
+/// municipal y se crea sólo con `npm run db:admin`.
+///
+/// La misma lista está escrita a mano en `src/lib/auth/token.ts`, porque el
+/// middleware no puede cargar el cliente de Prisma: si se agrega un rol acá,
+/// se agrega allá.
+enum Rol {
+  VECINO
+  COMERCIANTE
+  ADMIN
+}
+
+/// Estado del alta de un comercio.
+enum EstadoComercio {
+  /// Pedida, esperando que la Municipalidad la revise. No se publica.
+  PENDIENTE
+  /// Revisada y aceptada: el local aparece en el directorio.
+  APROBADO
+  /// Revisada y no aceptada. Lleva `motivoRechazo`.
+  RECHAZADO
+}
+
+/// Rubro del local. Los nombres que ve la gente están en `src/lib/etiquetas.ts`.
+enum Rubro {
+  GASTRONOMIA
+  ALMACEN_Y_FIAMBRERIA
+  INDUMENTARIA
+  HOGAR
+  SERVICIOS
+  OTROS
+}
+
+/// En qué planta del Mercado está el local.
+enum Planta {
+  BAJA
+  ALTA
+}
+
+/// Estado de un cupón.
+enum EstadoCupon {
+  /// Lo está armando el comerciante. No lo ve nadie más.
+  BORRADOR
+  /// A la vista de los vecinos, mientras esté dentro de su vigencia.
+  PUBLICADO
+  /// Sacado de la vista sin borrarlo. Lo puede pausar el comerciante o la
+  /// Municipalidad; ver `Cupon.pausadoPorAdmin`.
+  PAUSADO
+  /// Terminó: se agotó, venció o lo cerró el comerciante. No vuelve.
+  FINALIZADO
+}
+
+/// Estado de un canje: el código que un vecino pidió para usar un cupón.
+enum EstadoCanje {
+  /// Código generado, todavía sin usar.
+  EMITIDO
+  /// El comerciante lo confirmó en el local. Es de un solo uso: de acá no sale.
+  CANJEADO
+  /// Pasó `expiraEn` sin que se usara.
+  VENCIDO
+  /// Dado de baja antes de usarse (por el vecino o por la Municipalidad).
+  ANULADO
+}
+
+// -------------------------------- Modelos ----------------------------------
+
+model Usuario {
+  /// UUID de la cuenta. Lo genera la aplicación.
+  id     String @id @db.Uuid
+  email  String @unique
+  nombre String
+  rol    Rol    @default(VECINO)
+
+  /// Contraseña, en bcrypt.
+  ///
+  /// Nulo a propósito: quien entra por CiDiTuc nunca eligió una, y obligarlo a
+  /// tener una inventada sería peor que no tenerla. Sin hash, el ingreso por
+  /// contraseña simplemente no es posible para esa cuenta.
+  ///
+  /// Nunca se selecciona fuera del inicio de sesión.
+  passwordHash String?
+
+  /// Ningún token emitido antes de este instante vale.
+  ///
+  /// Es el botón de pánico. Un JWT ya emitido no se puede revocar, así que la
+  /// revocación se hace acá: mover esta fecha invalida todas las sesiones de
+  /// la cuenta en la siguiente petición. Se mueve al cambiar la contraseña, al
+  /// cambiar el rol, y para echar a alguien.
+  sesionesValidasDesde DateTime @default(now())
+
+  /// El documento que CiDiTuc verificó, si entró por ahí. Sólo dígitos; suele
+  /// ser el CUIL.
+  ///
+  /// Es la identidad con la que se reconoce a quien vuelve, aunque haya
+  /// cambiado el correo en CiDiTuc (ver `src/lib/cidituc-vecino.ts`).
+  ///
+  /// Nulo para quien entra con correo y contraseña, y eso es información, no
+  /// un faltante: ahí nadie verificó nada.
+  ///
+  /// El índice es común y no único, igual que en FerIA (que no tiene ninguno):
+  /// la búsqueda compara el DNI sacado del CUIL, no la columna tal cual, así
+  /// que un `UNIQUE` sobre el texto no garantizaría «una persona, una cuenta».
+  documento String?
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  /// El local de esta cuenta, si pidió el alta de uno. Uno solo por cuenta.
+  comercio Comercio?
+
+  /// Las altas de comercios que revisó (sólo ADMIN).
+  comerciosRevisados Comercio[] @relation("ComerciosRevisados")
+
+  /// Los códigos que pidió como vecino.
+  canjes Canje[]
+
+  /// Los canjes que confirmó en el mostrador, como comerciante.
+  canjesConfirmados Canje[] @relation("CanjesConfirmados")
+
+  @@index([documento])
+  @@map("usuarios")
+}
+
+model Comercio {
+  id String @id @db.Uuid
+
+  /// La cuenta dueña del local. Única: una cuenta tiene un solo comercio.
+  usuarioId String  @unique @db.Uuid
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  nombre      String
+  /// Para la URL del directorio. Único.
+  slug        String @unique
+  rubro       Rubro
+  descripcion String
+
+  planta      Planta
+  /// Como figura en el edificio: «12», «Isla 3». Texto y no número porque no
+  /// todos los puestos son un número.
+  numeroLocal String
+  /// Texto libre: «Lunes a sábado de 9 a 21 h».
+  horarios    String?
+
+  /// Normalizado para `wa.me`, sólo dígitos. Ver `src/lib/whatsapp.ts`.
+  whatsapp  String?
+  telefono  String?
+  email     String?
+  instagram String?
+  sitioWeb  String?
+
+  /// Rutas en el almacenamiento (`comercios/<uuid>.webp`), no URL. La URL la
+  /// arma `urlPublica` en `src/lib/media.ts`.
+  logo          String?
+  imagenPortada String?
+
+  /// Quién responde por el local ante la Municipalidad. No se publica.
+  responsable String
+  /// No se publica.
+  cuit        String?
+
+  estado        EstadoComercio @default(PENDIENTE)
+  motivoRechazo String?
+  revisadoEn    DateTime?
+  /// Quién de la Municipalidad lo aprobó o rechazó. Si esa cuenta se borra, la
+  /// revisión queda y este dato se pierde (`SetNull`): no se desaprueba un
+  /// comercio porque se fue quien lo aprobó.
+  revisadoPorId String?        @db.Uuid
+  revisadoPor   Usuario?       @relation("ComerciosRevisados", fields: [revisadoPorId], references: [id], onDelete: SetNull)
+
+  /// Dato de demostración, cargado por el seed.
+  ///
+  /// El sitio lo firma la Municipalidad y no puede presentar comercios
+  /// inventados como reales: esta marca es lo que permite avisarlo en
+  /// pantalla, dejarlos afuera de las estadísticas y borrarlos de una cuando
+  /// haya locales de verdad.
+  esEjemplo Boolean @default(false)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  cupones Cupon[]
+
+  @@index([estado])
+  @@index([rubro])
+  @@map("comercios")
+}
+
+model Cupon {
+  id String @id @db.Uuid
+
+  comercioId String   @db.Uuid
+  comercio   Comercio @relation(fields: [comercioId], references: [id], onDelete: Cascade)
+
+  titulo      String
+  detalle     String
+  /// Texto corto que va en el sello de la tarjeta: «2×1», «20 %».
+  sello       String
+  condiciones String?
+
+  vigenteDesde  DateTime
+  vigenteHasta  DateTime
+  /// Texto libre: «Lunes a jueves, de 15 a 18 h». Es informativo: lo que el
+  /// sistema hace cumplir son las dos fechas de arriba.
+  diasYHorarios String?
+
+  /// Cuántos canjes admite en total. Nulo = sin tope.
+  cupoTotal        Int?
+  /// Cuántas veces lo puede canjear una misma persona.
+  limitePorUsuario Int  @default(1)
+
+  estado          EstadoCupon @default(BORRADOR)
+  /// `true` si la pausa la puso la Municipalidad. El comerciante no puede
+  /// levantar una pausa que no es suya; sin este dato las dos se confunden.
+  pausadoPorAdmin Boolean     @default(false)
+  motivoPausa     String?
+
+  /// Contador desnormalizado de canjes CANJEADO.
+  ///
+  /// Se incrementa **en la misma transacción** que confirma el canje, con un
+  /// `UPDATE … WHERE "canjesRealizados" < "cupoTotal"`: es lo que impide que
+  /// dos mostradores confirmando a la vez se pasen del cupo. Contar las filas
+  /// de `canjes` en cada lectura no lo impediría.
+  canjesRealizados Int @default(0)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  canjes Canje[]
+
+  /// Para el listado público: publicados que todavía no vencieron.
+  @@index([estado, vigenteHasta])
+  @@index([comercioId])
+  @@map("cupones")
+}
+
+model Canje {
+  id String @id @db.Uuid
+
+  /// `Restrict` y no `Cascade`: un canje es el registro de que un beneficio se
+  /// entregó. Un cupón con canjes se finaliza, no se borra.
+  cuponId String @db.Uuid
+  cupon   Cupon  @relation(fields: [cuponId], references: [id], onDelete: Restrict)
+
+  /// El vecino que pidió el código.
+  usuarioId String  @db.Uuid
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  /// El token que va adentro del QR: aleatorio y largo, imposible de adivinar.
+  codigo      String @unique
+  /// El mismo canje en 6 a 8 caracteres legibles, para dictarlo o tipearlo
+  /// cuando la cámara no anda. Corto es adivinable, así que no identifica al
+  /// canje por sí solo: vale junto con el cupón, y de ahí la unicidad de abajo.
+  codigoCorto String
+
+  estado        EstadoCanje @default(EMITIDO)
+  emitidoEn     DateTime    @default(now())
+  /// Hasta cuándo se puede usar el código.
+  expiraEn      DateTime
+  canjeadoEn    DateTime?
+  /// El comerciante que lo confirmó en el mostrador.
+  canjeadoPorId String?     @db.Uuid
+  canjeadoPor   Usuario?    @relation("CanjesConfirmados", fields: [canjeadoPorId], references: [id], onDelete: SetNull)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  /// Un código corto no se repite dentro de un cupón —ni siquiera entre canjes
+  /// ya vencidos—, que es más estricto que «único entre los EMITIDO» y más
+  /// simple de garantizar: lo hace la base.
+  @@unique([cuponId, codigoCorto])
+  /// Para contar cuántas veces canjeó una persona un cupón (`limitePorUsuario`).
+  @@index([usuarioId, cuponId])
+  /// Para el panel del comerciante: los canjes de un cupón por estado.
+  @@index([cuponId, estado])
+  @@map("canjes")
+}
