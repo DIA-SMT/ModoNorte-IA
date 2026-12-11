@@ -6,7 +6,11 @@ import { redirect } from "next/navigation";
 import { verificarPassword } from "@/lib/auth/password";
 import { abrirSesion, cerrarSesionCookie } from "@/lib/auth/sesion";
 import { prisma } from "@/lib/db";
-import { destinoTrasIngreso } from "@/lib/destinos";
+import {
+  destinoParaCambiarClave,
+  destinoPropio,
+  destinoTrasIngreso,
+} from "@/lib/destinos";
 import {
   ejecutarAccion,
   estadoDeError,
@@ -19,8 +23,9 @@ import { credencialesSchema } from "@/lib/validations/auth";
 /**
  * Ingreso con correo y contraseña.
  *
- * Es la puerta de la administración —y la de las cuentas de prueba, en
- * desarrollo—. Vecinos y comerciantes entran por CiDiTuc y no tienen
+ * Es la puerta de la administración y la de los comerciantes a los que la
+ * Municipalidad les creó una cuenta (`/admin/cuentas`) —y la de las cuentas
+ * de prueba, en desarrollo—. Los vecinos entran por CiDiTuc y no tienen
  * contraseña: por eso acá no hay registro, ni lo va a haber.
  */
 
@@ -101,7 +106,13 @@ export async function iniciarSesion(
 
     const usuario = await prisma.usuario.findUnique({
       where: { email: validacion.data.email },
-      select: { id: true, rol: true, passwordHash: true },
+      select: {
+        id: true,
+        rol: true,
+        passwordHash: true,
+        claveTemporal: true,
+        creadoPorId: true,
+      },
     });
 
     // `verificarPassword` se llama **siempre**, exista o no la cuenta: con
@@ -124,8 +135,25 @@ export async function iniciarSesion(
     await abrirSesion(usuario.id, usuario.rol);
 
     // `volverA` llega de un campo oculto, o sea que lo escribe quien quiera:
-    // `destinoTrasIngreso` sólo lo acepta si es una ruta interna segura.
-    redirect(destinoTrasIngreso(usuario.rol, datos.get("volverA")));
+    // los dos destinos de abajo sólo lo aceptan si es una ruta interna segura.
+    const volverA = datos.get("volverA");
+
+    // Entró con una clave que le dio la administración: antes que nada, a
+    // cambiarla. Si no se lo mandara acá igual terminaría ahí —`obtenerSesion`
+    // redirige desde cualquier página—, pero después de un rebote y habiendo
+    // perdido a dónde iba.
+    if (usuario.claveTemporal) redirect(destinoParaCambiarClave(volverA));
+
+    redirect(
+      destinoTrasIngreso(
+        usuario.rol,
+        volverA,
+        destinoPropio({
+          rol: usuario.rol,
+          invitada: usuario.creadoPorId !== null,
+        }),
+      ),
+    );
   });
 }
 

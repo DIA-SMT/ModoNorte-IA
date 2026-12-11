@@ -51,7 +51,7 @@ export default async function ActividadDeAdmin({
         <EstadoVacio
           icono={IconoDocumento}
           titulo="Todavía no hay actividad"
-          descripcion="Cuando alguien apruebe, rechace o suspenda un comercio, o pause un cupón, va a quedar anotado acá."
+          descripcion="Cuando alguien apruebe, rechace o suspenda un comercio, pause un cupón o cree una cuenta, va a quedar anotado acá."
         />
       ) : (
         <>
@@ -85,7 +85,28 @@ export default async function ActividadDeAdmin({
                     </Td>
                     <Td>
                       <span className="block min-w-[10rem]">
-                        {registro.comercio ? (
+                        {registro.accion === "CREAR_CUENTA" ||
+                        registro.accion === "RESTABLECER_CLAVE" ? (
+                          // Son sobre una cuenta, no sobre un comercio. Acá
+                          // va quién; la clave no se anota en ningún lado.
+                          registro.usuario ? (
+                            <>
+                              <Link
+                                href={`/admin/cuentas?${new URLSearchParams({ q: registro.usuario.email })}`}
+                                className="font-medium text-tinta-900 underline-offset-4 hover:underline"
+                              >
+                                {registro.usuario.nombre}
+                              </Link>
+                              <span className="mt-0.5 block text-xs break-all text-slate-500">
+                                {registro.usuario.email}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-slate-500">
+                              Una cuenta que ya no existe
+                            </span>
+                          )
+                        ) : registro.comercio ? (
                           <Link
                             href={`/admin/comercios/${registro.comercio.id}`}
                             className="font-medium text-tinta-900 underline-offset-4 hover:underline"

@@ -35,7 +35,7 @@ const ERRORES_CIDITUC: Record<string, string> = {
   "cidituc-sin-cuenta":
     "Te identificamos en CiDiTuc pero no pudimos abrir tu cuenta acá. Volvé a intentar en unos minutos.",
   "cidituc-cuenta-administracion":
-    "Ese correo corresponde a una cuenta de administración, que no se abre con CiDiTuc. Ingresá con tu correo y tu contraseña, más abajo.",
+    "Ese correo corresponde a una cuenta de administración, que no se abre con CiDiTuc. Ingresá con tu correo y tu contraseña, en «Comercios y administración».",
 };
 
 /** Para un código que no está en la tabla: mejor decir algo que no decir nada. */
@@ -45,7 +45,7 @@ const ERROR_CIDITUC_GENERICO =
 export const metadata: Metadata = {
   title: "Ingresar",
   description:
-    "Acceso a MODO NORTE+ para vecinos, comerciantes del Mercado del Norte y personal de la Municipalidad.",
+    "Acceso a MODO NORTE+: los vecinos, con CiDiTuc; los comercios del Mercado del Norte y la administración, con correo y contraseña.",
   robots: { index: false, follow: false },
 };
 
@@ -105,19 +105,37 @@ export default async function PaginaIngresar({
 
             {mensajeCidituc && <Alerta tipo="error">{mensajeCidituc}</Alerta>}
 
+            {/*
+              Dos puertas, cada una con su nombre, para que nadie pruebe la
+              que no es: los vecinos entran con CiDiTuc —que es lo que verifica
+              quiénes son— y no tienen contraseña acá; los comercios a los que
+              la Municipalidad les creó una cuenta, y la administración, entran
+              con correo y contraseña.
+
+              No hay «registrate» porque no existe: las cuentas de vecino se
+              crean solas al entrar por CiDiTuc y las de comercio las crea la
+              Municipalidad.
+            */}
             <section
               aria-labelledby="ingreso-cidituc"
               className="rounded-3xl border border-tinta-900/10 bg-white p-7 sm:p-9"
             >
-              <h2 id="ingreso-cidituc" className="titulo text-2xl text-tinta-900">
-                Vecinos y comerciantes
+              <p className="volanta text-municipal-600">
+                Para guardar y canjear beneficios
+              </p>
+              <h2
+                id="ingreso-cidituc"
+                className="titulo mt-3 text-2xl text-tinta-900"
+              >
+                Vecinos
               </h2>
 
               {cidituc ? (
                 <>
                   <p className="mt-3 leading-relaxed text-slate-600">
                     Entrá con tu Ciudadano Digital. No hace falta registrarse:
-                    la primera vez que ingreses, tu cuenta se crea sola.
+                    la primera vez que ingreses, tu cuenta se crea sola. Si
+                    tenés un local y ya usás CiDiTuc, también es por acá.
                   </p>
                   <div className="mt-7">
                     <BotonCidituc volverA={destino} />
@@ -133,33 +151,49 @@ export default async function PaginaIngresar({
                     <strong className="font-semibold">
                       Todavía no está habilitado.
                     </strong>{" "}
-                    El ingreso de vecinos y comerciantes va a ser con CiDiTuc,
-                    la identidad digital de la Municipalidad, y se abre
-                    próximamente.
+                    El ingreso de los vecinos va a ser con CiDiTuc, la
+                    identidad digital de la Municipalidad, y se abre
+                    próximamente. No hace falta registrarse ni pedir una
+                    cuenta: cuando esté, vas a entrar con tu Ciudadano
+                    Digital.
                   </span>
                 </p>
               )}
             </section>
 
-            {/* Más chico y más apagado a propósito: es la puerta de unas pocas
-                personas, y no tiene que competir con la de todos los demás. */}
             <section
-              aria-labelledby="ingreso-administracion"
-              className="rounded-3xl border border-tinta-900/10 p-7 sm:p-9"
+              aria-labelledby="ingreso-con-clave"
+              className="rounded-3xl border border-tinta-900/10 bg-white p-7 sm:p-9"
             >
+              <p className="volanta text-municipal-600">
+                Con correo y contraseña
+              </p>
               <h2
-                id="ingreso-administracion"
-                className="volanta text-slate-500"
+                id="ingreso-con-clave"
+                className="titulo mt-3 text-2xl text-tinta-900"
               >
-                Acceso de administración
+                Comercios y administración
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                Sólo para el personal de la Municipalidad, con correo y
-                contraseña.
+              <p className="mt-3 leading-relaxed text-slate-600">
+                Si la Municipalidad te dio una cuenta para tu local, entrá
+                acá. La primera vez vas a usar la clave temporal que te
+                pasaron, y enseguida la cambiás por una tuya. También entra
+                por acá el personal de la Municipalidad.
               </p>
               <div className="mt-6">
                 <FormularioIngreso volverA={destino} />
               </div>
+              {/* No hay recuperación automática: no hay correo saliente, y
+                  quién puede pedir una clave nueva lo decide una persona. La
+                  administración la restablece desde `/admin/cuentas`. */}
+              <p className="mt-6 border-t border-dashed border-tinta-900/15 pt-5 text-sm leading-relaxed text-slate-600">
+                <strong className="font-semibold text-tinta-900">
+                  ¿Olvidaste la contraseña o no te anda la clave temporal?
+                </strong>{" "}
+                Pedile una nueva a la Dirección de Inteligencia Artificial de
+                la Municipalidad, que es la que crea las cuentas de los
+                comercios.
+              </p>
             </section>
           </div>
         </div>

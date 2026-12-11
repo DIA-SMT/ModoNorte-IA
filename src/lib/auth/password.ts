@@ -3,8 +3,9 @@ import bcrypt from "bcryptjs";
 /**
  * Contraseñas.
  *
- * Acá sólo tienen contraseña las cuentas de administración (y las de prueba,
- * en desarrollo): vecinos y comerciantes entran por CiDiTuc y no eligen una.
+ * Acá tienen contraseña las cuentas de administración, las de comerciante
+ * que la administración crea por invitación (`/admin/cuentas`) y las de
+ * prueba, en desarrollo. Quien entra por CiDiTuc no elige una.
  *
  * Se usa bcrypt con costo 10, lo mismo que FerIA: es el mecanismo que ya está
  * probado en producción en la otra plataforma municipal, y `bcryptjs` no

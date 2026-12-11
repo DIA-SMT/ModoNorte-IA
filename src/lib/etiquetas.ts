@@ -142,6 +142,8 @@ export const ACCIONES_DE_ADMIN: Record<AccionDeAdmin, string> = {
   SUSPENDER_COMERCIO: "Suspendió el local",
   PAUSAR_CUPON: "Pausó un cupón",
   REANUDAR_CUPON: "Levantó la pausa de un cupón",
+  CREAR_CUENTA: "Creó una cuenta",
+  RESTABLECER_CLAVE: "Restableció una clave",
 };
 
 export const TONO_ACCION_DE_ADMIN: Record<AccionDeAdmin, TonoBadge> = {
@@ -151,4 +153,6 @@ export const TONO_ACCION_DE_ADMIN: Record<AccionDeAdmin, TonoBadge> = {
   SUSPENDER_COMERCIO: "rojo",
   PAUSAR_CUPON: "amarillo",
   REANUDAR_CUPON: "verde",
+  CREAR_CUENTA: "azul",
+  RESTABLECER_CLAVE: "amarillo",
 };

@@ -4,13 +4,21 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { cambiarPausaMunicipal, decidirSobreComercio } from "@/lib/admin-datos";
+import {
+  cambiarPausaMunicipal,
+  crearCuentaInvitada,
+  decidirSobreComercio,
+  restablecerClaveDeCuenta,
+} from "@/lib/admin-datos";
 import {
   DECISIONES_DE_COMERCIO,
   MOTIVO_MAXIMO,
   MOTIVO_MINIMO,
   type DecisionDeComercio,
 } from "@/lib/admin-reglas";
+import { hashearPassword } from "@/lib/auth/password";
+import { generarClaveTemporal } from "@/lib/clave-temporal";
+import type { EstadoDeClaveGenerada } from "@/lib/claves";
 import { esRutaInternaSegura } from "@/lib/destinos";
 import { esControlDeFlujoDeNext } from "@/lib/errores";
 import {
@@ -19,12 +27,17 @@ import {
   estadoDesdeZod,
   type EstadoFormulario,
 } from "@/lib/form";
+import { crearLimiteDeRitmo } from "@/lib/limite-de-ritmo";
 import { requerirAdmin } from "@/lib/session";
 import { texto, uuid } from "@/lib/validations/comunes";
+import {
+  CAMPOS_DE_CUENTA_NUEVA,
+  cuentaNuevaSchema,
+} from "@/lib/validations/cuenta";
 
 /**
- * Las decisiones del panel municipal: el alta de los comercios y la pausa de
- * los cupones.
+ * Las decisiones del panel municipal: el alta de los comercios, la pausa de
+ * los cupones y las cuentas de comerciante por invitación.
  *
  * Todas las acciones tienen la misma forma, y el orden es la seguridad:
  *
@@ -43,6 +56,10 @@ import { texto, uuid } from "@/lib/validations/comunes";
  * en la base. Cuando no, devuelven un estado para el formulario —así no se
  * pierde un motivo a medio escribir—, y ese estado nunca lleva un error crudo:
  * ver `accionDeAdmin`.
+ *
+ * Las dos de cuentas (al final) son la excepción a lo de la redirección, y
+ * tienen que serlo: devuelven una clave que se muestra una sola vez, y una
+ * clave no puede viajar en una URL.
  */
 
 const RUTA_COMERCIOS = "/admin/comercios";
@@ -62,9 +79,9 @@ const MENSAJE_CAMBIO =
  * texto de ninguna excepción. Queda en el log; a la pantalla va un mensaje
  * fijo. Los `redirect()` suben, que es como funcionan.
  */
-async function accionDeAdmin(
-  cuerpo: () => Promise<EstadoFormulario>,
-): Promise<EstadoFormulario> {
+async function accionDeAdmin<Estado extends EstadoFormulario>(
+  cuerpo: () => Promise<Estado>,
+): Promise<Estado | EstadoFormulario> {
   try {
     return await cuerpo();
   } catch (error) {
@@ -273,4 +290,162 @@ export async function levantarPausaDesdeAdmin(
   datos: FormData,
 ): Promise<EstadoFormulario> {
   return cambiarPausa(false, datos);
+}
+
+// --------------------------------------------------------------------------
+// Cuentas por invitación
+// --------------------------------------------------------------------------
+
+const RUTA_CUENTAS = "/admin/cuentas";
+
+/**
+ * Tope de claves generadas por administrador: 20 cada diez minutos, entre
+ * altas y restablecimientos.
+ *
+ * Sobra para cargar los locales de un pasillo de una sentada. Lo que frena es
+ * una sesión de administración en manos equivocadas —o un script con su
+ * cookie— fabricando cuentas o dejando a todos los comerciantes afuera de una
+ * pasada: cada restablecimiento le cierra las sesiones a alguien.
+ */
+const superaTopeDeClaves = crearLimiteDeRitmo({
+  ventanaMs: 10 * 60 * 1000,
+  maximo: 20,
+});
+
+const MENSAJE_TOPE_DE_CLAVES =
+  "Generaste muchas claves seguidas. Esperá unos minutos y volvé a probar.";
+
+/**
+ * Crea la cuenta de un comerciante, con una clave temporal que genera el
+ * sistema.
+ *
+ * **La clave vuelve en el estado de la acción y en ningún otro lado.** No va
+ * en una redirección —quedaría en la URL, en el historial y en los logs de
+ * nginx—, no se escribe en la consola ni en `RegistroDeAdmin`, y a la base
+ * llega sólo su hash. La pantalla la muestra con lo que trae esta respuesta;
+ * recargar la página ya no la tiene, y no hay forma de volver a pedirla: si se
+ * perdió, se restablece y sale otra.
+ *
+ * El orden importa: el tope se mira después de validar (un error de tipeo no
+ * gasta) y antes de bcrypt y de la base.
+ */
+export async function crearCuentaDeComerciante(
+  _estado: EstadoDeClaveGenerada,
+  datos: FormData,
+): Promise<EstadoDeClaveGenerada> {
+  return accionDeAdmin<EstadoDeClaveGenerada>(async () => {
+    const admin = await requerirAdmin();
+
+    const validacion = cuentaNuevaSchema.safeParse(
+      camposDeTexto(datos, CAMPOS_DE_CUENTA_NUEVA),
+    );
+    if (!validacion.success) return estadoDesdeZod(validacion.error);
+
+    if (superaTopeDeClaves(admin.id)) {
+      return estadoDeError(MENSAJE_TOPE_DE_CLAVES);
+    }
+
+    const clave = generarClaveTemporal();
+
+    const resultado = await crearCuentaInvitada({
+      ...validacion.data,
+      passwordHash: await hashearPassword(clave),
+      adminId: admin.id,
+      ahora: new Date(),
+    });
+
+    if (!resultado.ok) {
+      // Se dice que el correo (o el documento) ya está en uso y nada más: ni
+      // de quién es esa cuenta, ni qué rol tiene, ni si entra por CiDiTuc.
+      return resultado.motivo === "correo-en-uso"
+        ? {
+            ok: false,
+            mensaje: "No se creó ninguna cuenta.",
+            errores: { email: ["Ya hay una cuenta con ese correo."] },
+          }
+        : {
+            ok: false,
+            mensaje: "No se creó ninguna cuenta.",
+            errores: {
+              documento: ["Ya hay una cuenta con ese documento."],
+            },
+          };
+    }
+
+    revalidatePath("/admin", "layout");
+
+    return {
+      ok: true,
+      mensaje: "Cuenta creada.",
+      generada: {
+        clave,
+        nombre: resultado.cuenta.nombre,
+        email: resultado.cuenta.email,
+      },
+    };
+  });
+}
+
+/**
+ * Le genera a una cuenta invitada una clave temporal nueva y le cierra las
+ * sesiones. Es la «recuperación de contraseña» de los comerciantes: no hay
+ * una automática, se le pide a la Dirección.
+ *
+ * Sólo sobre las cuentas que lista `/admin/cuentas`: ni las de administración
+ * (`npm run db:clave`) ni las que no tienen contraseña (CiDiTuc). Lo decide
+ * `restablecerClaveDeCuenta` en el `WHERE`, no la pantalla.
+ *
+ * La clave vuelve igual que al crear: en el estado, una sola vez.
+ */
+export async function restablecerClaveDeCuentaInvitada(
+  _estado: EstadoDeClaveGenerada,
+  datos: FormData,
+): Promise<EstadoDeClaveGenerada> {
+  return accionDeAdmin<EstadoDeClaveGenerada>(async () => {
+    const admin = await requerirAdmin();
+
+    const id = uuid.safeParse(camposDeTexto(datos, ["id"]).id);
+    if (!id.success) return estadoDeError("No encontramos esa cuenta.");
+
+    if (superaTopeDeClaves(admin.id)) {
+      return estadoDeError(MENSAJE_TOPE_DE_CLAVES);
+    }
+
+    const clave = generarClaveTemporal();
+
+    const resultado = await restablecerClaveDeCuenta({
+      usuarioId: id.data,
+      passwordHash: await hashearPassword(clave),
+      adminId: admin.id,
+      ahora: new Date(),
+    });
+
+    if (!resultado.ok) {
+      switch (resultado.motivo) {
+        case "no-encontrada":
+          return estadoDeError("No encontramos esa cuenta.");
+        case "es-admin":
+          return estadoDeError(
+            "La clave de una cuenta de administración no se restablece desde acá.",
+          );
+        case "sin-clave":
+          return estadoDeError(
+            "Esa cuenta no entra con contraseña, así que no hay clave que restablecer.",
+          );
+      }
+    }
+
+    revalidatePath(RUTA_CUENTAS);
+    revalidatePath("/admin/actividad");
+
+    return {
+      ok: true,
+      mensaje: "Clave restablecida.",
+      generada: {
+        clave,
+        nombre: resultado.cuenta.nombre,
+        email: resultado.cuenta.email,
+      },
+    };
+  });
 }

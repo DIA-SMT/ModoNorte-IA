@@ -17,8 +17,8 @@ a la VPS».
 | Variables | `/srv/mercado/compartido/.env` (ver `.env.example`) |
 | Respaldo | `/usr/local/bin/respaldo-mercado.sh`, todos los días a las 9:00, en `/srv/respaldos/mercado` |
 
-Hoy se despliega la rama `modo-norte`. Cuando pase a `main`, el segundo
-argumento del script deja de hacer falta.
+Se despliega `main` (desde el 11/12/2026 tiene la plataforma completa). El
+segundo argumento del script sirve para desplegar otra rama.
 
 ## Desplegar una versión nueva
 
@@ -26,7 +26,7 @@ Con los cambios ya subidos, desde la máquina que tiene el acceso SSH:
 
 ```bash
 scp scripts/vps-desplegar.sh feria-vps:/tmp/
-ssh feria-vps 'cd / && setsid nohup bash /tmp/vps-desplegar.sh <sha> modo-norte > /tmp/mercado-desplegar.log 2>&1 < /dev/null &'
+ssh feria-vps 'cd / && setsid nohup bash /tmp/vps-desplegar.sh <sha> > /tmp/mercado-desplegar.log 2>&1 < /dev/null &'
 ssh feria-vps 'tail -f /tmp/mercado-desplegar.log'   # hasta «LISTO» o «FALLO»
 ```
 
@@ -61,6 +61,20 @@ unset PASSWORD_ADMIN
 Con `--documento <CUIL>` esa persona va a poder entrar también por CiDiTuc
 cuando esté habilitado. Para cambiar una contraseña, `npm run db:clave` de la
 misma forma, con `PASSWORD_NUEVA`.
+
+## Cuentas de comerciantes
+
+Mientras el ingreso con CiDiTuc no esté habilitado, la cuenta de cada
+comerciante la crea la administración desde `/admin/cuentas`: nombre, correo y,
+si se quiere, el CUIL (para que después pueda entrar por CiDiTuc a la misma
+cuenta). El sistema genera una clave temporal y la muestra **una sola vez**;
+la persona tiene que cambiarla la primera vez que entra y hasta entonces no
+puede hacer otra cosa. Desde la misma pantalla se le restablece si la pierde.
+Los vecinos no tienen cuentas con contraseña: esperan a CiDiTuc.
+
+Volver a una versión anterior a ésta, una vez creadas cuentas, tiene dos
+efectos: su pantalla de Actividad falla (no conoce las acciones nuevas) y deja
+de exigir el cambio de la clave temporal.
 
 ## Datos de ejemplo
 

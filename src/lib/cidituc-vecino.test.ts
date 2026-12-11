@@ -1,0 +1,205 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * CiDiTuc frente a una cuenta creada por invitación.
+ *
+ * Desde que la administración crea cuentas de comerciante con correo y
+ * contraseña (`/admin/cuentas`), hay cuentas con contraseña que no son de
+ * administración. Estas pruebas fijan qué hace el ingreso por CiDiTuc cuando
+ * se cruza con una:
+ *
+ *  · Coincidir en el **correo** no alcanza para entrar: ese correo lo escribió
+ *    la persona en CiDiTuc y nadie nos asegura que sea suyo. Si alcanzara,
+ *    anotarse allá con el correo de un comerciante sería quedarse con su local.
+ *  · Con el **documento** cargado en la cuenta, sí: el documento lo verifica
+ *    CiDiTuc. Es para lo que sirve el campo opcional del alta.
+ *
+ * No hay base: se reemplazan el cliente de Prisma y la escritura de la cookie
+ * por dobles, y se mira qué consultó y qué escribió `vincularPersona`.
+ */
+
+const dobles = vi.hoisted(() => ({
+  queryRaw: vi.fn(),
+  findUnique: vi.fn(),
+  update: vi.fn(),
+  create: vi.fn(),
+  abrirSesion: vi.fn(),
+}));
+
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    $queryRaw: dobles.queryRaw,
+    usuario: {
+      findUnique: dobles.findUnique,
+      update: dobles.update,
+      create: dobles.create,
+    },
+  },
+}));
+
+vi.mock("@/lib/auth/sesion", () => ({ abrirSesion: dobles.abrirSesion }));
+
+import { vincularPersona } from "@/lib/cidituc-vecino";
+
+const INVITADA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const NUEVA = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const CORREO = "local12@ejemplo.com";
+const CUIL = "20123456786";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  dobles.create.mockImplementation(
+    async ({ data }: { data: { rol: string } }) => ({
+      id: NUEVA,
+      rol: data.rol,
+    }),
+  );
+});
+
+describe("cuenta invitada SIN documento", () => {
+  beforeEach(() => {
+    // Nadie tiene ese documento todavía.
+    dobles.queryRaw.mockResolvedValue([]);
+    // El correo que trae CiDiTuc es el de la cuenta invitada.
+    dobles.findUnique.mockResolvedValue({
+      id: INVITADA,
+      rol: "COMERCIANTE",
+      email: CORREO,
+      documento: null,
+      passwordHash: "$2b$10$un-hash-cualquiera",
+    });
+  });
+
+  it("no se engancha por coincidir en el correo", async () => {
+    const resultado = await vincularPersona({
+      id: "77",
+      documento: CUIL,
+      nombre: "Alguien que escribió ese correo en CiDiTuc",
+      email: CORREO,
+    });
+
+    // No se le anotó el documento a la cuenta invitada…
+    expect(dobles.update).not.toHaveBeenCalled();
+    // …ni se abrió una sesión sobre ella.
+    expect(dobles.abrirSesion).not.toHaveBeenCalledWith(
+      INVITADA,
+      expect.anything(),
+    );
+    // La persona entra igual, pero a una cuenta propia y de vecino.
+    expect(resultado).toEqual({ ok: true, rol: "VECINO" });
+    expect(dobles.abrirSesion).toHaveBeenCalledExactlyOnceWith(NUEVA, "VECINO");
+  });
+
+  it("la cuenta nueva no usa ese correo ni lleva contraseña", async () => {
+    await vincularPersona({
+      id: "77",
+      documento: CUIL,
+      nombre: null,
+      email: CORREO,
+    });
+
+    expect(dobles.create).toHaveBeenCalledOnce();
+    const alta = dobles.create.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+
+    expect(alta.data.email).toBe("cidituc-12345678@cidituc.invalid");
+    expect(alta.data.documento).toBe(CUIL);
+    expect(alta.data.rol).toBe("VECINO");
+    expect(alta.data).not.toHaveProperty("passwordHash");
+    // Tampoco nace con la marca de clave temporal: no tiene clave.
+    expect(alta.data).not.toHaveProperty("claveTemporal");
+  });
+});
+
+describe("cuenta invitada CON documento", () => {
+  it("entra a esa misma cuenta por el documento, con su rol", async () => {
+    dobles.queryRaw.mockResolvedValue([{ id: INVITADA, rol: "COMERCIANTE" }]);
+
+    const resultado = await vincularPersona({
+      id: "77",
+      documento: CUIL,
+      nombre: "La dueña del local",
+      // Aunque en CiDiTuc tenga otro correo: la identidad es el documento.
+      email: "otro-correo@ejemplo.com",
+    });
+
+    expect(resultado).toEqual({ ok: true, rol: "COMERCIANTE" });
+    expect(dobles.abrirSesion).toHaveBeenCalledExactlyOnceWith(
+      INVITADA,
+      "COMERCIANTE",
+    );
+    // No se miró el correo, no se creó ni se modificó nada.
+    expect(dobles.findUnique).not.toHaveBeenCalled();
+    expect(dobles.create).not.toHaveBeenCalled();
+    expect(dobles.update).not.toHaveBeenCalled();
+  });
+
+  it("recién invitada, todavía VECINO, también", async () => {
+    dobles.queryRaw.mockResolvedValue([{ id: INVITADA, rol: "VECINO" }]);
+
+    const resultado = await vincularPersona({
+      id: "77",
+      documento: "12345678",
+      nombre: null,
+      email: null,
+    });
+
+    expect(resultado).toEqual({ ok: true, rol: "VECINO" });
+    expect(dobles.abrirSesion).toHaveBeenCalledExactlyOnceWith(
+      INVITADA,
+      "VECINO",
+    );
+  });
+});
+
+describe("lo que ya valía y no cambió", () => {
+  it("una cuenta en blanco (sin clave ni documento) sí se engancha por correo", async () => {
+    dobles.queryRaw.mockResolvedValue([]);
+    dobles.findUnique.mockResolvedValue({
+      id: INVITADA,
+      rol: "COMERCIANTE",
+      email: CORREO,
+      documento: null,
+      passwordHash: null,
+    });
+
+    const resultado = await vincularPersona({
+      id: "77",
+      documento: CUIL,
+      nombre: null,
+      email: CORREO,
+    });
+
+    expect(resultado).toEqual({ ok: true, rol: "COMERCIANTE" });
+    expect(dobles.update).toHaveBeenCalledExactlyOnceWith({
+      where: { id: INVITADA },
+      data: { documento: CUIL },
+    });
+    expect(dobles.create).not.toHaveBeenCalled();
+  });
+
+  it("una cuenta de administración no se engancha por correo, y corta", async () => {
+    dobles.queryRaw.mockResolvedValue([]);
+    dobles.findUnique.mockResolvedValue({
+      id: INVITADA,
+      rol: "ADMIN",
+      email: CORREO,
+      documento: null,
+      passwordHash: "$2b$10$un-hash-cualquiera",
+    });
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const resultado = await vincularPersona({
+      id: "77",
+      documento: CUIL,
+      nombre: null,
+      email: CORREO,
+    });
+
+    expect(resultado).toEqual({ ok: false, motivo: "cuenta-administracion" });
+    expect(dobles.abrirSesion).not.toHaveBeenCalled();
+    expect(dobles.create).not.toHaveBeenCalled();
+    aviso.mockRestore();
+  });
+});

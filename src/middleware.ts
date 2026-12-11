@@ -23,6 +23,7 @@ import { origenPublico } from "@/lib/origen";
  *   /negocios/panel/*   → sólo COMERCIANTE
  *   /negocios/alta      → cualquiera con sesión (todavía no tiene comercio)
  *   /mis-cupones/*      → cualquiera con sesión
+ *   /cuenta/*           → cualquiera con sesión (el cambio de clave)
  *   /ingresar           → manda a su pantalla a quien ya tiene sesión
  *
  * `/negocios` a secas es pública y no se toca. Qué pide cada ruta está en

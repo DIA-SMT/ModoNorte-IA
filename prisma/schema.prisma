@@ -9,8 +9,9 @@
 //   los ids ya conocidos. Es la misma convención que FerIA.
 //
 // · Las credenciales viven acá, en `usuarios`, y no en un servicio aparte.
-//   Vecinos y comerciantes entran por CiDiTuc y no tienen contraseña; sólo la
-//   administración la tiene. Ver src/lib/auth/.
+//   Quien entra por CiDiTuc no tiene contraseña. La tienen la administración
+//   y las cuentas de comerciante que la administración crea por invitación
+//   desde `/admin/cuentas` (ver `Usuario.claveTemporal`). Ver src/lib/auth/.
 //
 // · Las tablas van en plural y snake_case (`@@map`); las columnas conservan el
 //   nombre del campo, así que en SQL crudo van entre comillas: "creadoEn".
@@ -119,6 +120,12 @@ enum AccionDeAdmin {
   PAUSAR_CUPON
   /// Se levanta la pausa municipal.
   REANUDAR_CUPON
+  /// Alta de una cuenta de comerciante por invitación, con clave temporal.
+  /// Lleva `usuarioId`.
+  CREAR_CUENTA
+  /// Clave temporal nueva para una cuenta invitada; le cierra las sesiones.
+  /// Lleva `usuarioId`.
+  RESTABLECER_CLAVE
 }
 
 // -------------------------------- Modelos ----------------------------------
@@ -136,8 +143,22 @@ model Usuario {
   /// tener una inventada sería peor que no tenerla. Sin hash, el ingreso por
   /// contraseña simplemente no es posible para esa cuenta.
   ///
-  /// Nunca se selecciona fuera del inicio de sesión.
+  /// Nunca se selecciona fuera del inicio de sesión y del cambio de clave.
   passwordHash String?
+
+  /// La contraseña no la eligió la persona sino la administración (alta por
+  /// invitación o restablecimiento desde `/admin/cuentas`), así que la conoce
+  /// alguien más: hay que cambiarla antes de hacer cualquier otra cosa.
+  ///
+  /// Mientras sea `true`, `src/lib/session.ts` manda todo a `/cuenta/clave`.
+  /// Vuelve a `false` cuando la persona elige la suya.
+  claveTemporal Boolean @default(false)
+
+  /// Qué administrador creó la cuenta desde `/admin/cuentas`. Nulo en las que
+  /// nacieron por CiDiTuc o por `npm run db:admin`. `SetNull`: si esa cuenta
+  /// de administración se borra, la del comerciante queda.
+  creadoPorId String?  @db.Uuid
+  creadoPor   Usuario? @relation("CuentasCreadas", fields: [creadoPorId], references: [id], onDelete: SetNull)
 
   /// Ningún token emitido antes de este instante vale.
   ///
@@ -180,7 +201,14 @@ model Usuario {
   canjesAnulados Canje[] @relation("CanjesAnulados")
 
   /// Lo que hizo desde el panel municipal (sólo ADMIN).
-  registrosDeAdmin RegistroDeAdmin[]
+  registrosDeAdmin RegistroDeAdmin[] @relation("RegistrosDelAdmin")
+
+  /// Las cuentas que creó por invitación (sólo ADMIN).
+  cuentasCreadas Usuario[] @relation("CuentasCreadas")
+
+  /// Lo que la administración hizo sobre esta cuenta: crearla, restablecerle
+  /// la clave.
+  registrosSobreLaCuenta RegistroDeAdmin[] @relation("RegistrosSobreLaCuenta")
 
   @@index([documento])
   @@map("usuarios")
@@ -369,7 +397,7 @@ model RegistroDeAdmin {
   /// porque se llevaría el «quién». Para sacarle el acceso se le cambia la
   /// contraseña o el rol, que además invalida sus sesiones.
   adminId String  @db.Uuid
-  admin   Usuario @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  admin   Usuario @relation("RegistrosDelAdmin", fields: [adminId], references: [id], onDelete: Restrict)
 
   accion AccionDeAdmin
 
@@ -384,6 +412,12 @@ model RegistroDeAdmin {
   comercio   Comercio? @relation(fields: [comercioId], references: [id], onDelete: SetNull)
   cuponId    String?   @db.Uuid
   cupon      Cupon?    @relation(fields: [cuponId], references: [id], onDelete: SetNull)
+
+  /// La cuenta sobre la que se actuó, en CREAR_CUENTA y RESTABLECER_CLAVE.
+  /// `SetNull`, como las otras dos referencias: el renglón sobrevive a la
+  /// cuenta. Acá nunca va una clave, ni temporal ni de las otras.
+  usuarioId String?  @db.Uuid
+  usuario   Usuario? @relation("RegistrosSobreLaCuenta", fields: [usuarioId], references: [id], onDelete: SetNull)
 
   /// Obligatorio al rechazar, suspender y pausar; nulo en el resto.
   motivo String?

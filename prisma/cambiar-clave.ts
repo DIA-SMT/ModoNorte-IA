@@ -4,8 +4,10 @@
  *   npm run db:clave -- correo@ejemplo.com         # dice qué haría
  *   npm run db:clave -- correo@ejemplo.com --si    # la cambia
  *
- * Existe porque la plataforma **no tiene recuperación de contraseña**. Las
- * únicas cuentas con contraseña son las de administración, y son pocas: un
+ * Existe porque la plataforma **no tiene recuperación de contraseña**. Es el
+ * camino para las cuentas de administración; a las de comerciante creadas por
+ * invitación se les restablece la clave desde el panel (`/admin/cuentas`), sin
+ * pasar por acá. Las de administración son pocas: un
  * flujo de «olvidé mi contraseña» necesita un SMTP y una decisión sobre quién
  * puede pedirlo, y mientras no exista éste es el único camino de vuelta. Pasa
  * por alguien con acceso al servidor, que para una cuenta que aprueba comercios

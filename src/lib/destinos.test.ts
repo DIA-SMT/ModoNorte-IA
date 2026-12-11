@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { ROLES } from "@/lib/auth/token";
 import {
+  destinoParaCambiarClave,
+  destinoPropio,
   destinoSegunRol,
   destinoTrasIngreso,
   esRutaInternaSegura,
@@ -49,6 +51,16 @@ describe("zonaDe", () => {
     expect(zonaDe("/negocios/alta")).toBe("sesion");
     expect(zonaDe("/mis-cupones")).toBe("sesion");
     expect(zonaDe("/mis-cupones/abc")).toBe("sesion");
+  });
+
+  it("lo propio de la cuenta pide sesión, del rol que sea", () => {
+    expect(zonaDe("/cuenta")).toBe("sesion");
+    expect(zonaDe("/cuenta/clave")).toBe("sesion");
+    for (const rol of ROLES) {
+      expect(rolPuedeEntrar(rol, zonaDe("/cuenta/clave"))).toBe(true);
+    }
+    // Un nombre parecido no cae en la zona.
+    expect(zonaDe("/cuentas")).toBe("publica");
   });
 
   it("/negocios a secas es pública", () => {
@@ -202,5 +214,72 @@ describe("destinoTrasIngreso", () => {
   it("no devuelve a la pantalla de ingreso", () => {
     expect(destinoTrasIngreso("VECINO", "/ingresar")).toBe("/beneficios");
     expect(destinoTrasIngreso("ADMIN", "/ingresar?volverA=/admin")).toBe("/admin");
+  });
+
+  it("sin un volverA que sirva, va a donde se le diga y no al rol", () => {
+    expect(destinoTrasIngreso("VECINO", "", "/negocios/alta")).toBe(
+      "/negocios/alta",
+    );
+    expect(destinoTrasIngreso("VECINO", "https://otro.sitio", "/negocios/alta")).toBe(
+      "/negocios/alta",
+    );
+    expect(destinoTrasIngreso("VECINO", "/admin", "/negocios/alta")).toBe(
+      "/negocios/alta",
+    );
+    // Con uno que sirve, gana el volverA.
+    expect(destinoTrasIngreso("VECINO", "/mis-cupones", "/negocios/alta")).toBe(
+      "/mis-cupones",
+    );
+  });
+});
+
+describe("destinoPropio", () => {
+  it("la cuenta invitada que todavía no pidió el alta va al alta", () => {
+    expect(destinoPropio({ rol: "VECINO", invitada: true })).toBe(
+      "/negocios/alta",
+    );
+  });
+
+  it("con el alta pedida ya es comerciante y va a su panel", () => {
+    expect(destinoPropio({ rol: "COMERCIANTE", invitada: true })).toBe(
+      "/negocios/panel",
+    );
+  });
+
+  it("el resto, a la pantalla de su rol", () => {
+    for (const rol of ROLES) {
+      expect(destinoPropio({ rol, invitada: false })).toBe(destinoSegunRol(rol));
+    }
+    expect(destinoPropio({ rol: "ADMIN", invitada: true })).toBe("/admin");
+  });
+});
+
+describe("destinoParaCambiarClave", () => {
+  it("sin volverA, al cambio de clave a secas", () => {
+    for (const vacio of ["", null, undefined]) {
+      expect(destinoParaCambiarClave(vacio)).toBe("/cuenta/clave");
+    }
+  });
+
+  it("conserva un volverA interno para después del cambio", () => {
+    expect(destinoParaCambiarClave("/negocios/alta")).toBe(
+      "/cuenta/clave?volverA=%2Fnegocios%2Falta",
+    );
+    expect(destinoParaCambiarClave("/beneficios?rubro=HOGAR")).toBe(
+      "/cuenta/clave?volverA=%2Fbeneficios%3Frubro%3DHOGAR",
+    );
+  });
+
+  it("no anota un volverA hacia otro sitio", () => {
+    expect(destinoParaCambiarClave("https://otro.sitio")).toBe("/cuenta/clave");
+    expect(destinoParaCambiarClave("//otro.sitio")).toBe("/cuenta/clave");
+    expect(destinoParaCambiarClave("/\\otro.sitio")).toBe("/cuenta/clave");
+  });
+
+  it("no se anota a sí mismo", () => {
+    expect(destinoParaCambiarClave("/cuenta/clave")).toBe("/cuenta/clave");
+    expect(destinoParaCambiarClave("/cuenta/clave?volverA=/x")).toBe(
+      "/cuenta/clave",
+    );
   });
 });

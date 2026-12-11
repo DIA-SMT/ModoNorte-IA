@@ -1,11 +1,16 @@
 import Link from "next/link";
 
 import { cerrarSesion } from "@/actions/auth";
-import { destinoSegunRol, RUTA_INGRESO } from "@/lib/destinos";
+import {
+  destinoSegunRol,
+  RUTA_CAMBIO_DE_CLAVE,
+  RUTA_INGRESO,
+} from "@/lib/destinos";
 import type { SesionApp } from "@/lib/session";
 
 interface Props {
-  /** Lo que devolvió `obtenerSesion()` en la página. */
+  /** Lo que devolvió `obtenerSesion()` en la página (o `leerSesion()`, en
+   *  el cambio de clave). */
   sesion: SesionApp | null;
   /** La ruta actual, con sus filtros: a donde volver después de ingresar. */
   volverA: string;
@@ -48,6 +53,15 @@ function zonasDe(sesion: SesionApp): Array<{ href: string; texto: string }> {
  * (`/beneficios`, `/locales` y sus detalles), que la leen una vez y la pasan
  * acá y a donde más la necesiten. Ver la nota en `CascaronPlataforma`.
  *
+ * «Mi cuenta» lleva al cambio de contraseña y aparece sólo para quien tiene
+ * una: a una cuenta de CiDiTuc no se le ofrece cambiar una clave que no
+ * existe. Va apagado, como «Salir»: es de uso raro y no tiene que competir
+ * con los enlaces a lo de cada día.
+ *
+ * Con la clave temporal sin cambiar (pasa sólo en `/cuenta/clave`) no se
+ * muestra ningún enlace: todos devolverían a esa misma pantalla. Queda
+ * «Salir».
+ *
  * «Salir» es un formulario con una Server Action y no un enlace: cerrar sesión
  * cambia estado, y un GET que cambia estado lo dispara cualquier página ajena
  * con una imagen. Anda sin JavaScript.
@@ -64,7 +78,7 @@ export function SesionEnBarra({ sesion, volverA }: Props) {
     );
   }
 
-  const zonas = zonasDe(sesion);
+  const zonas = sesion.claveTemporal ? [] : zonasDe(sesion);
   // «María Laura Pérez» → «María». Si el nombre viniera vacío, no se saluda.
   const nombreDePila = sesion.nombre.trim().split(/\s+/)[0];
 
@@ -84,6 +98,14 @@ export function SesionEnBarra({ sesion, volverA }: Props) {
           {zona.texto}
         </Link>
       ))}
+      {sesion.tieneClave && !sesion.claveTemporal && (
+        <Link
+          href={RUTA_CAMBIO_DE_CLAVE}
+          className={`${ENLACE} text-slate-500 hover:bg-tinta-900/5 hover:text-tinta-900`}
+        >
+          Mi cuenta
+        </Link>
+      )}
       <form action={cerrarSesion}>
         <button
           type="submit"

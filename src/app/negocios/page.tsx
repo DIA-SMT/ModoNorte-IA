@@ -59,11 +59,26 @@ const HERRAMIENTAS = [
   },
 ];
 
+/*
+  Los pasos dicen lo que pasa HOY. El ingreso de siempre va a ser CiDiTuc,
+  pero todavía no está habilitado; mientras tanto la cuenta de cada local la
+  crea la Municipalidad. Como la página es estática no puede preguntar si
+  CiDiTuc ya está prendido: el texto vale para los dos momentos, y cuando
+  CiDiTuc esté conviene revisarlo.
+
+  No lleva un correo ni un teléfono: el contacto de la Dirección lo define la
+  Dirección, y un dato inventado acá sería peor que no ponerlo.
+*/
 const PASOS = [
   {
-    titulo: "Completás los datos",
+    titulo: "Pedís tu cuenta",
     texto:
-      "Ingresás y cargás la ficha de tu local: nombre, rubro, ubicación, horarios y contacto.",
+      "Mientras el ingreso con CiDiTuc no esté habilitado, la cuenta de cada local la crea la Dirección de Inteligencia Artificial de la Municipalidad: te da el correo de ingreso y una clave temporal.",
+  },
+  {
+    titulo: "Entrás y cargás tu local",
+    texto:
+      "Ingresás, cambiás la clave temporal por una tuya y completás la ficha: nombre, rubro, ubicación, horarios y contacto.",
   },
   {
     titulo: "La Municipalidad revisa",
@@ -102,8 +117,10 @@ export default function Negocios() {
                 Sumá tu local
               </h2>
               <p className="mt-5 max-w-md leading-relaxed text-white/70">
-                Si tenés un comercio en el Mercado del Norte, pedí el alta. Es
+                Si tenés un comercio en el Mercado del Norte, sumalo. Es
                 gratis, y cada local decide y financia sus propios beneficios.
+                Hoy el primer paso es pedirle una cuenta a la Dirección de
+                Inteligencia Artificial de la Municipalidad.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3">
                 {/* Sin `prefetch`: son rutas con sesión, y precargarlas sólo
@@ -113,7 +130,7 @@ export default function Negocios() {
                   prefetch={false}
                   className="rounded-full bg-acento-400 px-8 py-4 text-base font-semibold text-tinta-950 transition-all duration-500 ease-[var(--ease-salida)] hover:-translate-y-0.5 hover:bg-acento-300 focus-visible:outline-white"
                 >
-                  Sumá tu local
+                  Cargar mi local
                 </Link>
                 <Link
                   href="/negocios/panel"
@@ -124,7 +141,8 @@ export default function Negocios() {
                 </Link>
               </div>
               <p className="mt-5 text-sm text-white/50">
-                Te vamos a pedir que ingreses.
+                Te vamos a pedir que ingreses con la cuenta que te dio la
+                Municipalidad.
               </p>
             </Revelar>
 

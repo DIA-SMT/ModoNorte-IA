@@ -2,13 +2,16 @@ import { redirect } from "next/navigation";
 import type { Comercio, Rol } from "@prisma/client";
 
 import { leerCredencial, tokenSigueValiendo } from "@/lib/auth/sesion";
+import { esRol } from "@/lib/auth/token";
 import { prisma } from "@/lib/db";
 import {
   destinoSegunRol,
   RUTA_ALTA_COMERCIO,
+  RUTA_CAMBIO_DE_CLAVE,
   RUTA_SESION_VENCIDA,
 } from "@/lib/destinos";
 import { esControlDeFlujoDeNext } from "@/lib/errores";
+import { esUuid } from "@/lib/filtros-publicos";
 
 // Se reexporta porque es la pregunta que se hacen las páginas que usan los
 // helpers de acá abajo; la definición está en `destinos.ts`, que no toca la
@@ -34,10 +37,40 @@ export interface SesionApp {
   email: string;
   nombre: string;
   rol: Rol;
+  /**
+   * ¿La cuenta entra con correo y contraseña? Las de CiDiTuc no tienen una.
+   * Es sólo el sí o el no: el hash no sale de la base (ver `leerSesion`).
+   */
+  tieneClave: boolean;
+  /**
+   * La contraseña la puso la administración y todavía no se cambió.
+   *
+   * De `obtenerSesion` y de todo lo que cuelga de ella sale siempre en
+   * `false`: con `true` no devuelven una sesión, redirigen. Sólo
+   * `leerSesion` puede devolverla en `true`.
+   */
+  claveTemporal: boolean;
+}
+
+/** La fila de `usuarios` tal como la devuelve la consulta de `leerSesion`. */
+interface FilaDeSesion {
+  id: string;
+  email: string;
+  nombre: string;
+  rol: string;
+  sesionesValidasDesde: Date;
+  claveTemporal: boolean;
+  tieneClave: boolean;
 }
 
 /**
- * Sesión completa, o `null` si no hay nadie autenticado.
+ * La sesión tal cual está, **sin exigir que la clave ya se haya cambiado**.
+ *
+ * Es la capa de abajo de `obtenerSesion`, y fuera de este archivo la usan
+ * sólo dos lugares: la página `/cuenta/clave` y su acción, que son justamente
+ * a donde va quien tiene la clave temporal. Todo lo demás usa `obtenerSesion`
+ * o las `requerir…`: si una página nueva llamara a ésta, dejaría entrar a
+ * quien todavía no cambió la clave que le dieron.
  *
  * Verifica tres cosas, y las tres hacen falta:
  *
@@ -46,8 +79,13 @@ export interface SesionApp {
  *     token sea impecable: puede ser una cuenta borrada.
  *  3. Que el token sea posterior a la última invalidación de esa cuenta. Es la
  *     revocación, porque un JWT emitido no se puede retirar de circulación.
+ *
+ * Va por SQL crudo por una sola columna: `tieneClave` es `"passwordHash" IS
+ * NOT NULL`, calculado en la base. Con un `select` de Prisma habría que traer
+ * el hash a cada página sólo para ver si existe, y la regla es que el hash no
+ * sale de la base más que para verificar una contraseña.
  */
-export async function obtenerSesion(): Promise<SesionApp | null> {
+export async function leerSesion(): Promise<SesionApp | null> {
   let credencial;
 
   try {
@@ -62,21 +100,57 @@ export async function obtenerSesion(): Promise<SesionApp | null> {
 
   if (!credencial) return null;
 
-  const perfil = await prisma.usuario.findUnique({
-    where: { id: credencial.usuarioId },
-    select: {
-      id: true,
-      email: true,
-      nombre: true,
-      rol: true,
-      sesionesValidasDesde: true,
-    },
-  });
+  // El token lo firmamos nosotros, pero la columna es `uuid` y un texto que
+  // no lo es no daría «no encontrado»: haría fallar la consulta.
+  if (!esUuid(credencial.usuarioId)) return null;
 
-  if (!perfil) return null;
+  const filas = await prisma.$queryRaw<FilaDeSesion[]>`
+    SELECT id::text AS id,
+           email,
+           nombre,
+           rol::text AS rol,
+           "sesionesValidasDesde",
+           "claveTemporal",
+           ("passwordHash" IS NOT NULL) AS "tieneClave"
+    FROM usuarios
+    WHERE id = ${credencial.usuarioId}::uuid
+    LIMIT 1
+  `;
+
+  const perfil = filas[0];
+  // El rol llega como texto desde SQL crudo: se valida en vez de creerle.
+  if (!perfil || !esRol(perfil.rol)) return null;
   if (!tokenSigueValiendo(credencial, perfil.sesionesValidasDesde)) return null;
 
-  const { sesionesValidasDesde: _invalidadas, ...sesion } = perfil;
+  return {
+    id: perfil.id,
+    email: perfil.email,
+    nombre: perfil.nombre,
+    rol: perfil.rol,
+    tieneClave: perfil.tieneClave,
+    claveTemporal: perfil.claveTemporal,
+  };
+}
+
+/**
+ * Sesión completa, o `null` si no hay nadie autenticado.
+ *
+ * **Con clave temporal no devuelve la sesión: redirige a cambiarla.** Es el
+ * único lugar donde está esa regla, y por eso alcanza a todo: las páginas con
+ * sesión, las públicas que la leen para la barra, y las Server Actions —en
+ * una acción, la redirección es la negativa: no llega a leer el formulario—.
+ * Quien entró con una clave que conoce otra persona no puede hacer nada más
+ * que cambiarla o salir («Salir» no lee la sesión: sólo borra la cookie).
+ *
+ * No hay bucle porque `/cuenta/clave` no pasa por acá: usa `leerSesion`.
+ *
+ * El middleware no participa: no consulta la base, y esto no viaja en el
+ * token. Una clave se cambia una vez; no vale una consulta por petición en el
+ * middleware ni un dato más para mantener sincronizado en el token.
+ */
+export async function obtenerSesion(): Promise<SesionApp | null> {
+  const sesion = await leerSesion();
+  if (sesion?.claveTemporal) redirect(RUTA_CAMBIO_DE_CLAVE);
   return sesion;
 }
 

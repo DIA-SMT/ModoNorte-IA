@@ -35,6 +35,17 @@ export const RUTA_SESION_VENCIDA = `${RUTA_INGRESO}?${PARAMETRO_SESION_VENCIDA}=
 /** Donde se da de alta un comercio. Pide sesión, pero no un rol. */
 export const RUTA_ALTA_COMERCIO = "/negocios/alta";
 
+/** Lo propio de la cuenta, sea del rol que sea. Hoy, sólo el cambio de clave. */
+export const RUTA_CUENTA = "/cuenta";
+
+/**
+ * Donde se cambia la contraseña.
+ *
+ * Es además la única pantalla que ve una cuenta con clave temporal: mientras
+ * no la cambie, `src/lib/session.ts` manda acá todo lo demás.
+ */
+export const RUTA_CAMBIO_DE_CLAVE = `${RUTA_CUENTA}/clave`;
+
 const DESTINOS: Record<Rol, string> = {
   ADMIN: "/admin",
   COMERCIANTE: "/negocios/panel",
@@ -56,6 +67,7 @@ export function destinoSegunRol(rol: Rol): string {
  *  · `sesion`      → cualquiera que haya ingresado. `/negocios/alta` está acá y
  *                    no en `comerciante` porque quien llega a pedir el alta
  *                    todavía es VECINO: el rol se lo da el pedido mismo.
+ *                    `/cuenta/*` también: la clave la cambia cualquier rol.
  *  · `acceso`      → la pantalla de ingreso, que no tiene sentido con sesión.
  *  · `publica`     → todo lo demás, incluida `/negocios` a secas.
  */
@@ -77,6 +89,7 @@ export function zonaDe(pathname: string): Zona {
   if (estaBajo(pathname, "/negocios/panel")) return "comerciante";
   if (estaBajo(pathname, RUTA_ALTA_COMERCIO)) return "sesion";
   if (estaBajo(pathname, "/mis-cupones")) return "sesion";
+  if (estaBajo(pathname, RUTA_CUENTA)) return "sesion";
   if (pathname === RUTA_INGRESO) return "acceso";
   return "publica";
 }
@@ -145,14 +158,56 @@ function soloCamino(ruta: string): string {
  *
  * Volver a `/ingresar` tampoco se acepta: con la sesión recién abierta el
  * middleware lo sacaría de ahí en el acto.
+ *
+ * `porDefecto` es a dónde va quien no trae un `volverA` que sirva. Casi
+ * siempre es la pantalla de su rol; la excepción es la cuenta invitada que
+ * todavía no pidió el alta de su local (ver `destinoPropio`).
  */
-export function destinoTrasIngreso(rol: Rol, volverA: unknown): string {
-  if (!esRutaInternaSegura(volverA)) return destinoSegunRol(rol);
+export function destinoTrasIngreso(
+  rol: Rol,
+  volverA: unknown,
+  porDefecto: string = destinoSegunRol(rol),
+): string {
+  if (!esRutaInternaSegura(volverA)) return porDefecto;
 
   const zona = zonaDe(soloCamino(volverA));
   if (zona === "acceso" || !rolPuedeEntrar(rol, zona)) {
-    return destinoSegunRol(rol);
+    return porDefecto;
   }
 
   return volverA;
+}
+
+/**
+ * La pantalla propia de una cuenta, mirando algo más que el rol.
+ *
+ * Una cuenta que creó la administración para un comerciante nace VECINO —el
+ * rol se lo da el pedido de alta, como a todos— y a un VECINO le toca
+ * `/beneficios`. Pero esa persona vino a cargar su local: mientras siga como
+ * VECINO se la lleva al alta, que es el paso que le falta. Cuando lo da, ya es
+ * COMERCIANTE y esto no cambia nada.
+ */
+export function destinoPropio(cuenta: { rol: Rol; invitada: boolean }): string {
+  return cuenta.rol === "VECINO" && cuenta.invitada
+    ? RUTA_ALTA_COMERCIO
+    : destinoSegunRol(cuenta.rol);
+}
+
+/**
+ * A dónde va quien ingresó con una clave temporal: a cambiarla, llevando
+ * anotado a dónde iba para seguir viaje después.
+ *
+ * El `volverA` sólo se conserva si es una ruta interna segura; lo vuelve a
+ * validar quien lo lee después del cambio (`destinoTrasIngreso`). Volver al
+ * propio cambio de clave no se anota: sería un paso en falso.
+ */
+export function destinoParaCambiarClave(volverA: unknown): string {
+  if (
+    !esRutaInternaSegura(volverA) ||
+    estaBajo(soloCamino(volverA), RUTA_CUENTA)
+  ) {
+    return RUTA_CAMBIO_DE_CLAVE;
+  }
+
+  return `${RUTA_CAMBIO_DE_CLAVE}?${new URLSearchParams({ volverA })}`;
 }

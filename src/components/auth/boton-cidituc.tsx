@@ -8,8 +8,9 @@ import { IconoEnlaceExterno } from "@/components/ui/iconos";
  * `<a>` común y no un `<Link>` a propósito: `Link` precargaría la ruta, y esa
  * ruta escribe cookies y redirige a otro sitio.
  *
- * Para vecinos y comerciantes es la única puerta: nunca tuvieron contraseña
- * acá. El correo y la contraseña quedan para la administración.
+ * Para los vecinos es la única puerta: nunca tuvieron contraseña acá. El
+ * correo y la contraseña quedan para la administración y para los comercios a
+ * los que la Municipalidad les creó una cuenta.
  *
  * Siempre va grande: en la pantalla de ingreso es lo que más se tiene que ver.
  */

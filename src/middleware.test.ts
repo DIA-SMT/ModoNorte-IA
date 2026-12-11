@@ -87,6 +87,12 @@ describe("sin sesión", () => {
     );
   });
 
+  it("y desde el cambio de clave", async () => {
+    expect(destino(await pedir("/cuenta/clave"))).toBe(
+      "/ingresar?volverA=%2Fcuenta%2Fclave",
+    );
+  });
+
   it("deja ver el ingreso y todo lo público", async () => {
     for (const ruta of ["/ingresar", "/", "/beneficios", "/negocios", "/datos"]) {
       expect(destino(await pedir(ruta))).toBeNull();
@@ -144,6 +150,14 @@ describe("con sesión municipal", () => {
 
   it("si ya está adentro, el ingreso lo devuelve a su panel", async () => {
     expect(destino(await pedir("/ingresar", "ADMIN"))).toBe("/admin");
+  });
+});
+
+describe("el cambio de clave", () => {
+  it("lo abre cualquier rol con sesión", async () => {
+    for (const rol of ["VECINO", "COMERCIANTE", "ADMIN"] as const) {
+      expect(destino(await pedir("/cuenta/clave", rol))).toBeNull();
+    }
   });
 });
 

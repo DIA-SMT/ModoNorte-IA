@@ -173,7 +173,7 @@ async function main(): Promise<void> {
   });
 
   console.log(
-    `\n✓ ${email} ya puede entrar desde /ingresar, en «Acceso de administración».\n` +
+    `\n✓ ${email} ya puede entrar desde /ingresar, en «Comercios y administración».\n` +
       "  La contraseña es la que pusiste en PASSWORD_ADMIN: sacala del .env\n" +
       "  cuando termines, que ya cumplió.\n",
   );

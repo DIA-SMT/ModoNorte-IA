@@ -9,7 +9,11 @@ import { Campo, Entrada } from "@/components/ui/campo";
 import { ESTADO_INICIAL } from "@/lib/form";
 
 /**
- * Formulario de correo y contraseña: el acceso de administración.
+ * Formulario de correo y contraseña: la puerta de los comercios con cuenta
+ * creada por la Municipalidad y la de la administración.
+ *
+ * El error de credenciales es uno solo, venga de donde venga: no dice si el
+ * correo existe, si la contraseña está mal o si esa cuenta entra por CiDiTuc.
  *
  * `volverA` viaja en un campo oculto y la acción lo vuelve a validar: lo que
  * llega en un formulario lo puede haber escrito cualquiera.
@@ -35,7 +39,7 @@ export function FormularioIngreso({ volverA }: { volverA: string }) {
           name="email"
           type="email"
           autoComplete="username"
-          placeholder="nombre@smt.gob.ar"
+          placeholder="nombre@ejemplo.com"
           errores={estado.errores?.email}
           required
         />
@@ -56,7 +60,7 @@ export function FormularioIngreso({ volverA }: { volverA: string }) {
         />
       </Campo>
 
-      <BotonEnvio variante="contorno" ancho textoEnviando="Ingresando…">
+      <BotonEnvio ancho textoEnviando="Ingresando…">
         Ingresar
       </BotonEnvio>
     </form>

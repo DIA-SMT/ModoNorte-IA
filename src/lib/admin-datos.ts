@@ -7,6 +7,7 @@ import {
   type EstadoCanje,
   type EstadoComercio,
   type EstadoCupon,
+  type Rol,
   type Rubro,
 } from "@prisma/client";
 
@@ -16,6 +17,8 @@ import {
   transicionDeComercio,
   type DecisionDeComercio,
 } from "@/lib/admin-reglas";
+import { instanteDeInvalidacion } from "@/lib/auth/sesion";
+import { cuentaPorDocumento } from "@/lib/cidituc-vecino";
 import { filtroALaVista } from "@/lib/consultas-publicas";
 import { prisma } from "@/lib/db";
 import { esUuid } from "@/lib/filtros-publicos";
@@ -878,6 +881,281 @@ export async function senalesDeAuditoria(
 }
 
 // --------------------------------------------------------------------------
+// Cuentas por invitación
+// --------------------------------------------------------------------------
+
+export const CUENTAS_POR_PAGINA = 20;
+
+/**
+ * Qué cuentas se administran desde `/admin/cuentas`: las que entran **con
+ * contraseña** y **no son de administración**. Son las que creó la
+ * Municipalidad para un comerciante.
+ *
+ * Es un `where` y está en un solo lugar porque es a la vez lo que se lista y
+ * lo que autoriza a restablecer una clave: lo que no aparece en la lista no se
+ * puede tocar desde ahí. Quedan afuera, a propósito:
+ *
+ *  · Las cuentas ADMIN. Su clave se cambia con `npm run db:clave`, que pasa
+ *    por alguien con acceso al servidor: que un administrador pudiera
+ *    restablecer la de otro desde el panel sería una forma de quedarse con su
+ *    cuenta.
+ *  · Las cuentas sin contraseña, o sea las de CiDiTuc. Ponerles una les
+ *    abriría una segunda puerta que la persona no pidió.
+ */
+const CUENTA_INVITADA = {
+  passwordHash: { not: null },
+  rol: { not: "ADMIN" },
+} satisfies Prisma.UsuarioWhereInput;
+
+/** Sin `passwordHash`: de la contraseña sólo se muestra si es temporal. */
+const CUENTA_EN_LISTA = {
+  id: true,
+  nombre: true,
+  email: true,
+  rol: true,
+  claveTemporal: true,
+  documento: true,
+  creadoEn: true,
+  creadoPor: { select: { nombre: true } },
+  comercio: { select: { id: true, nombre: true, estado: true } },
+} satisfies Prisma.UsuarioSelect;
+
+export interface CuentaEnLista {
+  id: string;
+  nombre: string;
+  email: string;
+  rol: Rol;
+  /** Todavía no cambió la clave que le dio la administración. */
+  claveTemporal: boolean;
+  /** Tiene cargado el documento: puede entrar también por CiDiTuc. */
+  conDocumento: boolean;
+  creadoEn: Date;
+  /** Nulo si no la creó nadie desde el panel (las de prueba del seed). */
+  creadoPor: { nombre: string } | null;
+  comercio: { id: string; nombre: string; estado: EstadoComercio } | null;
+}
+
+/**
+ * Las cuentas invitadas, la más nueva arriba.
+ *
+ * `q` busca por nombre o correo y tiene que llegar saneado por
+ * `leerBusqueda`. El documento no viaja a la página: alcanza con saber si
+ * está.
+ */
+export async function listarCuentasInvitadas({
+  q = "",
+  pagina = 1,
+}: {
+  q?: string;
+  pagina?: number;
+}): Promise<{
+  cuentas: CuentaEnLista[];
+  total: number;
+  pagina: number;
+  paginas: number;
+}> {
+  const donde: Prisma.UsuarioWhereInput = {
+    ...CUENTA_INVITADA,
+    ...(q ? { OR: [{ nombre: contiene(q) }, { email: contiene(q) }] } : {}),
+  };
+
+  const total = await prisma.usuario.count({ where: donde });
+  const paginado = paginar(total, pagina, CUENTAS_POR_PAGINA);
+
+  const filas = await prisma.usuario.findMany({
+    where: donde,
+    select: CUENTA_EN_LISTA,
+    orderBy: [{ creadoEn: "desc" }, { id: "asc" }],
+    skip: paginado.salto,
+    take: paginado.porPagina,
+  });
+
+  const cuentas = filas.map(({ documento, ...cuenta }) => ({
+    ...cuenta,
+    conDocumento: Boolean(documento),
+  }));
+
+  return { cuentas, total, pagina: paginado.pagina, paginas: paginado.paginas };
+}
+
+/** ¿Es el error de Prisma por una restricción única (P2002)? */
+function esChoqueDeUnicidad(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2002"
+  );
+}
+
+export type ResultadoDeCuentaNueva =
+  | { ok: true; cuenta: { id: string; nombre: string; email: string } }
+  | { ok: false; motivo: "correo-en-uso" | "documento-en-uso" };
+
+/**
+ * Crea la cuenta de un comerciante y lo anota, en una sola transacción.
+ *
+ * Recibe el **hash** de la clave temporal, no la clave: de esta función para
+ * abajo —la base, el registro— la clave no existe.
+ *
+ * La cuenta nace VECINO, como cualquiera: a COMERCIANTE la pasa el pedido de
+ * alta de su local (`pedirAltaDeComercio`), igual que a quien entra por
+ * CiDiTuc. Así hay un solo circuito de alta y no dos.
+ *
+ * El documento, si viene, es lo que le va a permitir a esa persona entrar a
+ * esta misma cuenta por CiDiTuc (`cuentaPorDocumento`). Por eso no se acepta
+ * uno que ya es de otra cuenta: la búsqueda se queda con la más antigua, y la
+ * nueva sería una cuenta a la que su dueño no llega nunca por esa puerta.
+ *
+ * El correo se mira antes para dar un mensaje claro, pero lo que de verdad
+ * impide el duplicado es el `UNIQUE` de la columna: dos altas simultáneas con
+ * el mismo correo pasan las dos la primera mirada, y la segunda choca.
+ */
+export async function crearCuentaInvitada({
+  nombre,
+  email,
+  documento,
+  passwordHash,
+  adminId,
+  ahora,
+}: {
+  nombre: string;
+  /** Ya normalizado: sin espacios y en minúsculas. */
+  email: string;
+  /** Sólo dígitos, o `null`. */
+  documento: string | null;
+  passwordHash: string;
+  adminId: string;
+  ahora: Date;
+}): Promise<ResultadoDeCuentaNueva> {
+  const existente = await prisma.usuario.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+  if (existente) return { ok: false, motivo: "correo-en-uso" };
+
+  if (documento && (await cuentaPorDocumento(documento))) {
+    return { ok: false, motivo: "documento-en-uso" };
+  }
+
+  const id = randomUUID();
+
+  try {
+    await prisma.$transaction([
+      prisma.usuario.create({
+        data: {
+          id,
+          email,
+          nombre,
+          rol: "VECINO",
+          passwordHash,
+          claveTemporal: true,
+          documento,
+          creadoPorId: adminId,
+          creadoEn: ahora,
+        },
+        select: { id: true },
+      }),
+      prisma.registroDeAdmin.create({
+        data: {
+          id: randomUUID(),
+          adminId,
+          accion: "CREAR_CUENTA",
+          usuarioId: id,
+          creadoEn: ahora,
+        },
+        select: { id: true },
+      }),
+    ]);
+  } catch (error) {
+    if (esChoqueDeUnicidad(error)) return { ok: false, motivo: "correo-en-uso" };
+    throw error;
+  }
+
+  return { ok: true, cuenta: { id, nombre, email } };
+}
+
+export type ResultadoDeRestablecer =
+  | { ok: true; cuenta: { id: string; nombre: string; email: string } }
+  | { ok: false; motivo: "no-encontrada" | "es-admin" | "sin-clave" };
+
+/**
+ * Le pone a una cuenta invitada una clave temporal nueva y le cierra las
+ * sesiones, anotándolo en la misma transacción.
+ *
+ * Igual que al crear, recibe el hash y no la clave.
+ *
+ * Lo que autoriza el cambio va en el `WHERE` (`CUENTA_INVITADA`): si entre la
+ * lectura y la escritura la cuenta pasó a ADMIN, el `UPDATE` no toca nada y no
+ * queda registro de algo que no pasó.
+ *
+ * **Cierra las sesiones** moviendo `sesionesValidasDesde`: se restablece una
+ * clave porque la persona la perdió o porque la sabe alguien más, y en el
+ * segundo caso dejar vivas las sesiones abiertas no arregla nada. Acá la
+ * fecha va al segundo **siguiente** y no al actual, que es lo que hace
+ * `instanteDeInvalidacion` a secas: aquélla cede el segundo en curso porque
+ * acto seguido se emite un token nuevo (cambio de clave, cambio de rol), y acá
+ * no se emite ninguno. Así no sobrevive ni un token emitido una décima antes.
+ * Lo que se cede es que la clave nueva no sirve para entrar durante lo que
+ * queda de ese segundo, que no le alcanza a nadie ni para copiarla.
+ */
+export async function restablecerClaveDeCuenta({
+  usuarioId,
+  passwordHash,
+  adminId,
+  ahora,
+}: {
+  usuarioId: string;
+  passwordHash: string;
+  adminId: string;
+  ahora: Date;
+}): Promise<ResultadoDeRestablecer> {
+  if (!esUuid(usuarioId)) return { ok: false, motivo: "no-encontrada" };
+  const id = usuarioId.toLowerCase();
+
+  const cuenta = await prisma.usuario.findUnique({
+    where: { id },
+    select: { id: true, nombre: true, email: true, rol: true },
+  });
+  if (!cuenta) return { ok: false, motivo: "no-encontrada" };
+  if (cuenta.rol === "ADMIN") return { ok: false, motivo: "es-admin" };
+
+  const aplicada = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.usuario.updateMany({
+      where: { id, ...CUENTA_INVITADA },
+      data: {
+        passwordHash,
+        claveTemporal: true,
+        sesionesValidasDesde: new Date(
+          instanteDeInvalidacion(ahora).getTime() + 1000,
+        ),
+      },
+    });
+    if (count !== 1) return false;
+
+    await tx.registroDeAdmin.create({
+      data: {
+        id: randomUUID(),
+        adminId,
+        accion: "RESTABLECER_CLAVE",
+        usuarioId: id,
+        creadoEn: ahora,
+      },
+      select: { id: true },
+    });
+    return true;
+  });
+
+  // Existe y no es ADMIN: lo que queda es que no tenga contraseña.
+  if (!aplicada) return { ok: false, motivo: "sin-clave" };
+
+  return {
+    ok: true,
+    cuenta: { id: cuenta.id, nombre: cuenta.nombre, email: cuenta.email },
+  };
+}
+
+// --------------------------------------------------------------------------
 // Actividad
 // --------------------------------------------------------------------------
 
@@ -891,6 +1169,9 @@ const REGISTRO_EN_LISTA = {
   admin: { select: { nombre: true } },
   comercio: { select: { id: true, nombre: true } },
   cupon: { select: { titulo: true } },
+  // La cuenta, en las acciones sobre una cuenta (crearla, restablecerle la
+  // clave). Nombre y correo: es como la administración la tiene identificada.
+  usuario: { select: { nombre: true, email: true } },
 } satisfies Prisma.RegistroDeAdminSelect;
 
 export type RegistroEnLista = Prisma.RegistroDeAdminGetPayload<{
