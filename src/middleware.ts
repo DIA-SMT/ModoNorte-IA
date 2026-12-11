@@ -14,6 +14,7 @@ import {
   VALOR_SESION_VENCIDA,
   zonaDe,
 } from "@/lib/destinos";
+import { origenPublico } from "@/lib/origen";
 
 /**
  * Protege las rutas por rol y renueva el token.
@@ -75,8 +76,27 @@ export async function middleware(peticion: NextRequest) {
     return respuesta;
   }
 
+  /**
+   * Redirige a una ruta interna, armando la dirección con el origen PÚBLICO.
+   *
+   * No va `new URL(destino, nextUrl)`: detrás de nginx la URL de la petición es
+   * la del proceso (`localhost:3027`), no la pública, y el vecino terminaba
+   * redirigido a su propia máquina. Pasó en el primer despliegue de la
+   * plataforma (11/12/2026); en desarrollo no se nota porque ahí las dos
+   * direcciones coinciden.
+   *
+   * Tampoco sirve una `Location` relativa, que es lo que hacen los route
+   * handlers (`redireccionRelativa`): el middleware de Next exige una URL
+   * absoluta y responde 500 si no lo es. Por eso el origen sale de
+   * `origenPublico`: `NEXT_PUBLIC_APP_URL` y, si no, las cabeceras que pone
+   * nginx. Los destinos son siempre rutas internas (`RUTA_INGRESO`,
+   * `destinoSegunRol`), nunca algo que venga del visitante.
+   */
   function redirigirA(destino: string): Promise<NextResponse> {
-    return conTokenRenovado(NextResponse.redirect(new URL(destino, nextUrl)));
+    const origen =
+      origenPublico(process.env.NEXT_PUBLIC_APP_URL, peticion.headers) ??
+      nextUrl.origin;
+    return conTokenRenovado(NextResponse.redirect(new URL(destino, origen)));
   }
 
   if (zona === "acceso") {
