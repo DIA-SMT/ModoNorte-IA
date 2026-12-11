@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { IconoFlechaIzquierda } from "@/components/ui/iconos";
 import {
   camposBloqueados,
+  motivoDeBloqueo,
   puedeBorrarse,
   puedeEditarse,
   transicionDeComerciante,
@@ -21,6 +22,7 @@ import { ESTADOS_CUPON, TONO_ESTADO_CUPON } from "@/lib/etiquetas";
 import { aFechaHoraLocal } from "@/lib/fechas";
 import { primero } from "@/lib/filtros-publicos";
 import {
+  contarCodigosVigentes,
   contextoDelPanel,
   obtenerCuponDelComercio,
   type CuponDelPanel,
@@ -108,6 +110,10 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
   if (!cupon) notFound();
 
   const ahora = new Date();
+  const bloqueo = {
+    canjesRealizados: cupon.canjesRealizados,
+    codigosVigentes: await contarCodigosVigentes(comercio.id, cupon.id, ahora),
+  };
   const visibilidad = visibilidadDelCupon(cupon, comercio.estado, ahora);
   const editable = puedeEditarse(cupon);
   const borrable = puedeBorrarse({
@@ -229,11 +235,12 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
       <FormularioCupon
         // Cuando cambia el estado o se confirma un canje, el formulario vuelve
         // a montarse: lo que se puede editar cambió.
-        key={`${cupon.estado}-${cupon.pausadoPorAdmin}-${cupon.canjesRealizados}`}
+        key={`${cupon.estado}-${cupon.pausadoPorAdmin}-${cupon.canjesRealizados}-${motivoDeBloqueo(bloqueo)}`}
         cuponId={cupon.id}
         ahoraIso={ahora.toISOString()}
         canjesRealizados={cupon.canjesRealizados}
-        bloqueados={camposBloqueados(cupon)}
+        bloqueados={camposBloqueados(bloqueo)}
+        motivoDeBloqueo={motivoDeBloqueo(bloqueo)}
         soloLectura={editable.ok ? undefined : editable.motivo}
         comercio={{
           slug: comercio.slug,

@@ -15,6 +15,7 @@ import { IconoFlechaIzquierda } from "@/components/ui/iconos";
 import {
   estadoEfectivoDelCanje,
   formatearCodigoCorto,
+  momentoDeAnulacion,
   textoDeNoEmitir,
 } from "@/lib/canjes";
 import {
@@ -171,7 +172,7 @@ export default async function MiCodigo({ params }: Props) {
               <Resultado tono="error" titulo="Canje anulado" className="mt-4">
                 <p>El local anuló este canje, así que no cuenta como usado.</p>
                 <p className="text-sm text-slate-600">
-                  {fechaYHora(canje.actualizadoEn, ahora)}
+                  {fechaYHora(momentoDeAnulacion(canje), ahora)}
                 </p>
               </Resultado>
               <OtroCodigo sesion={sesion} canje={canje} />

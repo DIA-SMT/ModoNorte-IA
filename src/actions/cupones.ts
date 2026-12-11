@@ -25,6 +25,7 @@ import {
 import { crearLimiteDeRitmo } from "@/lib/limite-de-ritmo";
 import {
   contextoDeAccion,
+  filtroDeCodigosVigentes,
   MAXIMO_DE_CUPONES_EN_LISTA,
   MENSAJE_SIN_PERMISO,
 } from "@/lib/panel";
@@ -152,6 +153,9 @@ export async function guardarCupon(
     const id = uuid.safeParse(datos.get("id"));
     if (!id.success) return estadoDeError(MENSAJE_NO_ENCONTRADO);
 
+    const ahora = new Date();
+    const vigentes = filtroDeCodigosVigentes(ahora);
+
     const cupon = await prisma.cupon.findFirst({
       where: { id: id.data, comercioId: comercio.id },
       select: {
@@ -162,6 +166,7 @@ export async function guardarCupon(
         estado: true,
         pausadoPorAdmin: true,
         canjesRealizados: true,
+        _count: { select: { canjes: { where: vigentes } } },
       },
     });
     if (!cupon) return estadoDeError(MENSAJE_NO_ENCONTRADO);
@@ -171,9 +176,14 @@ export async function guardarCupon(
 
     // Los campos fijos no se leen del formulario: se toman de la base. No
     // alcanza con deshabilitarlos en pantalla, porque el formulario lo puede
-    // armar cualquiera.
+    // armar cualquiera. Quedan fijos con un canje hecho y también con un
+    // código pedido que todavía se puede usar.
+    const fijos = camposBloqueados({
+      canjesRealizados: cupon.canjesRealizados,
+      codigosVigentes: cupon._count.canjes,
+    });
     const campos = camposDeTexto(datos, CAMPOS_DE_CUPON);
-    for (const fijo of camposBloqueados(cupon)) campos[fijo] = cupon[fijo];
+    for (const fijo of fijos) campos[fijo] = cupon[fijo];
 
     const validacion = cuponSchema.safeParse(campos);
     if (!validacion.success) return estadoDesdeZod(validacion.error);
@@ -190,6 +200,11 @@ export async function guardarCupon(
     // `canjesRealizados` en el `where`: las dos reglas de arriba —campos fijos
     // y cupo— se decidieron con ese número. Si mientras tanto se confirmó un
     // canje, la decisión ya no vale y no se escribe.
+    //
+    // Lo mismo con los códigos: si se decidió que nada quedaba fijo, la
+    // escritura exige que siga sin haber ninguno vigente. Un vecino que pide
+    // el cupón entre la lectura y este `UPDATE` hace que no se escriba, en
+    // vez de encontrarse con otro título en el mostrador.
     const { count } = await prisma.cupon.updateMany({
       where: {
         id: cupon.id,
@@ -197,6 +212,7 @@ export async function guardarCupon(
         estado: cupon.estado,
         pausadoPorAdmin: false,
         canjesRealizados: cupon.canjesRealizados,
+        ...(fijos.length === 0 ? { canjes: { none: vigentes } } : {}),
       },
       data: validacion.data,
     });

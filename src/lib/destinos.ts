@@ -54,8 +54,8 @@ export function destinoSegunRol(rol: Rol): string {
  *  · `comerciante` → sólo COMERCIANTE. El personal municipal no entra al panel
  *                    de un local: no tiene comercio propio que mostrar ahí.
  *  · `sesion`      → cualquiera que haya ingresado. `/negocios/alta` está acá y
- *                    no en `comerciante` porque quien pide el alta todavía es
- *                    VECINO: el rol se lo da la aprobación.
+ *                    no en `comerciante` porque quien llega a pedir el alta
+ *                    todavía es VECINO: el rol se lo da el pedido mismo.
  *  · `acceso`      → la pantalla de ingreso, que no tiene sentido con sesión.
  *  · `publica`     → todo lo demás, incluida `/negocios` a secas.
  */

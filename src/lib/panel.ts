@@ -67,6 +67,29 @@ export async function contextoDeAccion(): Promise<{
   return { sesion, comercio };
 }
 
+/**
+ * ¿El local está RECHAZADO porque lo **suspendieron**, y no porque le
+ * rechazaron el alta?
+ *
+ * Las dos decisiones dejan el mismo estado y el mismo campo de motivo, pero
+ * para el comerciante no son lo mismo —«no entraste» y «te sacaron»—, y el
+ * panel se lo tiene que decir con el título correcto. La diferencia está en el
+ * `RegistroDeAdmin`: se mira la última de esas dos decisiones sobre su local.
+ * De ahí sólo sale la acción: quién la tomó es asunto de la Municipalidad.
+ */
+export async function fueSuspendido(comercioId: string): Promise<boolean> {
+  const ultima = await prisma.registroDeAdmin.findFirst({
+    where: {
+      comercioId,
+      accion: { in: ["RECHAZAR_COMERCIO", "SUSPENDER_COMERCIO"] },
+    },
+    select: { accion: true },
+    orderBy: [{ creadoEn: "desc" }, { id: "asc" }],
+  });
+
+  return ultima?.accion === "SUSPENDER_COMERCIO";
+}
+
 /** El mensaje para cuando `contextoDeAccion` devuelve `null`. */
 export const MENSAJE_SIN_PERMISO =
   "Tu sesión se cerró o ya no tenés acceso a este panel. Volvé a ingresar y probá de nuevo.";
@@ -134,6 +157,29 @@ export async function obtenerCuponDelComercio(
   return prisma.cupon.findFirst({
     where: { id: id.toLowerCase(), comercioId },
     select: CUPON_DEL_PANEL,
+  });
+}
+
+/**
+ * Los códigos de un cupón que están pedidos y todavía se pueden usar.
+ *
+ * Es el mismo filtro con que el mostrador busca un código corto: EMITIDO y sin
+ * vencer, con la hora de la aplicación. Devuelve un `where` y no una cuenta
+ * porque se usa de dos formas: para contar (la pantalla, la acción) y como
+ * condición de una escritura (`canjes: { none: … }`).
+ */
+export function filtroDeCodigosVigentes(ahora: Date): Prisma.CanjeWhereInput {
+  return { estado: "EMITIDO", expiraEn: { gt: ahora } };
+}
+
+/** Cuántos códigos vigentes tiene un cupón **de ese comercio**. */
+export async function contarCodigosVigentes(
+  comercioId: string,
+  cuponId: string,
+  ahora: Date,
+): Promise<number> {
+  return prisma.canje.count({
+    where: { ...filtroDeCodigosVigentes(ahora), cuponId, cupon: { comercioId } },
   });
 }
 

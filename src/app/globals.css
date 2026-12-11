@@ -333,3 +333,31 @@
     stroke-dashoffset: 0;
   }
 }
+
+/*
+  El cartel del QR de alta (/admin/qr-alta), al imprimirlo.
+
+  La hoja se fija con una página con nombre y no con un `@page` a secas: así
+  el tamaño y los márgenes valen sólo para lo que lleve `.cartel-a4`, y el
+  resto del sitio se sigue imprimiendo como el navegador quiera.
+
+  El encabezado, las pestañas y el pie no se esconden acá sino con `print:hidden`
+  en el marco (`soloContenidoAlImprimir`) y en el layout de /admin.
+
+  `print-color-adjust: exact` es para los círculos amarillos de los pasos: los
+  navegadores no imprimen fondos salvo que se lo pidan. El QR es una imagen y
+  sale siempre.
+*/
+@page cartel {
+  size: A4 portrait;
+  margin: 16mm;
+}
+
+@media print {
+  .cartel-a4 {
+    page: cartel;
+    break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

@@ -7,20 +7,26 @@ import {
 } from "@/components/plataforma/barra-secciones";
 import { Encabezado } from "@/components/sitio/encabezado";
 import { Pie } from "@/components/sitio/pie";
+import { cn } from "@/lib/cn";
 
 /**
  * Qué cartel lleva la página, si lleva alguno.
  *
  *  · `prototipo` → la página entera es una maqueta: nada de lo que muestra sale
- *                  de la base. Es el caso de `/datos`.
+ *                  de la base. Hoy no queda ninguna así; es el valor por
+ *                  defecto para que una página nueva no se pase por real.
  *  · `ejemplos`  → la página es de verdad, pero entre lo que muestra hay
  *                  comercios cargados por el seed (`Comercio.esEjemplo`).
+ *  · `numeros-de-ejemplo` → lo mismo para `/datos`, que no muestra locales
+ *                  sino cuentas: los números son de verdad —salen de la base—
+ *                  pero lo que cuentan son comercios de demostración.
  *  · `ninguno`   → todo lo que se ve es real.
  *
  * El cartel no es decorativo: un sitio firmado por la Municipalidad no puede
  * dejar que un comercio inventado se lea como uno que existe.
  */
-export type Aviso = "prototipo" | "ejemplos" | "ninguno";
+export type Aviso =
+  "prototipo" | "ejemplos" | "numeros-de-ejemplo" | "ninguno";
 
 /** El cartel, o nada. Lo usan también las páginas de detalle. */
 export function AvisoDePlataforma({ aviso }: { aviso: Aviso }) {
@@ -38,6 +44,12 @@ export function AvisoDePlataforma({ aviso }: { aviso: Aviso }) {
           promociones y números de esta página son de ejemplo. MODO NORTE+ es
           una propuesta en desarrollo.
         </span>
+      ) : aviso === "numeros-de-ejemplo" ? (
+        <span>
+          <strong className="font-semibold">Datos de ejemplo.</strong> Estos
+          números salen de comercios de demostración: todavía no hay comercios
+          reales adheridos.
+        </span>
       ) : (
         <span>
           <strong className="font-semibold">Datos de ejemplo.</strong> Los
@@ -50,8 +62,15 @@ export function AvisoDePlataforma({ aviso }: { aviso: Aviso }) {
 }
 
 interface PropsCascaron {
-  /** La sección de MODO NORTE+ que se marca como actual en la barra. */
-  seccion: Seccion;
+  /** La sección de MODO NORTE+ que se marca como actual en la barra, o
+   *  `null` si la página no es de ninguna (el panel municipal). */
+  seccion: Seccion | null;
+  /**
+   * Al imprimir, la página sale sin encabezado, barra ni pie: sólo el
+   * contenido, sobre blanco. Lo pide el panel municipal, que tiene un cartel
+   * para imprimir y listados que se llevan en papel a una reunión.
+   */
+  soloContenidoAlImprimir?: boolean;
   /**
    * El estado de sesión, para la derecha de la barra: un `<SesionEnBarra>`.
    *
@@ -69,16 +88,37 @@ interface PropsCascaron {
  * la barra de secciones de MODO NORTE+ y el pie. Las páginas de detalle lo usan
  * directo; las de portada, a través de `MarcoPlataforma`.
  */
-export function CascaronPlataforma({ seccion, sesion, children }: PropsCascaron) {
+export function CascaronPlataforma({
+  seccion,
+  sesion,
+  soloContenidoAlImprimir = false,
+  children,
+}: PropsCascaron) {
+  // Los envoltorios no cambian nada en pantalla: `contents` los saca de la
+  // caja, y sólo al imprimir pasan a `hidden`. Así no hace falta tocar el
+  // encabezado ni el pie, que son del sitio.
+  const fuera = soloContenidoAlImprimir ? "contents print:hidden" : "contents";
+
   return (
     <>
-      <Encabezado solido />
+      <div className={fuera}>
+        <Encabezado solido />
+      </div>
       {/* El encabezado es fijo y flota encima: este relleno es su alto. */}
-      <main className="bg-papel-50 pt-16 sm:pt-[4.5rem]">
-        <BarraDeSecciones actual={seccion} sesion={sesion} />
+      <main
+        className={cn(
+          "bg-papel-50 pt-16 sm:pt-[4.5rem]",
+          soloContenidoAlImprimir && "print:bg-white print:pt-0",
+        )}
+      >
+        <div className={fuera}>
+          <BarraDeSecciones actual={seccion} sesion={sesion} />
+        </div>
         {children}
       </main>
-      <Pie />
+      <div className={fuera}>
+        <Pie />
+      </div>
     </>
   );
 }

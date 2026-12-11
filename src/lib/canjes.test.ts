@@ -10,6 +10,7 @@ import {
   formatearCodigoCorto,
   generarCodigo,
   generarCodigoCorto,
+  momentoDeAnulacion,
   nombreDePila,
   normalizarCodigoCorto,
   puedeAnular,
@@ -560,5 +561,20 @@ describe("nombreDePila", () => {
 
   it("acota un nombre desmedido", () => {
     expect(nombreDePila("x".repeat(500))).toHaveLength(30);
+  });
+});
+
+describe("momentoDeAnulacion", () => {
+  const actualizadoEn = new Date("2026-12-11T15:00:00Z");
+
+  it("es la fecha de anulación, no la de la última escritura", () => {
+    const anuladoEn = new Date("2026-12-10T12:00:00Z");
+    expect(momentoDeAnulacion({ anuladoEn, actualizadoEn })).toBe(anuladoEn);
+  });
+
+  it("una anulación anterior a la columna cae en `actualizadoEn`", () => {
+    expect(momentoDeAnulacion({ anuladoEn: null, actualizadoEn })).toBe(
+      actualizadoEn,
+    );
   });
 });

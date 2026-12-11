@@ -276,6 +276,7 @@ export async function anularCanje(datos: FormData): Promise<void> {
     const resultado = await registrarAnulacion({
       canjeId: id.data,
       comercioId: comercio.id,
+      usuarioId: sesion.id,
       ahora: new Date(),
     });
     aviso = resultado.ok ? "anulado" : resultado.motivo;

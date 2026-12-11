@@ -41,6 +41,21 @@ export function leerPlanta(valor: Parametro): Planta | undefined {
     : undefined;
 }
 
+/**
+ * Un valor de la URL, sólo si es una de las claves de ese `Record` de
+ * etiquetas (`ESTADOS_COMERCIO`, `ESTADOS_CUPON`…). Es `leerRubro` para
+ * cualquier enum: lo usan los filtros del panel municipal.
+ */
+export function leerOpcion<Clave extends string>(
+  valor: Parametro,
+  etiquetas: Record<Clave, string>,
+): Clave | undefined {
+  const texto = primero(valor);
+  return texto !== undefined && Object.hasOwn(etiquetas, texto)
+    ? (texto as Clave)
+    : undefined;
+}
+
 /** Más que esto no es alguien buscando una pizzería. */
 export const LARGO_MAXIMO_BUSQUEDA = 60;
 

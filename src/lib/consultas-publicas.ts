@@ -128,8 +128,11 @@ export type ComercioConCupones = Prisma.ComercioGetPayload<{
  *
  * No incluye la condición del comercio aprobado: va aparte porque según la
  * consulta se escribe sobre la relación o ya viene dada por el comercio padre.
+ *
+ * Se exporta para que el panel municipal y los indicadores de `/datos` cuenten
+ * «a la vista» con esta misma regla y no con una tercera copia.
  */
-function filtroALaVista(ahora: Date): Prisma.CuponWhereInput {
+export function filtroALaVista(ahora: Date): Prisma.CuponWhereInput {
   return {
     estado: "PUBLICADO",
     pausadoPorAdmin: false,

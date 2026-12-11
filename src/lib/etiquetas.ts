@@ -1,4 +1,5 @@
 import type {
+  AccionDeAdmin,
   EstadoCanje,
   EstadoComercio,
   EstadoCupon,
@@ -128,3 +129,26 @@ export function ubicacionDeLocal(planta: Planta, numeroLocal: string): string {
   if (!numero) return PLANTAS[planta];
   return `${PLANTAS[planta]} · ${/^\d/.test(numero) ? `Local ${numero}` : numero}`;
 }
+
+/**
+ * Lo que hizo el personal municipal, como se lee en «Actividad» y en el
+ * historial de un comercio: en pasado y con el sujeto delante («Ana Pérez
+ * aprobó el alta»).
+ */
+export const ACCIONES_DE_ADMIN: Record<AccionDeAdmin, string> = {
+  APROBAR_COMERCIO: "Aprobó el alta",
+  RECHAZAR_COMERCIO: "Rechazó el alta",
+  REABRIR_COMERCIO: "Reabrió el alta",
+  SUSPENDER_COMERCIO: "Suspendió el local",
+  PAUSAR_CUPON: "Pausó un cupón",
+  REANUDAR_CUPON: "Levantó la pausa de un cupón",
+};
+
+export const TONO_ACCION_DE_ADMIN: Record<AccionDeAdmin, TonoBadge> = {
+  APROBAR_COMERCIO: "verde",
+  RECHAZAR_COMERCIO: "rojo",
+  REABRIR_COMERCIO: "amarillo",
+  SUSPENDER_COMERCIO: "rojo",
+  PAUSAR_CUPON: "amarillo",
+  REANUDAR_CUPON: "verde",
+};

@@ -414,12 +414,15 @@ async function sembrarCuentasDePrueba(): Promise<string[]> {
     );
   }
 
-  // Un alta sin revisar. Su dueño sigue siendo VECINO, como va a pasar con
-  // las de verdad: el rol COMERCIANTE lo da la aprobación.
+  // Un alta sin revisar. Su dueño ya es COMERCIANTE, como pasa con las de
+  // verdad: el rol lo da **pedir** el alta (`pedirAltaDeComercio`), no la
+  // aprobación. Lo que espera a la Municipalidad es el estado del comercio.
+  // (`sembrarCuenta` no le cambia el rol a una cuenta que ya existía: en una
+  // base sembrada antes de este cambio, esta cuenta sigue como VECINO.)
   const solicitanteId = await sembrarCuenta({
     email: "ejemplo-local-33@ejemplo.invalid",
     nombre: "Solicitante de ejemplo",
-    rol: "VECINO",
+    rol: "COMERCIANTE",
   });
 
   const pendiente = {

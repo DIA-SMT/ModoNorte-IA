@@ -241,6 +241,7 @@ const CANJE_DEL_VECINO = {
   emitidoEn: true,
   expiraEn: true,
   canjeadoEn: true,
+  anuladoEn: true,
   actualizadoEn: true,
   cupon: {
     select: {
@@ -300,6 +301,7 @@ const CANJE_EN_LISTA = {
   emitidoEn: true,
   expiraEn: true,
   canjeadoEn: true,
+  anuladoEn: true,
   actualizadoEn: true,
   cupon: {
     select: {
@@ -634,6 +636,7 @@ const CANJE_EN_HISTORIAL = {
   id: true,
   estado: true,
   canjeadoEn: true,
+  anuladoEn: true,
   actualizadoEn: true,
   usuario: { select: { nombre: true } },
   cupon: { select: { id: true, titulo: true, sello: true } },
@@ -718,16 +721,21 @@ export type ResultadoDeAnulacion =
  * Si no descontara —no debería pasar— la anulación vale igual; lo que no se
  * puede es dejar un contador negativo.
  *
- * `canjeadoEn` y `canjeadoPorId` se conservan: el registro dice que se
- * confirmó, cuándo, por quién, y que después se anuló.
+ * `canjeadoEn` y `canjeadoPorId` se conservan, y se suman `anuladoEn` y
+ * `anuladoPorId`: el registro dice que se confirmó, cuándo y por quién, y que
+ * después se anuló, cuándo y por quién. La fecha de anulación tiene su propia
+ * columna porque `actualizadoEn` se mueve con cualquier escritura posterior.
  */
 export async function registrarAnulacion({
   canjeId,
   comercioId,
+  usuarioId,
   ahora,
 }: {
   canjeId: string;
   comercioId: string;
+  /** Quién anula. Queda registrado en `anuladoPorId`. */
+  usuarioId: string;
   ahora: Date;
 }): Promise<ResultadoDeAnulacion> {
   if (!esUuid(canjeId)) return { ok: false, motivo: "no-encontrado" };
@@ -751,7 +759,7 @@ export async function registrarAnulacion({
         canjeadoEn: { gt: new Date(ahora.getTime() - PLAZO_DE_ANULACION) },
         cupon: { comercioId },
       },
-      data: { estado: "ANULADO" },
+      data: { estado: "ANULADO", anuladoEn: ahora, anuladoPorId: usuarioId },
     });
     if (count !== 1) return false;
 

@@ -9,6 +9,7 @@ import { BotonConfirmar } from "@/components/ui/boton-confirmar";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { IconoQr } from "@/components/ui/iconos";
 import { Paginacion } from "@/components/ui/paginacion";
+import { momentoDeAnulacion } from "@/lib/canjes";
 import { listarCanjesDelComercio } from "@/lib/canjes-datos";
 import { ESTADOS_CANJE, TONO_ESTADO_CANJE } from "@/lib/etiquetas";
 import { fechaYHora } from "@/lib/fechas";
@@ -134,7 +135,8 @@ export default async function CanjesDelPanel({
                   </p>
                   {canje.estado === "ANULADO" && (
                     <p className="mt-1 text-sm text-slate-500">
-                      Anulado el {fechaYHora(canje.actualizadoEn, ahora)}
+                      Anulado el{" "}
+                      {fechaYHora(momentoDeAnulacion(canje), ahora)}
                     </p>
                   )}
                 </div>

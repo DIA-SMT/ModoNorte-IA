@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   camposBloqueados,
+  motivoDeBloqueo,
   puedeBorrarse,
   puedeEditarse,
   transicionDeComerciante,
@@ -151,16 +152,41 @@ describe("puedeEditarse", () => {
 });
 
 describe("camposBloqueados", () => {
-  it("sin canjes se puede cambiar todo", () => {
-    expect(camposBloqueados({ canjesRealizados: 0 })).toEqual([]);
+  const FIJOS = ["titulo", "detalle", "sello"];
+
+  it("sin canjes ni códigos vigentes se puede cambiar todo", () => {
+    expect(
+      camposBloqueados({ canjesRealizados: 0, codigosVigentes: 0 }),
+    ).toEqual([]);
   });
 
   it("con un canje ya no cambian el título, el detalle ni el sello", () => {
-    expect(camposBloqueados({ canjesRealizados: 1 })).toEqual([
-      "titulo",
-      "detalle",
-      "sello",
-    ]);
+    expect(
+      camposBloqueados({ canjesRealizados: 1, codigosVigentes: 0 }),
+    ).toEqual(FIJOS);
+  });
+
+  it("tampoco con un código pedido que todavía se puede usar", () => {
+    // Nadie canjeó, pero alguien lo pidió hace un minuto y va camino al
+    // mostrador con el título viejo en la pantalla.
+    expect(
+      camposBloqueados({ canjesRealizados: 0, codigosVigentes: 1 }),
+    ).toEqual(FIJOS);
+  });
+});
+
+describe("motivoDeBloqueo", () => {
+  it("distingue lo definitivo de lo que se destraba solo", () => {
+    expect(motivoDeBloqueo({ canjesRealizados: 0, codigosVigentes: 0 })).toBeNull();
+    expect(motivoDeBloqueo({ canjesRealizados: 0, codigosVigentes: 2 })).toBe(
+      "codigos-vigentes",
+    );
+  });
+
+  it("con canjes, el motivo es el canje aunque además haya códigos", () => {
+    expect(motivoDeBloqueo({ canjesRealizados: 3, codigosVigentes: 2 })).toBe(
+      "canjes",
+    );
   });
 });
 

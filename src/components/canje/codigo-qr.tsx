@@ -5,6 +5,8 @@ import { cn } from "@/lib/cn";
 interface Props {
   /** Lo que va adentro del QR: la URL de confirmación, con el código. */
   contenido: string;
+  /** Qué es, para quien no lo ve. Por defecto, el de un cupón. */
+  alt?: string;
   className?: string;
 }
 
@@ -33,7 +35,11 @@ interface Props {
  * El texto alternativo no repite el código: quien no ve el QR tiene, al lado,
  * el código corto para dictar.
  */
-export async function CodigoQr({ contenido, className }: Props) {
+export async function CodigoQr({
+  contenido,
+  alt = "Código QR de tu cupón",
+  className,
+}: Props) {
   const svg = await QRCode.toString(contenido, {
     type: "svg",
     errorCorrectionLevel: "M",
@@ -45,7 +51,7 @@ export async function CodigoQr({ contenido, className }: Props) {
     // eslint-disable-next-line @next/next/no-img-element -- es un SVG en línea: no hay nada que `next/image` pueda optimizar.
     <img
       src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`}
-      alt="Código QR de tu cupón"
+      alt={alt}
       width={240}
       height={240}
       draggable={false}

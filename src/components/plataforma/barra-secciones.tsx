@@ -14,7 +14,12 @@ const SECCIONES = [
 export type Seccion = (typeof SECCIONES)[number]["clave"];
 
 interface Props {
-  actual: Seccion;
+  /**
+   * La sección que se marca como actual. `null` cuando la página no es de
+   * ninguna de las cuatro —el panel municipal—: la barra se muestra igual,
+   * para poder ir a ellas, sin marca.
+   */
+  actual: Seccion | null;
   /** El estado de sesión, ya armado. Ver `CascaronPlataforma`. */
   sesion?: ReactNode;
 }

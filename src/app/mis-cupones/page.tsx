@@ -8,7 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { BotonLink } from "@/components/ui/boton";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { IconoEtiqueta } from "@/components/ui/iconos";
-import { estadoEfectivoDelCanje, formatearCodigoCorto } from "@/lib/canjes";
+import {
+  estadoEfectivoDelCanje,
+  formatearCodigoCorto,
+  momentoDeAnulacion,
+} from "@/lib/canjes";
 import {
   listarCanjesDelUsuario,
   MAXIMO_DE_CANJES_EN_LISTA,
@@ -41,7 +45,7 @@ function cuando({ canje, estado }: Fila, ahora: Date): string {
     case "CANJEADO":
       return `Canjeado el ${fechaYHora(canje.canjeadoEn ?? canje.actualizadoEn, ahora)}`;
     case "ANULADO":
-      return `Anulado el ${fechaYHora(canje.actualizadoEn, ahora)}`;
+      return `Anulado el ${fechaYHora(momentoDeAnulacion(canje), ahora)}`;
     case "VENCIDO":
       return `Venció el ${fechaYHora(canje.expiraEn, ahora)}`;
   }

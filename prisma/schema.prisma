@@ -32,9 +32,12 @@ datasource db {
 
 /// Qué puede hacer una cuenta.
 ///
-/// Todos entran como VECINO. A COMERCIANTE se pasa cuando la Municipalidad
-/// aprueba el alta de su local, nunca por registrarse. ADMIN es el personal
-/// municipal y se crea sólo con `npm run db:admin`.
+/// Todos entran como VECINO. A COMERCIANTE se pasa al **pedir** el alta de un
+/// local, no cuando la Municipalidad la aprueba: así quien la pidió entra a su
+/// panel a ver en qué quedó. Lo que habilita a publicar y a confirmar canjes
+/// no es el rol sino `Comercio.estado`; por eso rechazar o suspender un local
+/// no le cambia el rol a nadie. ADMIN es el personal municipal y se crea sólo
+/// con `npm run db:admin`.
 ///
 /// La misma lista está escrita a mano en `src/lib/auth/token.ts`, porque el
 /// middleware no puede cargar el cliente de Prisma: si se agrega un rol acá,
@@ -51,7 +54,8 @@ enum EstadoComercio {
   PENDIENTE
   /// Revisada y aceptada: el local aparece en el directorio.
   APROBADO
-  /// Revisada y no aceptada. Lleva `motivoRechazo`.
+  /// Revisada y no aceptada, o aprobada y después suspendida. Lleva
+  /// `motivoRechazo`. Cuál de las dos fue lo dice el `RegistroDeAdmin`.
   RECHAZADO
 }
 
@@ -92,8 +96,29 @@ enum EstadoCanje {
   CANJEADO
   /// Pasó `expiraEn` sin que se usara.
   VENCIDO
-  /// Dado de baja antes de usarse (por el vecino o por la Municipalidad).
+  /// Confirmado y después deshecho por el comercio, dentro de las 24 horas
+  /// (un error de mostrador). Conserva `canjeadoEn` y suma `anuladoEn`: el
+  /// registro dice que se confirmó y que se anuló. Un código sin usar no se
+  /// anula: vence solo.
   ANULADO
+}
+
+/// Lo que el personal municipal hace desde `/admin` y queda en
+/// `RegistroDeAdmin`. Los nombres que ve la gente están en
+/// `src/lib/etiquetas.ts`.
+enum AccionDeAdmin {
+  /// PENDIENTE → APROBADO.
+  APROBAR_COMERCIO
+  /// PENDIENTE → RECHAZADO, con motivo.
+  RECHAZAR_COMERCIO
+  /// RECHAZADO → PENDIENTE: se vuelve a revisar.
+  REABRIR_COMERCIO
+  /// APROBADO → RECHAZADO, con motivo: el local sale del directorio.
+  SUSPENDER_COMERCIO
+  /// Pausa municipal de un cupón, con motivo.
+  PAUSAR_CUPON
+  /// Se levanta la pausa municipal.
+  REANUDAR_CUPON
 }
 
 // -------------------------------- Modelos ----------------------------------
@@ -150,6 +175,12 @@ model Usuario {
 
   /// Los canjes que confirmó en el mostrador, como comerciante.
   canjesConfirmados Canje[] @relation("CanjesConfirmados")
+
+  /// Los canjes que anuló después de confirmarlos, como comerciante.
+  canjesAnulados Canje[] @relation("CanjesAnulados")
+
+  /// Lo que hizo desde el panel municipal (sólo ADMIN).
+  registrosDeAdmin RegistroDeAdmin[]
 
   @@index([documento])
   @@map("usuarios")
@@ -214,6 +245,9 @@ model Comercio {
 
   cupones Cupon[]
 
+  /// Las decisiones municipales sobre este local y sobre sus cupones.
+  registrosDeAdmin RegistroDeAdmin[]
+
   @@index([estado])
   @@index([rubro])
   @@map("comercios")
@@ -261,6 +295,9 @@ model Cupon {
 
   canjes Canje[]
 
+  /// Las pausas municipales de este cupón, y cuándo se levantaron.
+  registrosDeAdmin RegistroDeAdmin[]
+
   /// Para el listado público: publicados que todavía no vencieron.
   @@index([estado, vigenteHasta])
   @@index([comercioId])
@@ -295,6 +332,14 @@ model Canje {
   canjeadoPorId String?     @db.Uuid
   canjeadoPor   Usuario?    @relation("CanjesConfirmados", fields: [canjeadoPorId], references: [id], onDelete: SetNull)
 
+  /// Cuándo se anuló, si se anuló. `actualizadoEn` no sirve para esto: cambia
+  /// con cualquier escritura posterior sobre la fila.
+  anuladoEn    DateTime?
+  /// Quién del comercio lo anuló. `SetNull`, igual que `canjeadoPorId`: si esa
+  /// cuenta se borra, la anulación queda.
+  anuladoPorId String?   @db.Uuid
+  anuladoPor   Usuario?  @relation("CanjesAnulados", fields: [anuladoPorId], references: [id], onDelete: SetNull)
+
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
@@ -307,4 +352,47 @@ model Canje {
   /// Para el panel del comerciante: los canjes de un cupón por estado.
   @@index([cuponId, estado])
   @@map("canjes")
+}
+
+/// Auditoría del panel municipal: quién decidió qué, sobre qué y por qué.
+///
+/// Se escribe **en la misma transacción** que el cambio que registra: no hay
+/// decisión sin su renglón ni renglón de una decisión que no se aplicó. No se
+/// edita ni se borra desde la aplicación.
+///
+/// `Comercio.motivoRechazo` y `Cupon.motivoPausa` guardan sólo el último
+/// motivo, que es el que ve el comerciante; el historial completo está acá.
+model RegistroDeAdmin {
+  id String @id @db.Uuid
+
+  /// `Restrict`: una cuenta municipal con decisiones registradas no se borra,
+  /// porque se llevaría el «quién». Para sacarle el acceso se le cambia la
+  /// contraseña o el rol, que además invalida sus sesiones.
+  adminId String  @db.Uuid
+  admin   Usuario @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  accion AccionDeAdmin
+
+  /// El local sobre el que se decidió. En las acciones sobre un cupón es el
+  /// local de ese cupón, para que el historial de un comercio se lea de una
+  /// sola consulta.
+  ///
+  /// `SetNull` en las dos referencias: el renglón tiene que sobrevivir a que
+  /// se borre aquello de lo que habla (un comerciante puede borrar un cupón
+  /// que nadie pidió).
+  comercioId String?   @db.Uuid
+  comercio   Comercio? @relation(fields: [comercioId], references: [id], onDelete: SetNull)
+  cuponId    String?   @db.Uuid
+  cupon      Cupon?    @relation(fields: [cuponId], references: [id], onDelete: SetNull)
+
+  /// Obligatorio al rechazar, suspender y pausar; nulo en el resto.
+  motivo String?
+
+  creadoEn DateTime @default(now())
+
+  /// Para «Actividad»: lo último primero.
+  @@index([creadoEn])
+  /// Para el historial de revisión en el detalle de un comercio.
+  @@index([comercioId])
+  @@map("registros_de_admin")
 }

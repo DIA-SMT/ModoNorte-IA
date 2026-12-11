@@ -472,6 +472,21 @@ export function puedeAnular(
   return { ok: true };
 }
 
+/**
+ * Cuándo se anuló un canje ANULADO.
+ *
+ * `anuladoEn` se guarda desde la fase E. Las anulaciones anteriores no la
+ * tienen, y para ésas lo más cercano es `actualizadoEn`, que es lo que se
+ * mostraba antes: puede haberse movido con una escritura posterior, pero es
+ * mejor que no decir nada.
+ */
+export function momentoDeAnulacion(canje: {
+  anuladoEn: Date | null;
+  actualizadoEn: Date;
+}): Date {
+  return canje.anuladoEn ?? canje.actualizadoEn;
+}
+
 // --------------------------------------------------------------------------
 // Códigos
 // --------------------------------------------------------------------------

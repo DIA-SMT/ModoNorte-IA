@@ -5,7 +5,12 @@ import type { ReactNode } from "react";
 import { ReenviarAlta } from "@/components/comerciante/reenviar-alta";
 import { BotonLink } from "@/components/ui/boton";
 import { IconoQr } from "@/components/ui/iconos";
-import { contextoDelPanel, DIAS_POR_VENCER, resumenDelComercio } from "@/lib/panel";
+import {
+  contextoDelPanel,
+  DIAS_POR_VENCER,
+  fueSuspendido,
+  resumenDelComercio,
+} from "@/lib/panel";
 
 export const metadata: Metadata = { title: "Resumen" };
 
@@ -72,6 +77,10 @@ function Estado({
 export default async function ResumenDelPanel() {
   const { comercio } = await contextoDelPanel();
   const resumen = await resumenDelComercio(comercio.id, new Date());
+  // Rechazar el alta y suspender un local ya aprobado dejan el mismo estado;
+  // lo que cambia es qué se le dice al comerciante.
+  const suspendido =
+    comercio.estado === "RECHAZADO" && (await fueSuspendido(comercio.id));
 
   return (
     <div className="space-y-8">
@@ -103,9 +112,18 @@ export default async function ResumenDelPanel() {
       {comercio.estado === "RECHAZADO" && (
         <Estado
           tono="rechazo"
-          volanta="Estado del alta"
-          titulo="El alta no fue aprobada"
+          volanta={suspendido ? "Estado del local" : "Estado del alta"}
+          titulo={
+            suspendido ? "Tu local fue suspendido" : "El alta no fue aprobada"
+          }
         >
+          {suspendido && (
+            <p>
+              Salió del directorio del Mercado y sus cupones dejaron de verse
+              y de poder canjearse. No se borró nada: si la Municipalidad
+              vuelve a aprobarlo, todo queda como estaba.
+            </p>
+          )}
           {comercio.motivoRechazo?.trim() ? (
             <>
               <p>La Municipalidad dejó este motivo:</p>

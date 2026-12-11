@@ -8,6 +8,7 @@ import { Alerta } from "@/components/ui/alerta";
 import { BotonEnvio } from "@/components/ui/boton-envio";
 import { AreaTexto, Campo, Entrada } from "@/components/ui/campo";
 import type { ComercioEnTarjeta } from "@/lib/consultas-publicas";
+import type { MotivoDeBloqueo } from "@/lib/cupones-reglas";
 import { desdeFechaHoraLocal } from "@/lib/fechas";
 import { useFormularioConEstado } from "@/lib/formulario-cliente";
 import {
@@ -38,6 +39,8 @@ interface Props {
   canjesRealizados?: number;
   /** Los campos que ya no se pueden cambiar (`camposBloqueados`). */
   bloqueados?: readonly string[];
+  /** Por qué quedaron fijos: cambia el cartel que lo explica. */
+  motivoDeBloqueo?: MotivoDeBloqueo;
   /** Si viene, el cupón no se puede editar: es el motivo. */
   soloLectura?: string;
   /** El local, para la vista previa. */
@@ -62,6 +65,7 @@ export function FormularioCupon({
   iniciales,
   canjesRealizados = 0,
   bloqueados = [],
+  motivoDeBloqueo = null,
   soloLectura,
   comercio,
   ahoraIso,
@@ -112,12 +116,21 @@ export function FormularioCupon({
 
         {soloLectura && <Alerta tipo="info">{soloLectura}</Alerta>}
 
-        {!soloLectura && hayFijos && (
+        {!soloLectura && hayFijos && motivoDeBloqueo !== "codigos-vigentes" && (
           <Alerta tipo="info" titulo="Este cupón ya tiene canjes">
             Por eso el título, el detalle y el sello quedan como están: quien
             ya lo obtuvo tiene que seguir encontrando lo mismo. Sí podés
             extender la vigencia, subir el cupo, cambiar las condiciones,
             pausarlo o finalizarlo.
+          </Alerta>
+        )}
+
+        {!soloLectura && hayFijos && motivoDeBloqueo === "codigos-vigentes" && (
+          <Alerta tipo="info" titulo="Hay vecinos con este cupón en la mano">
+            Alguien lo pidió hace unos minutos y todavía puede mostrarlo en tu
+            mostrador. Hasta que ese código se use o venza —duran 10 minutos—,
+            el título, el detalle y el sello quedan como están. Lo demás lo
+            podés cambiar ahora; para lo otro, recargá esta página en un rato.
           </Alerta>
         )}
 

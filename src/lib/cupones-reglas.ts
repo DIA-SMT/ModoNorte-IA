@@ -96,11 +96,42 @@ export const CAMPOS_FIJOS_CON_CANJES = ["titulo", "detalle", "sello"] as const;
 
 export type CampoFijo = (typeof CAMPOS_FIJOS_CON_CANJES)[number];
 
-/** Los campos que este cupón ya no puede cambiar. Vacío si todavía nadie canjeó. */
-export function camposBloqueados(
-  cupon: Pick<CuponParaReglas, "canjesRealizados">,
-): readonly CampoFijo[] {
-  return cupon.canjesRealizados > 0 ? CAMPOS_FIJOS_CON_CANJES : [];
+/** Lo que hace falta saber de un cupón para decidir qué queda fijo. */
+export interface CuponParaBloqueo {
+  canjesRealizados: number;
+  /**
+   * Cuántos códigos de este cupón están pedidos y todavía se pueden usar
+   * (EMITIDO y sin vencer). No son canjes —el contador no los cuenta— pero
+   * son una promesa en curso.
+   */
+  codigosVigentes: number;
+}
+
+/**
+ * Por qué quedaron fijos, o `null` si se puede cambiar todo.
+ *
+ *  · `canjes`           → alguien ya lo canjeó. Es definitivo.
+ *  · `codigos-vigentes` → nadie lo canjeó todavía, pero hay quien lo pidió
+ *                          hace minutos y está por mostrarlo en el mostrador
+ *                          con «2×1 en pizza» en la pantalla. Cambiarle el
+ *                          título en ese rato es cambiarle lo que le
+ *                          prometieron. Se destraba solo cuando esos códigos
+ *                          se usan o vencen (duran diez minutos).
+ */
+export type MotivoDeBloqueo = "canjes" | "codigos-vigentes" | null;
+
+export function motivoDeBloqueo(cupon: CuponParaBloqueo): MotivoDeBloqueo {
+  if (cupon.canjesRealizados > 0) return "canjes";
+  if (cupon.codigosVigentes > 0) return "codigos-vigentes";
+  return null;
+}
+
+/**
+ * Los campos que este cupón no puede cambiar ahora. Vacío si nadie lo canjeó
+ * ni tiene un código vigente en la mano.
+ */
+export function camposBloqueados(cupon: CuponParaBloqueo): readonly CampoFijo[] {
+  return motivoDeBloqueo(cupon) === null ? [] : CAMPOS_FIJOS_CON_CANJES;
 }
 
 // --------------------------------------------------------------------------

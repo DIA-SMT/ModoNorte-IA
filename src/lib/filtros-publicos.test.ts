@@ -6,6 +6,7 @@ import {
   hrefDeListado,
   LARGO_MAXIMO_BUSQUEDA,
   leerBusqueda,
+  leerOpcion,
   leerPlanta,
   leerRubro,
 } from "@/lib/filtros-publicos";
@@ -123,5 +124,25 @@ describe("hrefDeListado", () => {
     expect(hrefDeListado("/beneficios", {}, "resultados")).toBe(
       "/beneficios#resultados",
     );
+  });
+});
+
+describe("leerOpcion", () => {
+  const ESTADOS = { PENDIENTE: "Pendiente", APROBADO: "Aprobado" };
+
+  it("acepta sólo las claves del registro", () => {
+    expect(leerOpcion("APROBADO", ESTADOS)).toBe("APROBADO");
+    expect(leerOpcion("aprobado", ESTADOS)).toBeUndefined();
+    expect(leerOpcion("BORRADO", ESTADOS)).toBeUndefined();
+    expect(leerOpcion(undefined, ESTADOS)).toBeUndefined();
+  });
+
+  it("no toma por opción una propiedad heredada", () => {
+    expect(leerOpcion("toString", ESTADOS)).toBeUndefined();
+    expect(leerOpcion("__proto__", ESTADOS)).toBeUndefined();
+  });
+
+  it("de un parámetro repetido vale el primero", () => {
+    expect(leerOpcion(["PENDIENTE", "APROBADO"], ESTADOS)).toBe("PENDIENTE");
   });
 });
