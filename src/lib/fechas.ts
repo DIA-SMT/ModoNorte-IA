@@ -90,6 +90,26 @@ export function textoDesde(desde: Date, ahora: Date): string {
   return hora === "00:00" ? dia : `${dia}, a las ${hora} h`;
 }
 
+/**
+ * «11 de diciembre, 14:32 h»: un instante con su hora, para el registro de un
+ * canje. En Tucumán, como todo lo de este archivo.
+ */
+export function fechaYHora(fecha: Date, ahora: Date): string {
+  return `${fechaLarga(fecha, ahora)}, ${horaDelDia(fecha)} h`;
+}
+
+/**
+ * Cuánto falta, en minutos y segundos: «9:05». Nunca negativo.
+ *
+ * Redondea para arriba: mientras quede una fracción de segundo el contador no
+ * muestra «0:00», que se leería como «ya venció».
+ */
+export function textoDeCuentaRegresiva(milisegundos: number): string {
+  const segundos = Math.max(0, Math.ceil(milisegundos / 1000));
+  const resto = String(segundos % 60).padStart(2, "0");
+  return `${Math.floor(segundos / 60)}:${resto}`;
+}
+
 // --------------------------------------------------------------------------
 // De ida y vuelta con un `<input type="datetime-local">`
 // --------------------------------------------------------------------------

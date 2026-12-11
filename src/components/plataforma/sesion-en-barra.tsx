@@ -14,21 +14,30 @@ interface Props {
 const ENLACE =
   "rounded-full px-3 py-2 font-medium whitespace-nowrap transition-colors duration-300";
 
+const MIS_CUPONES = { href: "/mis-cupones", texto: "Mis cupones" } as const;
+
 /**
- * A dónde va el enlace «a lo tuyo» de cada quien.
+ * A dónde van los enlaces «a lo tuyo» de cada quien.
  *
- * Para la administración y el comerciante es su panel. Para el vecino,
- * `destinoSegunRol` da `/beneficios` —que es donde ya está—, así que su enlace
- * va a sus cupones.
+ *  · El vecino, a sus cupones: `destinoSegunRol` le da `/beneficios`, que es
+ *    donde ya está.
+ *  · El comerciante, a sus cupones **y** a su panel. Tener un local no le
+ *    saca lo de vecino: puede pedir cupones en los locales de los demás, y
+ *    sin este enlace no tendría cómo volver a un código que pidió.
+ *  · La administración, sólo a su panel: no pide ni canjea cupones.
  */
-function zonaDe(sesion: SesionApp): { href: string; texto: string } {
-  if (sesion.rol === "VECINO") {
-    return { href: "/mis-cupones", texto: "Mis cupones" };
+function zonasDe(sesion: SesionApp): Array<{ href: string; texto: string }> {
+  switch (sesion.rol) {
+    case "VECINO":
+      return [MIS_CUPONES];
+    case "COMERCIANTE":
+      return [
+        MIS_CUPONES,
+        { href: destinoSegunRol(sesion.rol), texto: "Mi local" },
+      ];
+    case "ADMIN":
+      return [{ href: destinoSegunRol(sesion.rol), texto: "Administración" }];
   }
-  return {
-    href: destinoSegunRol(sesion.rol),
-    texto: sesion.rol === "ADMIN" ? "Administración" : "Mi local",
-  };
 }
 
 /**
@@ -55,7 +64,7 @@ export function SesionEnBarra({ sesion, volverA }: Props) {
     );
   }
 
-  const zona = zonaDe(sesion);
+  const zonas = zonasDe(sesion);
   // «María Laura Pérez» → «María». Si el nombre viniera vacío, no se saluda.
   const nombreDePila = sesion.nombre.trim().split(/\s+/)[0];
 
@@ -66,12 +75,15 @@ export function SesionEnBarra({ sesion, volverA }: Props) {
           Hola, <span className="font-medium text-tinta-900">{nombreDePila}</span>
         </span>
       )}
-      <Link
-        href={zona.href}
-        className={`${ENLACE} text-municipal-600 hover:bg-municipal-50 hover:text-municipal-700`}
-      >
-        {zona.texto}
-      </Link>
+      {zonas.map((zona) => (
+        <Link
+          key={zona.href}
+          href={zona.href}
+          className={`${ENLACE} text-municipal-600 hover:bg-municipal-50 hover:text-municipal-700`}
+        >
+          {zona.texto}
+        </Link>
+      ))}
       <form action={cerrarSesion}>
         <button
           type="submit"

@@ -4,8 +4,8 @@ import type { EstadoComercio, EstadoCupon } from "@prisma/client";
  * Cuándo un cupón está «a la vista».
  *
  * Es lógica pura —entra un cupón y un instante, sale un estado— y es **la**
- * regla: la usan las pantallas para decidir qué mostrar y la va a usar el canje
- * (fase D) para decidir si emite un código.
+ * regla: la usan las pantallas para decidir qué mostrar y la usa el canje
+ * (src/lib/canjes.ts) para decidir si emite un código y si lo confirma.
  *
  * La misma regla está escrita otra vez, como filtro de SQL, en
  * `filtroALaVista` (src/lib/consultas-publicas.ts): un listado no puede traer
@@ -96,7 +96,7 @@ export function estadoPublicoDelCupon(
   return "vigente";
 }
 
-/** ¿Se puede pedir ahora? Es lo que pregunta el listado y va a preguntar el canje. */
+/** ¿Se puede pedir ahora? Es lo que pregunta el listado. */
 export function estaALaVista(cupon: CuponParaEstado, ahora: Date): boolean {
   return estadoPublicoDelCupon(cupon, ahora) === "vigente";
 }

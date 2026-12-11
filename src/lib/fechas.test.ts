@@ -4,7 +4,9 @@ import {
   aFechaHoraLocal,
   desdeFechaHoraLocal,
   fechaLarga,
+  fechaYHora,
   horaDelDia,
+  textoDeCuentaRegresiva,
   textoDesde,
   textoHasta,
   vigenciaPorDefecto,
@@ -152,5 +154,38 @@ describe("vigenciaPorDefecto", () => {
       desde: "2026-12-10T00:00",
       hasta: "2027-01-09T23:59",
     });
+  });
+});
+
+describe("fechaYHora", () => {
+  it("escribe el día y la hora de Tucumán", () => {
+    // Las 01:30 UTC del 11 son las 22:30 del 10 acá.
+    expect(fechaYHora(new Date("2026-12-11T01:30:00.000Z"), AHORA)).toBe(
+      "10 de diciembre, 22:30 h",
+    );
+  });
+
+  it("lleva el año cuando no es el que corre", () => {
+    expect(fechaYHora(new Date("2027-01-05T13:05:00.000Z"), AHORA)).toBe(
+      "5 de enero de 2027, 10:05 h",
+    );
+  });
+});
+
+describe("textoDeCuentaRegresiva", () => {
+  it("escribe minutos y segundos", () => {
+    expect(textoDeCuentaRegresiva(10 * 60 * 1000)).toBe("10:00");
+    expect(textoDeCuentaRegresiva(545_000)).toBe("9:05");
+    expect(textoDeCuentaRegresiva(59_000)).toBe("0:59");
+  });
+
+  it("redondea para arriba: no dice 0:00 mientras quede algo", () => {
+    expect(textoDeCuentaRegresiva(1)).toBe("0:01");
+    expect(textoDeCuentaRegresiva(1001)).toBe("0:02");
+  });
+
+  it("nunca es negativo", () => {
+    expect(textoDeCuentaRegresiva(0)).toBe("0:00");
+    expect(textoDeCuentaRegresiva(-5000)).toBe("0:00");
   });
 });

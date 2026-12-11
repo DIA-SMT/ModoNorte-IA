@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { ReenviarAlta } from "@/components/comerciante/reenviar-alta";
 import { BotonLink } from "@/components/ui/boton";
+import { IconoQr } from "@/components/ui/iconos";
 import { contextoDelPanel, DIAS_POR_VENCER, resumenDelComercio } from "@/lib/panel";
 
 export const metadata: Metadata = { title: "Resumen" };
@@ -138,10 +139,22 @@ export default async function ResumenDelPanel() {
             ficha o en tus cupones se ven en el acto.
           </p>
           <div className="flex flex-wrap gap-3 pt-1">
+            {/* Primero y más grande: es lo que se viene a hacer al panel
+                cuando hay un vecino en el mostrador. */}
+            <BotonLink
+              href="/negocios/panel/canjear"
+              tamanio="lg"
+              className="w-full sm:w-auto"
+            >
+              <IconoQr className="size-5" />
+              Canjear un cupón
+            </BotonLink>
+          </div>
+          <div className="flex flex-wrap gap-3">
             <BotonLink href={`/locales/${comercio.slug}`} variante="contorno">
               Ver la página de mi local
             </BotonLink>
-            <BotonLink href="/negocios/panel/cupones/nuevo">
+            <BotonLink href="/negocios/panel/cupones/nuevo" variante="contorno">
               Crear un cupón
             </BotonLink>
           </div>
@@ -169,7 +182,15 @@ export default async function ResumenDelPanel() {
           <Cifra
             rotulo="Canjes realizados"
             valor={resumen.canjes}
-            nota="Entre todos tus cupones."
+            nota={
+              resumen.canjes > 0 ? (
+                <Link href="/negocios/panel/canjes" className={ENLACE}>
+                  Ver el historial
+                </Link>
+              ) : (
+                "Entre todos tus cupones."
+              )
+            }
           />
           <Cifra
             rotulo={`Vencen en ${DIAS_POR_VENCER} días`}

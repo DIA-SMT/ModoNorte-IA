@@ -295,6 +295,21 @@
     offset-distance: 100%;
   }
 }
+/* El sello de «canjeado»: cae y se asienta, como un sello de goma. Con
+   `prefers-reduced-motion` la regla de abajo lo deja quieto en su lugar. */
+@keyframes sellar {
+  0% {
+    opacity: 0;
+    transform: scale(1.6) rotate(-14deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-4deg);
+  }
+  100% {
+    transform: none;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

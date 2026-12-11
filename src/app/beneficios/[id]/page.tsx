@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { obtenerCupon } from "@/actions/canjes";
 import {
   AvisoDePlataforma,
   CascaronPlataforma,
@@ -10,11 +11,14 @@ import {
 import { Medallon } from "@/components/plataforma/medallon";
 import { SesionEnBarra } from "@/components/plataforma/sesion-en-barra";
 import { Alerta } from "@/components/ui/alerta";
+import { BotonEnvio } from "@/components/ui/boton-envio";
 import {
   IconoFlechaIzquierda,
   IconoReloj,
   IconoUbicacion,
 } from "@/components/ui/iconos";
+import { textoDeNoEmitir } from "@/lib/canjes";
+import { datosParaEmitir, veredictoDeEmision } from "@/lib/canjes-datos";
 import { obtenerCuponPublico } from "@/lib/consultas-publicas";
 import {
   cuposRestantes,
@@ -24,12 +28,27 @@ import {
 import { RUTA_INGRESO } from "@/lib/destinos";
 import { RUBROS, ubicacionDeLocal } from "@/lib/etiquetas";
 import { textoDesde, textoHasta } from "@/lib/fechas";
+import { primero } from "@/lib/filtros-publicos";
 import { obtenerSesion } from "@/lib/session";
 
 // Depende de la base, de la sesión y de la hora: nunca se arma al compilar.
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+/** El botón de pedir el cupón, con la forma de los llamados del sitio. */
+const BOTON_PEDIR =
+  "h-auto rounded-full px-8 py-4 text-base font-semibold transition-all duration-500 ease-[var(--ease-salida)] hover:-translate-y-0.5";
+
+/** Lo que la acción de emitir deja en la URL cuando no pudo. */
+const AVISOS_DE_EMISION: Record<string, string> = {
+  ritmo:
+    "Pediste muchos códigos seguidos. Esperá unos minutos y volvé a probar.",
+  error: "No pudimos generar tu código. Probá de nuevo en un momento.",
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -88,8 +107,87 @@ function Dato({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   );
 }
 
-export default async function DetalleDelCupon({ params }: Props) {
-  const { id } = await params;
+/**
+ * Lo que ve quien ya ingresó, debajo de un cupón que está a la vista: el botón
+ * para pedirlo, el enlace a su código si ya tiene uno, o por qué no puede.
+ *
+ * El botón es un formulario con la Server Action `obtenerCupon`: anda sin
+ * JavaScript, y la acción vuelve a decidir todo por su cuenta. Lo que se
+ * muestra acá sale de la misma regla (`puedeEmitir`), así que la pantalla y
+ * el servidor no se contradicen; si igual cambiara algo entre que se dibujó y
+ * que se tocó, la acción devuelve a esta página, que lo explica.
+ */
+function SeccionDePedido({
+  cuponId,
+  limitePorUsuario,
+  emision,
+  aviso,
+}: {
+  cuponId: string;
+  limitePorUsuario: number;
+  emision: ReturnType<typeof veredictoDeEmision> | null;
+  aviso: string | undefined;
+}) {
+  // No se pudo leer el cupón para decidir (se borró recién): no se ofrece nada.
+  if (!emision) return null;
+
+  if (!emision.ok) {
+    const motivo = textoDeNoEmitir(emision, limitePorUsuario);
+    return (
+      <Alerta tipo="info" titulo={motivo.titulo} className="rounded-2xl">
+        {motivo.texto}
+        {emision.motivo === "limite-alcanzado" && (
+          <>
+            {" "}
+            <Link href="/mis-cupones" className="font-semibold underline">
+              Ver mis cupones
+            </Link>
+          </>
+        )}
+      </Alerta>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {aviso && (
+        <Alerta tipo="advertencia" className="rounded-2xl">
+          {aviso}
+        </Alerta>
+      )}
+
+      {emision.reutilizar ? (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Link
+            href={`/mis-cupones/${emision.reutilizar.id}`}
+            className={`${BOTON_PEDIR} bg-municipal-500 text-white hover:bg-municipal-600`}
+          >
+            Ver mi código
+          </Link>
+          <p className="text-sm text-slate-500">
+            Ya tenés un código vigente para este cupón.
+          </p>
+        </div>
+      ) : (
+        <form
+          action={obtenerCupon.bind(null, cuponId)}
+          className="flex flex-wrap items-center gap-x-6 gap-y-3"
+        >
+          <BotonEnvio textoEnviando="Generando tu código…" className={BOTON_PEDIR}>
+            Quiero este cupón
+          </BotonEnvio>
+          <p className="max-w-xs text-sm text-slate-500">
+            Te damos un código que vale 10 minutos. Pedilo cuando estés en el
+            local.
+          </p>
+        </form>
+      )}
+    </div>
+  );
+}
+
+export default async function DetalleDelCupon({ params, searchParams }: Props) {
+  const [{ id }, parametros] = await Promise.all([params, searchParams]);
 
   const [cupon, sesion] = await Promise.all([
     obtenerCuponPublico(id),
@@ -102,6 +200,21 @@ export default async function DetalleDelCupon({ params }: Props) {
   // La consulta ya dejó afuera borradores y finalizados; esto es por si la
   // regla y la consulta alguna vez dejan de coincidir. Ante la duda, 404.
   if (estado === "no-publicado") notFound();
+
+  // Si esta persona puede pedirlo, con la misma regla que después aplica la
+  // acción. Acá decide qué se muestra; allá, qué se hace.
+  const emision =
+    sesion && estado === "vigente"
+      ? await datosParaEmitir(sesion.id, cupon.id).then((datos) =>
+          datos ? veredictoDeEmision(datos, sesion, ahora) : null,
+        )
+      : null;
+  const avisoDeEmision = Object.hasOwn(
+    AVISOS_DE_EMISION,
+    primero(parametros.aviso) ?? "",
+  )
+    ? AVISOS_DE_EMISION[primero(parametros.aviso) ?? ""]
+    : undefined;
 
   const { comercio } = cupon;
   const ruta = `/beneficios/${cupon.id}`;
@@ -209,26 +322,12 @@ export default async function DetalleDelCupon({ params }: Props) {
                   {aviso.texto}
                 </Alerta>
               ) : sesion ? (
-                /*
-                  ⚓ FASE D — acá engancha la emisión del canje.
-
-                  En este punto ya se sabe todo lo que hace falta: hay sesión
-                  (`sesion.id`) y el cupón está a la vista (`estado ===
-                  "vigente"`). Este aviso se reemplaza por el formulario que
-                  llama a la Server Action de emisión, que tiene que volver a
-                  verificar las dos cosas —con `estaALaVista` de
-                  src/lib/cupones.ts— además del `limitePorUsuario`, y mostrar
-                  el QR o el canje EMITIDO que la persona ya tenga.
-                */
-                <Alerta
-                  tipo="info"
-                  titulo="El canje con QR se habilita próximamente"
-                  className="rounded-2xl"
-                >
-                  Ya ingresaste, así que no te falta nada. Cuando el canje esté
-                  activo, desde acá vas a poder generar tu código para mostrar
-                  en el local.
-                </Alerta>
+                <SeccionDePedido
+                  cuponId={cupon.id}
+                  limitePorUsuario={cupon.limitePorUsuario}
+                  emision={emision}
+                  aviso={avisoDeEmision}
+                />
               ) : (
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                   <Link

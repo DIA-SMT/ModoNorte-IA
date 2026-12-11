@@ -606,3 +606,25 @@ export function IconoAyuda(props: PropsIcono) {
     </Base>
   );
 }
+
+/** Un código QR: los tres ojos y un par de módulos. */
+export function IconoQr(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1" />
+      <rect x="14" y="3.5" width="6.5" height="6.5" rx="1" />
+      <rect x="3.5" y="14" width="6.5" height="6.5" rx="1" />
+      <path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM18 14h2.5M14 18v2.5" />
+    </Base>
+  );
+}
+
+/** Una cruz en un círculo: «no se pudo», al lado del tilde en círculo. */
+export function IconoCruzCirculo(props: PropsIcono) {
+  return (
+    <Base {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9 9l6 6M15 9l-6 6" />
+    </Base>
+  );
+}
