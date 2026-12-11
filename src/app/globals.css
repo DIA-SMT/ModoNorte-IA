@@ -150,6 +150,54 @@
 }
 
 /* ---------------------------------------------------------------------------
+   El planeta de la línea de tiempo (ver components/sitio/linea-de-tiempo.tsx).
+   Las láminas se paran sobre el borde de un planeta enorme cuyo centro queda
+   abajo, fuera de la pantalla; al avanzar, el planeta gira y las trae.
+     --w          ancho de cada lámina
+     --R          radio del planeta
+     --horizonte  dónde asoma el borde del planeta, medido desde arriba
+     --alcance    a cuántos pasos del centro una lámina ya no se ve
+   El componente escribe --f (el hito actual, con decimales), --p (de 0 a 1)
+   y --paso (el ángulo entre dos láminas, medido para que no se pisen).
+--------------------------------------------------------------------------- */
+.mundo {
+  --w: min(64vw, 16.5rem);
+  --R: max(120vw, 28rem);
+  --alto-tarjeta: calc((var(--w) - 1rem) * 2 / 3 + 4rem);
+  --horizonte: calc(4.75rem + var(--alto-tarjeta) + 1rem);
+  --alcance: 1.7;
+}
+@media (min-width: 64rem) {
+  .mundo {
+    --w: clamp(13rem, min(22vw, (50vh - 12rem) * 1.5), 22rem);
+    --R: max(80vw, 56rem);
+    --horizonte: calc(6.25rem + var(--alto-tarjeta) + 1.25rem);
+    --alcance: 3.4;
+  }
+}
+
+/* La manito que invita a deslizar, en celular. */
+@keyframes deslizar {
+  0%,
+  15% {
+    transform: translateX(0.6rem);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  70% {
+    transform: translateX(-0.6rem);
+    opacity: 1;
+  }
+  85%,
+  100% {
+    transform: translateX(-0.6rem);
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
    Aparición al entrar en pantalla (ver components/movimiento/revelar.tsx).
    El componente sólo prende `data-visible`; el movimiento es todo CSS.
 --------------------------------------------------------------------------- */
