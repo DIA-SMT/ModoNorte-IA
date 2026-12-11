@@ -14,10 +14,13 @@ import { useEffect, useRef } from "react";
  *   por arriba. Para el hero.
  *
  * `alCambiar` recibe el mismo número, por si hace falta algo más que CSS.
+ * `variable` cambia el nombre de la variable, para medir un elemento que está
+ * dentro de otro que ya escribe `--p` sin taparle el suyo a los hijos.
  */
 export function useProgreso<T extends HTMLElement>(
   modo: "atravesar" | "fijado" | "salida" = "atravesar",
   alCambiar?: (p: number, el: T) => void,
+  variable = "--p",
 ) {
   const ref = useRef<T>(null);
   const callback = useRef(alCambiar);
@@ -42,7 +45,7 @@ export function useProgreso<T extends HTMLElement>(
       const p = Math.min(1, Math.max(0, crudo));
       if (Math.abs(p - ultimo) < 0.0005) return;
       ultimo = p;
-      el.style.setProperty("--p", p.toFixed(4));
+      el.style.setProperty(variable, p.toFixed(4));
       callback.current?.(p, el);
     };
 
@@ -58,7 +61,7 @@ export function useProgreso<T extends HTMLElement>(
       window.removeEventListener("resize", pedir);
       if (cuadro) cancelAnimationFrame(cuadro);
     };
-  }, [modo]);
+  }, [modo, variable]);
 
   return ref;
 }
