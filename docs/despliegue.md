@@ -1,50 +1,102 @@
 # Despliegue en la VPS
 
-Producción corre en la VPS de la oficina desde el 9/12/2026, con la convención
-de la guía «Migrar proyectos a la VPS».
+El sitio corre en la VPS de la oficina desde el 9/12/2026 y la plataforma
+MODO NORTE+ desde el 11/12/2026, con la convención de la guía «Migrar proyectos
+a la VPS».
 
 | Qué | Valor |
 |---|---|
 | Dirección | https://mercado.195-35-42-168.nip.io (provisoria) |
 | Usuario y carpeta | `mercado`, `/srv/mercado` |
-| Puerto | 3027, sólo en `127.0.0.1` |
+| Puerto | 3027, sólo en `127.0.0.1`. El 3029 queda reservado para la prueba de cada despliegue |
 | Proceso | pm2 `mercado`, levantado por el servicio `pm2-mercado` de systemd |
+| Base de datos | `mercado`, en el PostgreSQL 16 local (la de desarrollo es `mercado_dev`) |
+| Imágenes subidas | `/srv/mercado/archivos`, servidas por nginx en `/archivos/` |
 | Sitio de nginx | `/etc/nginx/sites-available/mercado` |
 | Certificado | Let's Encrypt, se renueva solo con certbot |
-| Variables | `/srv/mercado/compartido/.env`: `NODE_ENV` y `NEXT_PUBLIC_APP_URL` |
+| Variables | `/srv/mercado/compartido/.env` (ver `.env.example`) |
+| Respaldo | `/usr/local/bin/respaldo-mercado.sh`, todos los días a las 9:00, en `/srv/respaldos/mercado` |
 
-No hay base de datos ni secretos, así que no hay respaldo diario que armar.
+Hoy se despliega la rama `modo-norte`. Cuando pase a `main`, el segundo
+argumento del script deja de hacer falta.
 
 ## Desplegar una versión nueva
 
-Con los cambios ya subidos a `main`, desde la máquina que tiene el acceso SSH:
+Con los cambios ya subidos, desde la máquina que tiene el acceso SSH:
 
 ```bash
 scp scripts/vps-desplegar.sh feria-vps:/tmp/
-ssh feria-vps 'cd / && bash /tmp/vps-desplegar.sh <sha-de-main>'
+ssh feria-vps 'cd / && setsid nohup bash /tmp/vps-desplegar.sh <sha> modo-norte > /tmp/mercado-desplegar.log 2>&1 < /dev/null &'
+ssh feria-vps 'tail -f /tmp/mercado-desplegar.log'   # hasta «LISTO» o «FALLO»
 ```
 
-El script clona, construye en una carpeta nueva, pasa el enlace `actual` y
-recarga pm2. Si la versión nueva no responde vuelve sola a la anterior, y al
-terminar imprime el comando para volver atrás a mano. Deja las tres últimas
-versiones en disco.
+Va desprendido porque el build tarda y un ssh cortado lo mataba a la mitad. El
+script, en orden: clona y verifica el sha, instala y construye en una carpeta
+nueva, **respalda la base**, aplica las migraciones, **prueba la versión nueva
+en el 3029 contra la base real** y recién entonces cambia el enlace `actual` y
+reinicia pm2. Si la versión nueva no responde, vuelve sola a la anterior. Deja
+las tres últimas versiones en disco e imprime el comando para volver atrás.
 
-Después hay que mirar el sitio desde afuera: que la portada y su hoja de
-estilos den 200 no alcanza, hay que abrirlo.
+Después hay que mirar el sitio desde afuera: que la portada dé 200 no alcanza.
+
+**Volver atrás revierte el código, no la base.** Una migración tiene que
+seguir sirviéndole a la versión anterior: se agregan columnas o tablas, no se
+renombra ni se borra nada que la versión vieja todavía lea. La copia de antes
+de cada despliegue queda en `/srv/respaldos/mercado/antes-de-<versión>.dump`.
+
+## Cuenta de administración
+
+No hay ninguna creada. Se crea en el servidor, y la contraseña la escribe quien
+la va a usar: no va en la línea de comandos (se vería en `ps` y en el
+historial).
+
+```bash
+ssh feria-vps
+cd /srv/mercado/actual
+read -s -p "Contraseña nueva: " PASSWORD_ADMIN && export PASSWORD_ADMIN && echo
+sudo -E -H -u mercado npm run db:admin -- alguien@smt.gob.ar --nombre "Nombre que se ve en el panel"
+unset PASSWORD_ADMIN
+```
+
+Con `--documento <CUIL>` esa persona va a poder entrar también por CiDiTuc
+cuando esté habilitado. Para cambiar una contraseña, `npm run db:clave` de la
+misma forma, con `PASSWORD_NUEVA`.
+
+## Datos de ejemplo
+
+La base de producción tiene los 8 comercios de ejemplo, cargados a pedido el
+11/12/2026 con `PERMITIR_SEED_EN_PROD=si npm run db:seed`. Están marcados
+(`esEjemplo`), el sitio los muestra con el cartel de ejemplo y, en cuanto haya
+un comercio real aprobado, dejan de contar en `/datos`. Conviene borrarlos
+cuando se sume el primer local real.
+
+## Respaldo
+
+`respaldo-mercado.sh` copia la base, las imágenes y la configuración que no
+está en git, guarda 14 días y deja en `/srv/respaldos/mercado/estado` una línea
+que dice si la última salió bien. El 11/12/2026 se probó restaurar la copia en
+una base temporal: coincidió con la real. Las copias quedan en el mismo
+servidor: falta sumar una copia afuera (Backblaze), como tiene CIMBA.
 
 ## Primera instalación (ya hecha)
 
-`scripts/vps-instalar.sh` y `scripts/vps-nginx.sh` quedan como registro de lo
-que se corrió. Los dos se niegan a correr si el usuario, la carpeta o el sitio
-ya existen.
+`vps-instalar.sh`, `vps-nginx.sh` y `vps-preparar-plataforma.sh` quedan como
+registro de lo que se corrió. Los tres se niegan a correr dos veces.
 
 ## Pendiente
 
-- **Dominio definitivo.** Cuando sistemas delegue el subdominio, se agrega al
-  `server_name`, se reemite el certificado con los dos nombres y se cambia
-  `NEXT_PUBLIC_APP_URL` (hay que volver a construir: Next la lee al compilar).
-- **Indexación.** Está apagada. Se prende con `PERMITIR_INDEXACION="true"` en el
-  `.env` y un despliegue nuevo, recién cuando el contenido esté validado.
+- **Dominio definitivo.** Cuando sistemas delegue el subdominio: sumarlo al
+  `server_name`, reemitir el certificado con los dos nombres, cambiar
+  `NEXT_PUBLIC_APP_URL` y desplegar de nuevo (Next la lee al compilar, y de
+  ahí salen los QR). Dentro de la red municipal, Fortinet intercepta las
+  direcciones `nip.io` y el navegador muestra un error de certificado.
+- **CiDiTuc.** Vecinos y comerciantes no pueden ingresar hasta que DITEC
+  registre la aplicación (clave `mercado`, retorno
+  `https://<dominio>/auth/cidituc/callback`) y se ponga
+  `CIDITUC_INGRESO_HABILITADO="true"`. Se registra el dominio definitivo:
+  cambiarlo después exige otro despliegue de ellos.
+- **Indexación.** Apagada. Se prende con `PERMITIR_INDEXACION="true"` y un
+  despliegue, recién cuando el contenido esté validado.
 - **Prueba de reinicio.** El servicio de systemd está habilitado, pero no se
   reinició el servidor para comprobarlo porque lo comparten otros proyectos.
-- **El puerto 3027** no figura en la tabla de la guía, que quedó desactualizada.
+- **Copia de respaldo fuera del servidor.**
