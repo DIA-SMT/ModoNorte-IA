@@ -15,9 +15,12 @@ function vigenciaCorta(cupon: CuponPublico, ahora: Date): string {
 }
 
 /**
- * Tarjeta de un cupón de la base. Tiene el mismo dibujo que `TarjetaPromo`
- * —el sello amarillo que gira, la línea punteada de cupón abajo—, que sigue
- * existiendo para la vista previa del panel de `/negocios`.
+ * Tarjeta de un cupón de la base: el sello amarillo que gira y la línea
+ * punteada de cupón abajo. Es también la vista previa del panel del
+ * comerciante (src/components/comerciante/formulario-cupon.tsx), para que lo
+ * que ve quien arma el cupón sea exactamente lo que va a ver el vecino. Por
+ * eso no puede importar nada que sólo exista en el servidor: de
+ * `consultas-publicas` trae nada más que tipos.
  *
  * Toda la tarjeta lleva al detalle, pero el enlace es sólo el título: su
  * `::after` se estira hasta cubrirla. Así un lector de pantalla anuncia «Pizza

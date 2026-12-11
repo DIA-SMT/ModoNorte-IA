@@ -12,7 +12,7 @@ import { Pie } from "@/components/sitio/pie";
  * Qué cartel lleva la página, si lleva alguno.
  *
  *  · `prototipo` → la página entera es una maqueta: nada de lo que muestra sale
- *                  de la base. Es el caso de `/negocios` y `/datos`.
+ *                  de la base. Es el caso de `/datos`.
  *  · `ejemplos`  → la página es de verdad, pero entre lo que muestra hay
  *                  comercios cargados por el seed (`Comercio.esEjemplo`).
  *  · `ninguno`   → todo lo que se ve es real.

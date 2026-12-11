@@ -89,3 +89,125 @@ export function textoDesde(desde: Date, ahora: Date): string {
   const dia = `Desde el ${fechaLarga(desde, ahora)}`;
   return hora === "00:00" ? dia : `${dia}, a las ${hora} h`;
 }
+
+// --------------------------------------------------------------------------
+// De ida y vuelta con un `<input type="datetime-local">`
+// --------------------------------------------------------------------------
+
+/*
+  El comerciante escribe la vigencia de un cupón como la lee en su reloj:
+  «hasta el 31 a las 23:59». Un `datetime-local` manda ese texto sin zona
+  («2026-12-31T23:59»), y `new Date(texto)` lo interpretaría en la zona del
+  proceso: en la VPS, que está en UTC, el cupón vencería tres horas antes de lo
+  que su dueño escribió. Estas dos funciones hacen la cuenta con la zona de
+  Tucumán escrita, corra donde corra.
+*/
+
+const PARTES_LOCALES = new Intl.DateTimeFormat("en-CA", {
+  timeZone: ZONA_HORARIA,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+
+/** El reloj de Tucumán en ese instante, escrito como si fuera UTC. */
+function relojLocalComoUtc(instante: Date): number {
+  const partes: Record<string, number> = {};
+  for (const parte of PARTES_LOCALES.formatToParts(instante)) {
+    if (parte.type !== "literal") partes[parte.type] = Number(parte.value);
+  }
+
+  return Date.UTC(
+    partes.year ?? 0,
+    (partes.month ?? 1) - 1,
+    partes.day ?? 1,
+    partes.hour ?? 0,
+    partes.minute ?? 0,
+    partes.second ?? 0,
+  );
+}
+
+/**
+ * Un instante como valor de un `datetime-local`, en hora de Tucumán:
+ * «2026-12-31T23:59». Los segundos se descartan: el campo no los muestra.
+ */
+export function aFechaHoraLocal(instante: Date): string {
+  return new Date(relojLocalComoUtc(instante)).toISOString().slice(0, 16);
+}
+
+const FECHA_HORA_LOCAL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
+
+/**
+ * El instante que corresponde a un `datetime-local` leído en hora de Tucumán,
+ * o `null` si el texto no es una fecha y hora que exista.
+ *
+ * Se valida que la fecha exista de verdad —`Date.UTC` convierte un 31 de
+ * febrero en 3 de marzo sin avisar— y que el año sea razonable: el campo deja
+ * escribir «0002» mientras se tipea el año.
+ *
+ * El desfase se le pregunta a `Intl` en vez de restar tres horas a mano. Hoy
+ * daría lo mismo —Tucumán no tiene horario de verano—, pero así la regla está
+ * en un solo lugar, que es `ZONA_HORARIA`.
+ */
+export function desdeFechaHoraLocal(texto: string): Date | null {
+  const partes = FECHA_HORA_LOCAL.exec(texto.trim());
+  if (!partes) return null;
+
+  const [anio, mes, dia, hora, minuto, segundo] = partes
+    .slice(1)
+    .map((parte) => (parte === undefined ? 0 : Number(parte)));
+
+  if (
+    anio === undefined || mes === undefined || dia === undefined ||
+    hora === undefined || minuto === undefined || segundo === undefined
+  ) {
+    return null;
+  }
+  if (anio < 2000 || anio > 2100) return null;
+  if (hora > 23 || minuto > 59 || segundo > 59) return null;
+
+  // Lo que dice el reloj, tomado como si fuera UTC.
+  const reloj = Date.UTC(anio, mes - 1, dia, hora, minuto, segundo);
+  const verificacion = new Date(reloj);
+  if (
+    verificacion.getUTCFullYear() !== anio ||
+    verificacion.getUTCMonth() !== mes - 1 ||
+    verificacion.getUTCDate() !== dia
+  ) {
+    return null;
+  }
+
+  // Cuánto adelanta o atrasa el reloj de Tucumán respecto de UTC alrededor de
+  // ese momento. Se calcula dos veces: la primera con el instante aproximado,
+  // la segunda con el corregido, que es lo que haría falta si la zona tuviera
+  // un cambio de hora justo ahí.
+  let instante = reloj;
+  for (let paso = 0; paso < 2; paso++) {
+    const desfase = relojLocalComoUtc(new Date(instante)) - instante;
+    instante = reloj - desfase;
+  }
+
+  return new Date(instante);
+}
+
+/**
+ * La vigencia con que arranca el formulario de un cupón nuevo: desde el
+ * comienzo de hoy y por `dias` días, hasta las 23:59 del último.
+ *
+ * «Hoy» es el de Tucumán: a las 22 h de acá en el servidor ya es mañana.
+ */
+export function vigenciaPorDefecto(
+  ahora: Date,
+  dias = 30,
+): { desde: string; hasta: string } {
+  const hoy = aFechaHoraLocal(ahora).slice(0, 10);
+  const ultimo = aFechaHoraLocal(
+    new Date(ahora.getTime() + dias * 24 * 60 * 60 * 1000),
+  ).slice(0, 10);
+
+  return { desde: `${hoy}T00:00`, hasta: `${ultimo}T23:59` };
+}

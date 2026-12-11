@@ -10,8 +10,11 @@
  *  · `PROMOCIONES` ya no la muestra ninguna página: `/beneficios` lee la
  *    base. Sigue acá porque es de donde `prisma/seed.ts` saca los cupones de
  *    ejemplo que carga. No borrarla sin mover esos datos al seed.
- *  · `RUBROS` y `Promocion` los usa la maqueta del panel de `/negocios`.
- *  · El resto, las maquetas de `/negocios` y `/datos`.
+ *  · `RUBROS` y `Promocion` son los tipos de esas promociones y de
+ *    `MOVIMIENTO_POR_RUBRO`.
+ *  · `INDICADORES` y `MOVIMIENTO_POR_RUBRO`, la maqueta de `/datos`.
+ *
+ * `/negocios` ya no usa nada de acá: dejó de ser una maqueta.
  */
 
 export const RUBROS = [
@@ -44,22 +47,6 @@ export const PROMOCIONES: Promocion[] = [
   { id: "p6", local: "Local 08 · Planta alta", rubro: "Servicios", titulo: "Corte y peinado", detalle: "Precio especial para vecinos registrados.", sello: "20 %", vigencia: "Martes y miércoles" },
   { id: "p7", local: "Local 15 · Planta baja", rubro: "Almacén y fiambrería", titulo: "Empanadas por docena", detalle: "Llevando dos docenas, la tercera con descuento.", sello: "3×2", vigencia: "Viernes" },
   { id: "p8", local: "Local 26 · Planta baja", rubro: "Indumentaria", titulo: "Vuelta al Mercado", detalle: "Regalo de bienvenida con tu primera compra.", sello: "Regalo", vigencia: "Diciembre" },
-];
-
-export const SUGERENCIAS_IA = [
-  { titulo: "Tu mejor horario es el mediodía", texto: "El 46 % de los canjes fue entre las 12 y las 14 h. Probá una promoción corta en esa franja.", accion: "Crear promo de mediodía" },
-  { titulo: "Los martes tenés lugar para crecer", texto: "Es tu día más flojo y el de mayor circulación en el patio de comidas.", accion: "Programar para el martes" },
-  { titulo: "Los vecinos piden opciones para compartir", texto: "En las opiniones se repite «para dos» y «familia». Un combo podría funcionar.", accion: "Armar un combo" },
-];
-
-export const RESULTADOS_SEMANA = [
-  { dia: "Lun", canjes: 18 },
-  { dia: "Mar", canjes: 11 },
-  { dia: "Mié", canjes: 22 },
-  { dia: "Jue", canjes: 27 },
-  { dia: "Vie", canjes: 41 },
-  { dia: "Sáb", canjes: 52 },
-  { dia: "Dom", canjes: 34 },
 ];
 
 export const INDICADORES = [

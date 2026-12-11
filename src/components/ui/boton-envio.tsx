@@ -17,6 +17,12 @@ interface PropsBotonEnvio {
   className?: string;
   /** Texto mientras se envía el formulario. */
   textoEnviando?: string;
+  /**
+   * Para los formularios que se envían a mano (`useFormularioConEstado`): ahí
+   * `useFormStatus` no se entera del envío y el estado de carga lo trae quien
+   * lo despacha. Si no se pasa, vale lo que diga `useFormStatus`.
+   */
+  enviando?: boolean;
   children: ReactNode;
 }
 
@@ -32,9 +38,11 @@ export function BotonEnvio({
   ancho = false,
   className,
   textoEnviando = "Guardando…",
+  enviando,
   children,
 }: PropsBotonEnvio) {
-  const { pending } = useFormStatus();
+  const estado = useFormStatus();
+  const pending = enviando ?? estado.pending;
 
   return (
     <button

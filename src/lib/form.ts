@@ -106,3 +106,26 @@ function esErrorDeUnicidad(error: unknown): boolean {
     (error as { code?: unknown }).code === "P2002"
   );
 }
+
+/**
+ * Los campos de texto de un `FormData`, por nombre.
+ *
+ * `FormData.get` devuelve `null` para un campo que no vino —pasa con todo
+ * control `disabled`— y un `File` para los de archivo. Los esquemas de Zod
+ * esperan texto o `undefined`: con un `null` un campo opcional falla con
+ * «Expected string», que no le dice nada a nadie. Acá todo lo que no es texto
+ * queda como `undefined`.
+ */
+export function camposDeTexto<Nombre extends string>(
+  datos: FormData,
+  nombres: readonly Nombre[],
+): Record<Nombre, string | undefined> {
+  const campos = {} as Record<Nombre, string | undefined>;
+
+  for (const nombre of nombres) {
+    const valor = datos.get(nombre);
+    campos[nombre] = typeof valor === "string" ? valor : undefined;
+  }
+
+  return campos;
+}

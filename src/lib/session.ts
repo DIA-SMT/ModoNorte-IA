@@ -24,8 +24,10 @@ export { destinoSegunRol };
  * El rol también viaja en el token para que el middleware pueda filtrar sin
  * consultar la base. Si alguna vez divergen, gana esta consulta: el middleware
  * es la primera barrera, no la última. El caso concreto acá es el alta de un
- * comercio: cuando la Municipalidad la aprueba, el vecino pasa a COMERCIANTE
- * en la base, pero su token sigue diciendo VECINO hasta que se renueve.
+ * comercio: al pedirla, el vecino pasa a COMERCIANTE en la base, y un token
+ * viejo de esa cuenta sigue diciendo VECINO. Por eso el alta reemite la sesión
+ * e invalida las anteriores (ver `pedirAltaDeComercio` en
+ * src/actions/comercio.ts).
  */
 export interface SesionApp {
   id: string;
@@ -116,8 +118,9 @@ export async function requerirComerciante(): Promise<SesionApp> {
 /**
  * El comercio de quien está autenticado.
  *
- * Pide sesión pero **no** rol, a propósito: la usa también quien todavía es
- * VECINO y tiene su alta PENDIENTE o RECHAZADA, para ver en qué quedó. Devuelve
+ * Pide sesión pero **no** rol, a propósito: el rol lo exige quien la llama
+ * (el panel, con `requerirComerciante`). No mira el estado del alta: con una
+ * PENDIENTE o RECHAZADA se entra igual al panel, a ver en qué quedó. Devuelve
  * el comercio con su estado porque casi todo lo que se muestra cambia según
  * esté pendiente, aprobado o rechazado.
  *
@@ -147,8 +150,9 @@ export async function obtenerComercioActual(): Promise<{
  * municipal. Se miran las dos cosas —rol y estado— y no una sola, porque son
  * dos columnas que cambia el panel municipal y podrían quedar desparejas: si a
  * un comercio aprobado se lo vuelve a rechazar, lo que manda es el estado.
- * Quien todavía no está aprobado va al alta, que es donde se le cuenta en qué
- * quedó su pedido.
+ * Quien todavía no está aprobado va al resumen de su panel, que es donde se
+ * le cuenta en qué quedó su pedido. (No usar en esa página: se llamaría a sí
+ * misma.)
  */
 export async function requerirComercioAprobado(): Promise<{
   sesion: SesionApp;
@@ -156,7 +160,7 @@ export async function requerirComercioAprobado(): Promise<{
 }> {
   const { sesion, comercio } = await obtenerComercioActual();
 
-  if (comercio.estado !== "APROBADO") redirect(RUTA_ALTA_COMERCIO);
+  if (comercio.estado !== "APROBADO") redirect("/negocios/panel");
   if (sesion.rol !== "COMERCIANTE") redirect(destinoSegunRol(sesion.rol));
 
   return { sesion, comercio };

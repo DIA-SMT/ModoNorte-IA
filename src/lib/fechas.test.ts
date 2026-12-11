@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { fechaLarga, horaDelDia, textoDesde, textoHasta } from "@/lib/fechas";
+import {
+  aFechaHoraLocal,
+  desdeFechaHoraLocal,
+  fechaLarga,
+  horaDelDia,
+  textoDesde,
+  textoHasta,
+  vigenciaPorDefecto,
+} from "@/lib/fechas";
 
 /**
  * Lo que se prueba acá es que la fecha no dependa de dónde corre el servidor:
@@ -77,5 +85,72 @@ describe("textoDesde", () => {
     expect(textoDesde(new Date("2026-12-15T12:00:00.000Z"), AHORA)).toBe(
       "Desde el 15 de diciembre, a las 09:00 h",
     );
+  });
+});
+
+describe("aFechaHoraLocal y desdeFechaHoraLocal", () => {
+  it("leen el texto del formulario en hora de Tucumán, no en la del servidor", () => {
+    // Las 23:59 del 31 de diciembre acá son las 02:59 UTC del 1 de enero.
+    expect(desdeFechaHoraLocal("2026-12-31T23:59")?.toISOString()).toBe(
+      "2027-01-01T02:59:00.000Z",
+    );
+    expect(desdeFechaHoraLocal("2026-12-10T00:00")?.toISOString()).toBe(
+      "2026-12-10T03:00:00.000Z",
+    );
+  });
+
+  it("escriben un instante como lo muestra el campo", () => {
+    expect(aFechaHoraLocal(new Date("2027-01-01T02:59:59.000Z"))).toBe(
+      "2026-12-31T23:59",
+    );
+    expect(aFechaHoraLocal(new Date("2026-12-10T03:00:00.000Z"))).toBe(
+      "2026-12-10T00:00",
+    );
+  });
+
+  it("ida y vuelta dan lo mismo", () => {
+    for (const texto of [
+      "2026-01-01T00:00",
+      "2026-06-15T12:30",
+      "2028-02-29T21:00",
+      "2026-12-31T23:59",
+    ]) {
+      const instante = desdeFechaHoraLocal(texto);
+      expect(instante, texto).not.toBeNull();
+      expect(aFechaHoraLocal(instante as Date), texto).toBe(texto);
+    }
+  });
+
+  it("aceptan los segundos, que algunos navegadores mandan", () => {
+    expect(desdeFechaHoraLocal("2026-12-31T23:59:30")?.toISOString()).toBe(
+      "2027-01-01T02:59:30.000Z",
+    );
+  });
+
+  it("rechazan lo que no es una fecha y hora que exista", () => {
+    for (const texto of [
+      "",
+      "2026-12-31",
+      "31/12/2026 23:59",
+      "2026-02-30T10:00",
+      "2027-02-29T10:00",
+      "2026-13-01T10:00",
+      "2026-12-31T24:00",
+      "2026-12-31T23:60",
+      "0002-12-31T23:59",
+      "2026-12-31T23:59Z",
+    ]) {
+      expect(desdeFechaHoraLocal(texto), texto).toBeNull();
+    }
+  });
+});
+
+describe("vigenciaPorDefecto", () => {
+  it("arranca hoy y termina a las 23:59, contando los días en Tucumán", () => {
+    // Las 01:30 UTC del 11 son todavía las 22:30 del 10 acá.
+    expect(vigenciaPorDefecto(new Date("2026-12-11T01:30:00.000Z"))).toEqual({
+      desde: "2026-12-10T00:00",
+      hasta: "2027-01-09T23:59",
+    });
   });
 });

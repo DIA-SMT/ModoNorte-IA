@@ -254,3 +254,41 @@ export const idOpcional = z
   .trim()
   .optional()
   .transform((valor) => (valor && valor.length > 0 ? valor : null));
+
+const FORMA_UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Identificador con forma de UUID, en minúsculas.
+ *
+ * `id`, más arriba, sólo pide que no venga vacío. Las columnas de id son
+ * `uuid`, y pasarle a Prisma un texto que no lo es no devuelve «no
+ * encontrado»: lanza. Un campo oculto lo escribe quien quiera, así que la
+ * forma se mira antes de ir a la base.
+ */
+export const uuid = z
+  .string({ required_error: "Falta el identificador." })
+  .trim()
+  .regex(FORMA_UUID, "El identificador no es válido.")
+  .transform((valor) => valor.toLowerCase());
+
+/** WhatsApp opcional: vacío es `null`; si se escribe, tiene que ser válido. */
+export const whatsappOpcional = z
+  .string()
+  .trim()
+  .max(40, "El WhatsApp es demasiado largo.")
+  .optional()
+  .transform((valor, ctx) => {
+    if (!valor) return null;
+
+    const normalizado = normalizarWhatsapp(valor);
+    if (!normalizado) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "Número de WhatsApp inválido. Ejemplo: 381 512-3456 o +54 9 381 512-3456.",
+      });
+      return z.NEVER;
+    }
+    return normalizado;
+  });
