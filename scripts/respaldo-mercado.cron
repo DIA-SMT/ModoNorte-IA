@@ -1,0 +1,7 @@
+# Respaldo diario de MODO NORTE+ (Mercado del Norte). A las 9:00 de Tucumán
+# (la hora del servidor): el primer horario libre después de las copias de los
+# demás proyectos, que van de las 4:00 a las 8:30.
+# Se instala como /etc/cron.d/respaldo-mercado.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+0 9 * * * root flock -n /var/lock/respaldo-mercado /usr/local/bin/respaldo-mercado.sh >/dev/null 2>&1
