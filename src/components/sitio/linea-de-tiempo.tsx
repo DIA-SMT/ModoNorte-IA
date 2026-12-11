@@ -1,9 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 
-import { useProgreso } from "@/components/movimiento/progreso";
 import { Revelar, TituloRevelado } from "@/components/movimiento/revelar";
 import { cn } from "@/lib/cn";
 import { HITOS, type Hito } from "@/lib/contenido";
@@ -76,17 +81,20 @@ const MOTIVOS: Record<Hito["motivo"], ReactNode> = {
   ),
 };
 
-function Lamina({ hito, indice }: { hito: Hito; indice: number }) {
+function Lamina({
+  hito,
+  indice,
+  activa,
+}: {
+  hito: Hito;
+  indice: number;
+  activa: boolean;
+}) {
   const memoria = hito.epoca === "memoria";
   return (
     <div
       className={cn(
-        // En escritorio el alto de la foto sale del alto de la pantalla: el
-        // álbum queda fijo entre el encabezado y el riel de años, y con un
-        // alto fijo las láminas se metían debajo del encabezado en pantallas
-        // bajas. Los 38.5rem son lo que ocupa todo lo demás (encabezado, año,
-        // título, texto, cita y riel).
-        "grano group/lamina relative aspect-[3/2] overflow-hidden rounded-sm lg:aspect-auto lg:h-[clamp(8rem,calc(100vh-38.5rem),16.6rem)]",
+        "grano relative aspect-[3/2] overflow-hidden rounded-sm",
         memoria
           ? "bg-papel-200 text-papel-800"
           : "bg-linear-to-br from-municipal-600 to-tinta-900 text-white",
@@ -94,16 +102,16 @@ function Lamina({ hito, indice }: { hito: Hito; indice: number }) {
     >
       {hito.foto ? (
         <>
-          {/* Las fotos viejas van en sepia y recuperan su tono al pasar. */}
+          {/* Las fotos viejas van en sepia y recuperan su tono al llegar al centro. */}
           <Image
             src={hito.foto}
             alt={hito.pie ?? ""}
             fill
-            sizes="(min-width: 1024px) 25rem, 90vw"
+            sizes="(min-width: 1024px) 22rem, 64vw"
             className={cn(
-              "object-cover transition-[filter,scale] duration-[1.6s] ease-[var(--ease-salida)] group-hover/lamina:scale-105",
-              memoria &&
-                "contrast-[0.95] sepia-[0.7] group-hover/lamina:contrast-100 group-hover/lamina:sepia-0",
+              "object-cover transition-[filter,scale] duration-[1.4s] ease-[var(--ease-salida)]",
+              memoria && !activa && "contrast-[0.95] sepia-[0.7]",
+              activa && "scale-105",
             )}
           />
           <span
@@ -111,51 +119,30 @@ function Lamina({ hito, indice }: { hito: Hito; indice: number }) {
             className="absolute inset-0 bg-linear-to-t from-black/65 via-transparent to-black/25"
           />
           {hito.pie && (
-            <span className="absolute right-6 bottom-5 left-6 text-[0.68rem] leading-snug font-medium text-white/90">
+            <span className="absolute right-4 bottom-3 left-4 text-[0.6rem] leading-snug font-medium text-white/90 lg:right-6 lg:bottom-5 lg:left-6 lg:text-[0.68rem]">
               {hito.pie}
             </span>
           )}
         </>
       ) : (
         <>
-          {/* El año, enorme y apenas marcado, como una marca de agua. */}
           <span
             aria-hidden="true"
             className={cn(
-              "titulo absolute -right-3 -bottom-10 text-[10rem] leading-none transition-transform duration-[1.6s] ease-[var(--ease-salida)] select-none group-hover/lamina:-translate-x-3",
+              "titulo absolute -right-3 -bottom-8 text-[8rem] leading-none select-none",
               memoria ? "text-papel-300" : "text-white/10",
             )}
           >
             {hito.anio.slice(2)}
           </span>
-          {/* Rayos art déco que salen de atrás del dibujo y giran al pasar. */}
-          <span
-            aria-hidden="true"
-            className="absolute top-1/2 left-[30%] size-[130%] -translate-x-1/2 -translate-y-1/2 transition-transform duration-[2.4s] ease-[var(--ease-salida)] group-hover/lamina:rotate-12"
-            style={{
-              background: memoria
-                ? "repeating-conic-gradient(rgb(138 111 71 / 0.13) 0deg 4deg, transparent 4deg 12deg)"
-                : "repeating-conic-gradient(rgb(255 255 255 / 0.09) 0deg 4deg, transparent 4deg 12deg)",
-              maskImage:
-                "radial-gradient(circle, transparent 17%, black 17.5%, transparent 46%)",
-            }}
-          />
-          {/* Medallón: el dibujo dentro de un doble aro, como un sello. */}
           <span
             className={cn(
-              "absolute top-1/2 left-[30%] grid aspect-square h-[62%] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border transition-transform duration-[1.6s] ease-[var(--ease-salida)] group-hover/lamina:scale-105",
+              "absolute top-1/2 left-[30%] grid aspect-square h-[62%] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border",
               memoria
                 ? "border-papel-600/50 bg-papel-100"
                 : "border-white/40 bg-tinta-900/60",
             )}
           >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "absolute inset-1.5 rounded-full border border-dashed",
-                memoria ? "border-papel-600/35" : "border-white/25",
-              )}
-            />
             <svg
               viewBox="0 0 120 120"
               fill="none"
@@ -169,125 +156,208 @@ function Lamina({ hito, indice }: { hito: Hito; indice: number }) {
               {MOTIVOS[hito.motivo]}
             </svg>
           </span>
-          {/* Viñeta: los bordes un poco más oscuros, como papel gastado. */}
-          <span
-            aria-hidden="true"
-            className="absolute inset-0"
-            style={{
-              background: memoria
-                ? "radial-gradient(ellipse at 40% 45%, transparent 45%, rgb(77 61 40 / 0.22) 100%)"
-                : "radial-gradient(ellipse at 40% 45%, transparent 45%, rgb(3 14 36 / 0.45) 100%)",
-            }}
-          />
-          {/* Esquineros del marco. */}
-          {(
-            [
-              "top-3 left-3 border-t-2 border-l-2",
-              "top-3 right-3 border-t-2 border-r-2",
-              "bottom-3 left-3 border-b-2 border-l-2",
-              "right-3 bottom-3 border-r-2 border-b-2",
-            ] as const
-          ).map((esquina) => (
-            <span
-              key={esquina}
-              aria-hidden="true"
-              className={cn(
-                "absolute size-4",
-                esquina,
-                memoria ? "border-papel-600/70" : "border-acento-400/80",
-              )}
-            />
-          ))}
         </>
       )}
       {/* Marco fino por dentro, de álbum. */}
       <span
         aria-hidden="true"
-        className={cn(
-          "absolute inset-3 border",
-          hito.foto
-            ? "border-white/35"
-            : memoria
-              ? "border-papel-600/30"
-              : "border-white/20",
-        )}
+        className="absolute inset-2 border border-white/35 lg:inset-3"
       />
-      <span
-        className={cn(
-          "absolute top-6 right-7 text-[0.6rem] font-semibold tracking-[0.3em] uppercase",
-          hito.foto
-            ? "text-white/85"
-            : memoria
-              ? "text-papel-600"
-              : "text-white/60",
-        )}
-      >
+      <span className="absolute top-4 right-5 text-[0.55rem] font-semibold tracking-[0.3em] text-white/85 uppercase lg:top-6 lg:right-7 lg:text-[0.6rem]">
         Lámina {String(indice + 1).padStart(2, "0")}
       </span>
     </div>
   );
 }
 
-function Tarjeta({ hito, indice }: { hito: Hito; indice: number }) {
+/** La lámina con su año abajo, como una foto de álbum. */
+function Tarjeta({
+  hito,
+  indice,
+  activa,
+}: {
+  hito: Hito;
+  indice: number;
+  activa: boolean;
+}) {
   const memoria = hito.epoca === "memoria";
   return (
-    <article className="flex w-full shrink-0 flex-col lg:w-[25rem]">
-      <div
-        className={cn(
-          "p-3 pb-0 shadow-[0_30px_60px_-30px_rgb(77_61_40/0.55)] transition-transform duration-700 ease-[var(--ease-salida)] hover:rotate-0",
-          memoria ? "bg-papel-50" : "bg-white",
-          indice % 2 ? "lg:rotate-[0.8deg]" : "lg:-rotate-[0.8deg]",
-        )}
-      >
-        <Lamina hito={hito} indice={indice} />
-        <p className="flex items-baseline gap-3 px-2 pt-4 pb-4">
-          {hito.prefijo && (
-            <span className="text-[0.65rem] font-semibold tracking-[0.22em] text-slate-500 uppercase">
-              {hito.prefijo}
-            </span>
-          )}
-          <span
-            className={cn(
-              "titulo text-5xl tabular-nums",
-              memoria ? "text-papel-800" : "text-municipal-600",
-            )}
-          >
-            {hito.anio}
+    <div
+      className={cn(
+        "p-2 pb-0 transition-shadow duration-700 lg:p-2.5 lg:pb-0",
+        memoria ? "bg-papel-50" : "bg-white",
+        activa
+          ? "shadow-[0_30px_60px_-24px_rgb(3_14_36/0.6)]"
+          : "shadow-[0_20px_40px_-24px_rgb(77_61_40/0.5)]",
+      )}
+    >
+      <Lamina hito={hito} indice={indice} activa={activa} />
+      <p className="flex h-14 items-center gap-2.5 px-1.5 lg:h-[3.75rem] lg:gap-3">
+        {hito.prefijo && (
+          <span className="text-[0.55rem] leading-tight font-semibold tracking-[0.2em] text-slate-500 uppercase lg:text-[0.62rem]">
+            {hito.prefijo}
           </span>
-        </p>
-      </div>
-      <h3 className="titulo mt-7 text-3xl text-tinta-900">{hito.titulo}</h3>
-      <p className="mt-4 leading-relaxed text-slate-600">{hito.texto}</p>
+        )}
+        <span
+          className={cn(
+            "titulo text-[2rem] tabular-nums lg:text-[2.6rem]",
+            memoria ? "text-papel-800" : "text-municipal-600",
+          )}
+        >
+          {hito.anio}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/** Lo que se cuenta del hito, escrito sobre la superficie del planeta. */
+function Relato({ hito, visible }: { hito: Hito; visible: boolean }) {
+  return (
+    <div
+      aria-hidden={!visible}
+      className={cn(
+        "mx-auto max-w-xl text-center transition-[opacity,translate] ease-[var(--ease-salida)] [grid-area:1/1]",
+        visible
+          ? "translate-y-0 opacity-100 duration-700"
+          : "pointer-events-none translate-y-3 opacity-0 duration-300",
+      )}
+    >
+      <h3 className="titulo text-[1.7rem] text-white sm:text-4xl lg:text-[2.5rem]">
+        {hito.titulo}
+      </h3>
+      <p className="mt-3 text-[0.94rem] leading-relaxed text-papel-100/80 lg:mt-4 lg:text-lg">
+        {hito.texto}
+      </p>
       {hito.cita && (
-        <figure className="mt-6 border-l-2 border-acento-400 pl-5">
-          <blockquote className="titulo text-xl leading-snug text-tinta-800 italic">
+        <figure className="mt-4 lg:mt-6">
+          <span
+            aria-hidden="true"
+            className="mx-auto block h-px w-10 bg-acento-400"
+          />
+          <blockquote className="titulo mt-4 text-lg leading-snug text-papel-50 italic lg:text-xl">
             «{hito.cita.texto}»
           </blockquote>
-          <figcaption className="mt-2 text-xs tracking-wide text-slate-500">
+          <figcaption className="mt-2 text-xs tracking-wide text-papel-300/70">
             {hito.cita.autor}
           </figcaption>
         </figure>
       )}
-    </article>
+    </div>
   );
 }
 
+const valorAbsoluto = "max(var(--i) - var(--f), var(--f) - var(--i))";
+
 /**
- * La línea de tiempo. En escritorio la sección queda fija y el scroll vertical
- * mueve el álbum de costado; el fondo pasa del sepia al papel claro a medida
- * que se llega al presente. En celular es una columna con su riel a la
- * izquierda.
+ * La línea de tiempo como un planeta que gira. Las láminas se paran sobre su
+ * borde y el relato del hito actual se lee sobre su superficie; el planeta
+ * pasa del sepia al azul noche a medida que se llega al presente.
+ *
+ * - Escritorio: la sección queda fija y el scroll vertical hace girar el
+ *   planeta.
+ * - Celular: el planeta gira deslizando a los costados (un carril con scroll
+ *   horizontal nativo y snap, invisible, encima de todo). El scroll vertical
+ *   pasa de largo: quien quiere seguir bajando no tiene que recorrer la
+ *   historia entera.
  */
 export function LineaDeTiempo() {
+  const total = HITOS.length;
   const [actual, setActual] = useState(0);
-  const ref = useProgreso<HTMLDivElement>("fijado", (p) => {
-    setActual(Math.min(HITOS.length - 1, Math.round(p * (HITOS.length - 1))));
-  });
+  const [deslizo, setDeslizo] = useState(false);
+  const envolturaRef = useRef<HTMLDivElement>(null);
+  const escenarioRef = useRef<HTMLDivElement>(null);
+  const carrilRef = useRef<HTMLDivElement>(null);
+  const discoRef = useRef<HTMLDivElement>(null);
+  const tarjetaRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const envoltura = envolturaRef.current;
+    const escenario = escenarioRef.current;
+    const carril = carrilRef.current;
+    const disco = discoRef.current;
+    const tarjeta = tarjetaRef.current;
+    if (!envoltura || !escenario || !carril || !disco || !tarjeta) return;
+
+    const escritorio = window.matchMedia("(min-width: 64rem)");
+    let cuadro = 0;
+    let ultimo = -1;
+
+    // El ángulo entre dos láminas sale de su ancho y del radio del planeta,
+    // así quedan siempre a la misma distancia sin importar la pantalla.
+    const ajustarPaso = () => {
+      const radio = disco.offsetWidth / 2;
+      const hueco = escritorio.matches ? 88 : 6;
+      const paso = (tarjeta.offsetWidth + hueco) / Math.max(1, radio);
+      escenario.style.setProperty("--paso", `${paso.toFixed(4)}rad`);
+    };
+
+    const medir = () => {
+      cuadro = 0;
+      let f: number;
+      if (escritorio.matches) {
+        const caja = envoltura.getBoundingClientRect();
+        const p = -caja.top / Math.max(1, caja.height - window.innerHeight);
+        f = Math.min(1, Math.max(0, p)) * (total - 1);
+      } else {
+        f = carril.scrollLeft / Math.max(1, carril.clientWidth);
+        f = Math.min(total - 1, Math.max(0, f));
+      }
+      escenario.style.setProperty("--f", f.toFixed(4));
+      escenario.style.setProperty("--p", (f / (total - 1)).toFixed(4));
+      const i = Math.round(f);
+      if (i !== ultimo) {
+        ultimo = i;
+        setActual(i);
+      }
+      if (f > 0.3) setDeslizo(true);
+    };
+
+    const pedir = () => {
+      if (!cuadro) cuadro = requestAnimationFrame(medir);
+    };
+    const redimensionar = () => {
+      ajustarPaso();
+      pedir();
+    };
+
+    ajustarPaso();
+    medir();
+    window.addEventListener("scroll", pedir, { passive: true });
+    window.addEventListener("resize", redimensionar);
+    carril.addEventListener("scroll", pedir, { passive: true });
+    escritorio.addEventListener("change", redimensionar);
+    return () => {
+      window.removeEventListener("scroll", pedir);
+      window.removeEventListener("resize", redimensionar);
+      carril.removeEventListener("scroll", pedir);
+      escritorio.removeEventListener("change", redimensionar);
+      if (cuadro) cancelAnimationFrame(cuadro);
+    };
+  }, [total]);
+
+  /** Lleva el planeta hasta el hito `i`. */
+  const ir = (i: number) => {
+    const destino = Math.min(total - 1, Math.max(0, i));
+    const carril = carrilRef.current;
+    const envoltura = envolturaRef.current;
+    if (!carril || !envoltura) return;
+    if (window.matchMedia("(min-width: 64rem)").matches) {
+      const caja = envoltura.getBoundingClientRect();
+      const recorrido = caja.height - window.innerHeight;
+      window.scrollTo({
+        top: window.scrollY + caja.top + (destino / (total - 1)) * recorrido,
+        behavior: "smooth",
+      });
+    } else {
+      carril.scrollTo({ left: destino * carril.clientWidth, behavior: "smooth" });
+    }
+  };
 
   return (
     <section id="historia" className="relative bg-papel-100">
       {/* Encabezado */}
-      <div className="mx-auto max-w-7xl px-5 pt-28 pb-16 sm:px-8 sm:pt-36">
+      <div className="mx-auto max-w-7xl px-5 pt-28 pb-4 sm:px-8 sm:pt-36 lg:pb-16">
         <Revelar>
           <p className="volanta text-papel-600">Álbum de familia</p>
         </Revelar>
@@ -305,76 +375,273 @@ export function LineaDeTiempo() {
         </Revelar>
       </div>
 
-      {/* Escritorio: álbum horizontal fijado */}
       <div
-        ref={ref}
-        className="relative hidden lg:block"
-        style={{ height: `${HITOS.length * 62}vh` }}
+        ref={envolturaRef}
+        className="relative lg:h-(--largo)"
+        style={{ "--largo": `${total * 50}vh` } as CSSProperties}
       >
         <div
-          className="sticky top-0 flex h-screen flex-col justify-center overflow-hidden pt-[5.5rem] pb-24"
-          style={{
-            background:
-              "color-mix(in oklab, var(--color-papel-50) calc(var(--p, 0) * 100%), var(--color-papel-200))",
-          }}
+          ref={escenarioRef}
+          className="mundo relative flex min-h-svh flex-col overflow-hidden lg:sticky lg:top-0 lg:h-screen lg:min-h-0"
+          style={
+            {
+              "--f": 0,
+              "--p": 0,
+              "--paso": "0.62rad",
+              background:
+                "color-mix(in oklab, var(--color-papel-50) calc(var(--p) * 100%), var(--color-papel-200))",
+            } as CSSProperties
+          }
         >
+          {/* El planeta y las láminas en órbita. El centro del planeta queda
+              debajo de la pantalla; todo gira alrededor de ese punto. */}
           <div
-            className="flex w-max items-start gap-20 pr-[30vw] pl-[max(2rem,calc((100vw-80rem)/2+2rem))] will-change-transform"
-            style={{
-              transform:
-                "translate3d(calc(var(--p, 0) * (100vw - 100%)), 0, 0)",
-            }}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 size-0"
+            style={{ top: "calc(var(--horizonte) + var(--R))" }}
           >
+            {/* Resplandor del amanecer detrás del borde. */}
+            <div
+              className="absolute rounded-full"
+              style={{
+                width: "calc(var(--R) * 2 + 9rem)",
+                height: "calc(var(--R) * 2 + 9rem)",
+                left: "calc(var(--R) * -1 - 4.5rem)",
+                top: "calc(var(--R) * -1 - 4.5rem)",
+                background:
+                  "radial-gradient(circle closest-side, rgb(245 217 10 / 0.32) calc(100% - 4.5rem), rgb(245 217 10 / 0.08) calc(100% - 2.5rem), transparent)",
+              }}
+            />
+            <div
+              ref={discoRef}
+              className="absolute rounded-full"
+              style={{
+                width: "calc(var(--R) * 2)",
+                height: "calc(var(--R) * 2)",
+                left: "calc(var(--R) * -1)",
+                top: "calc(var(--R) * -1)",
+                transform: "rotate(calc(var(--f) * var(--paso) * -1))",
+                backgroundColor:
+                  "color-mix(in oklab, var(--color-tinta-900) calc(var(--p) * 100%), #3b2d1b)",
+                boxShadow: "0 0 0 1px rgb(245 217 10 / 0.45)",
+              }}
+            >
+              {/* Luz arriba y borde oscurecido: que se lea como una esfera. */}
+              <span
+                className="absolute inset-0 rounded-full"
+                style={{
+                  background:
+                    "radial-gradient(circle closest-side, transparent 72%, rgb(0 0 0 / 0.28) 100%), radial-gradient(ellipse 45% 25% at 50% 0%, rgb(255 255 255 / 0.12), transparent)",
+                }}
+              />
+              {/* Meridianos: rayos que salen del centro. Son lo que deja ver
+                  que el planeta gira. */}
+              <span
+                className="absolute inset-0 rounded-full"
+                style={{
+                  background:
+                    "repeating-conic-gradient(rgb(255 255 255 / 0.07) 0deg 0.25deg, transparent 0.25deg 6deg)",
+                  maskImage:
+                    "radial-gradient(circle closest-side, transparent 35%, black 92%)",
+                }}
+              />
+              {/* Paralelos: anillos concéntricos. */}
+              <span
+                className="absolute inset-0 rounded-full"
+                style={{
+                  background:
+                    "repeating-radial-gradient(circle closest-side, transparent 0 2.4rem, rgb(255 255 255 / 0.05) 2.4rem calc(2.4rem + 1px))",
+                }}
+              />
+              {/* Muescas finas en el borde, como un dial. */}
+              <span
+                className="absolute inset-0 rounded-full"
+                style={{
+                  background:
+                    "repeating-conic-gradient(rgb(255 255 255 / 0.4) 0deg 0.12deg, transparent 0.12deg 1.2deg)",
+                  maskImage:
+                    "radial-gradient(circle closest-side, transparent calc(100% - 0.55rem), black calc(100% - 0.5rem))",
+                }}
+              />
+              <span
+                className="absolute inset-[1.9rem] rounded-full border border-white/10 lg:inset-[2.4rem]"
+              />
+              {/* Los años, grabados en el borde. */}
+              {HITOS.map((hito, i) => (
+                <div
+                  key={hito.anio}
+                  className="absolute top-1/2 left-1/2 size-0"
+                  style={
+                    {
+                      "--i": i,
+                      transform: "rotate(calc(var(--i) * var(--paso)))",
+                    } as CSSProperties
+                  }
+                >
+                  <span
+                    className={cn(
+                      "absolute left-0 size-1.5 -translate-x-1/2 rounded-full transition-colors duration-500",
+                      i === actual ? "bg-acento-400" : "bg-white/50",
+                    )}
+                    style={{ top: "calc(var(--R) * -1 + 0.75rem)" }}
+                  />
+                  <span
+                    className={cn(
+                      "absolute left-0 -translate-x-1/2 text-[0.68rem] font-semibold tracking-[0.25em] tabular-nums transition-colors duration-500 lg:text-xs",
+                      i === actual ? "text-acento-400" : "text-white/35",
+                    )}
+                    style={{ top: "calc(var(--R) * -1 + 1.15rem)" }}
+                  >
+                    {hito.anio}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Láminas en órbita: cada una parada sobre el borde, en su
+                ángulo; se achican y se apagan al alejarse del centro. */}
             {HITOS.map((hito, i) => (
-              <Tarjeta key={hito.anio} hito={hito} indice={i} />
+              <div
+                key={hito.anio}
+                className="absolute top-0 left-0"
+                style={
+                  {
+                    "--i": i,
+                    transform:
+                      "rotate(calc((var(--i) - var(--f)) * var(--paso)))",
+                    opacity: `clamp(0, calc(var(--alcance) - ${valorAbsoluto}), 1)`,
+                  } as CSSProperties
+                }
+              >
+                <div
+                  ref={i === 0 ? tarjetaRef : undefined}
+                  className="absolute origin-bottom"
+                  style={{
+                    width: "var(--w)",
+                    left: "calc(var(--w) / -2)",
+                    bottom: "calc(var(--R) + 0.3rem)",
+                    transform: `scale(calc(1 - min(0.18, ${valorAbsoluto} * 0.1)))`,
+                  }}
+                >
+                  <Tarjeta hito={hito} indice={i} activa={i === actual} />
+                </div>
+              </div>
+            ))}
+
+            {/* El fiel: marca el centro del dial. */}
+            <span
+              className="absolute left-0 size-2.5 -translate-x-1/2 rounded-full bg-acento-400 shadow-[0_0_14px_3px_rgb(245_217_10/0.6)]"
+              style={{ top: "calc(var(--R) * -1 - 0.3rem)" }}
+            />
+          </div>
+
+          {/* Lo que queda arriba del horizonte es de las láminas. */}
+          <div className="shrink-0" style={{ height: "var(--horizonte)" }} />
+
+          {/* El relato del hito actual, sobre la superficie del planeta. */}
+          <div className="relative z-10 grid flex-1 content-start px-6 pt-[3.4rem] sm:px-8 lg:pt-[4.25rem]">
+            {HITOS.map((hito, i) => (
+              <Relato key={hito.anio} hito={hito} visible={i === actual} />
             ))}
           </div>
 
-          {/* Riel de años */}
-          <div className="absolute inset-x-0 bottom-8 mx-auto flex max-w-7xl items-center gap-6 px-8">
-            <span className="titulo w-20 text-3xl text-tinta-900 tabular-nums">
-              {HITOS[actual]?.anio}
-            </span>
-            <div className="relative h-px flex-1 bg-tinta-900/15">
-              <span
-                className="absolute inset-0 origin-left bg-tinta-900"
-                style={{ transform: "scaleX(var(--p, 0))" }}
-              />
-              {HITOS.map((h, i) => (
+          {/* Controles. En escritorio van a la esquina, para no robarle
+              alto al relato en pantallas bajas. */}
+          <div className="relative z-30 mx-auto flex w-full max-w-sm items-center justify-between gap-4 px-6 pt-5 pb-7 lg:absolute lg:right-10 lg:bottom-8 lg:w-auto lg:gap-6 lg:p-0">
+            <BotonGiro
+              direccion="anterior"
+              deshabilitado={actual === 0}
+              onClick={() => ir(actual - 1)}
+            />
+            <div className="relative flex flex-col items-center gap-1.5">
+              <span className="text-xs font-semibold tracking-[0.25em] text-papel-100/70 tabular-nums">
+                {String(actual + 1).padStart(2, "0")}{" "}
+                <span className="text-papel-100/35">/ {total}</span>
+              </span>
+              <span className="relative h-px w-20 bg-white/15">
                 <span
-                  key={h.anio}
-                  className={cn(
-                    "absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-500",
-                    i <= actual ? "scale-100 bg-tinta-900" : "scale-75 bg-papel-300",
-                    i === actual && "scale-[1.8] bg-acento-400 ring-2 ring-tinta-900",
-                  )}
-                  style={{ left: `${(i / (HITOS.length - 1)) * 100}%` }}
+                  className="absolute inset-0 origin-left bg-acento-400"
+                  style={{ transform: "scaleX(var(--p))" }}
                 />
-              ))}
+              </span>
+              {/* Pista para deslizar, sólo en celular y hasta el primer gesto. */}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "absolute top-full mt-2 flex items-center gap-1.5 text-[0.6rem] font-semibold tracking-[0.2em] whitespace-nowrap text-acento-400 uppercase transition-opacity duration-500 lg:hidden",
+                  deslizo && "opacity-0",
+                )}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="size-3.5 animate-[deslizar_2.2s_ease-in-out_infinite]"
+                >
+                  <path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5A5.5 5.5 0 0 1 12.5 20h-1a5.5 5.5 0 0 1-4.4-2.2L4.6 14.4a1.5 1.5 0 0 1 2.3-1.9L9 14.5" />
+                </svg>
+                Deslizá
+              </span>
             </div>
-            <span className="w-20 text-right text-xs tracking-[0.2em] text-slate-500 uppercase">
-              {String(actual + 1).padStart(2, "0")} / {HITOS.length}
-            </span>
+            <BotonGiro
+              direccion="siguiente"
+              deshabilitado={actual === total - 1}
+              onClick={() => ir(actual + 1)}
+            />
+          </div>
+
+          {/* Celular: el carril invisible que recibe el deslizamiento. Sólo
+              se mueve a los costados; el gesto vertical sigue de largo y
+              hace scroll en la página. */}
+          <div
+            ref={carrilRef}
+            tabIndex={0}
+            role="group"
+            aria-label="Historia del mercado: deslizá a los costados para viajar en el tiempo"
+            className="absolute inset-0 z-20 flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
+          >
+            {HITOS.map((hito) => (
+              <div key={hito.anio} className="h-full w-full shrink-0 snap-center" />
+            ))}
           </div>
         </div>
       </div>
-
-      {/* Celular: columna */}
-      <ol className="relative mx-auto max-w-xl space-y-20 px-5 pb-28 sm:px-8 lg:hidden">
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-0 left-5 w-px bg-papel-300 sm:left-8"
-        />
-        {HITOS.map((hito, i) => (
-          <Revelar como="li" key={hito.anio} className="relative pl-7">
-            <span
-              aria-hidden="true"
-              className="absolute top-2 left-0 size-2.5 -translate-x-1/2 rounded-full bg-acento-400 ring-4 ring-papel-100"
-            />
-            <Tarjeta hito={hito} indice={i} />
-          </Revelar>
-        ))}
-      </ol>
     </section>
+  );
+}
+
+function BotonGiro({
+  direccion,
+  deshabilitado,
+  onClick,
+}: {
+  direccion: "anterior" | "siguiente";
+  deshabilitado: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={deshabilitado}
+      aria-label={direccion === "anterior" ? "Hito anterior" : "Hito siguiente"}
+      className="grid size-11 place-items-center rounded-full border border-white/25 text-papel-50 transition-[background-color,border-color,opacity] duration-300 hover:border-acento-400 hover:bg-acento-400 hover:text-tinta-900 disabled:pointer-events-none disabled:opacity-30"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className={cn("size-4", direccion === "anterior" && "rotate-180")}
+      >
+        <path d="M5 12h14M13 6l6 6-6 6" />
+      </svg>
+    </button>
   );
 }
