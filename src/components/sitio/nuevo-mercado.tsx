@@ -1,9 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-import { useProgreso } from "@/components/movimiento/progreso";
 import {
   Revelar,
   TituloRevelado,
@@ -65,49 +64,115 @@ const ESPACIOS = [
 ];
 
 /**
- * El nuevo mercado. A la izquierda, la torre del reloj: empieza como una foto
- * vieja en sepia y, al bajar, el color la va cubriendo de arriba hacia abajo.
+ * El nuevo mercado. A la izquierda, la esquina: empieza como era en 1939 y,
+ * al bajar, la de hoy la va cubriendo de arriba hacia abajo, desde el reloj
+ * hasta la vereda.
+ *
+ * - Escritorio: la foto queda fija mientras el texto de la derecha sube, y la
+ *   transformación ocupa ese tramo. Termina antes de que se acabe el texto;
+ *   recién ahí la foto se va con el resto de la sección.
+ * - Celular: la foto va arriba del texto y se transforma mientras cruza la
+ *   pantalla.
+ *
+ * El avance va en `--avance`, de 0 (1939) a 1 (hoy), sobre el contenedor de
+ * la foto.
  */
 export function NuevoMercado() {
-  const ref = useProgreso<HTMLElement>("atravesar");
-  // En celular la foto va arriba del texto y se va de la pantalla al
-  // principio del recorrido de la sección: ahí el color sigue el paso de la
-  // propia foto. En escritorio queda fija al costado y sigue el de la sección.
-  const refFoto = useProgreso<HTMLDivElement>("atravesar", undefined, "--q");
+  const refGrilla = useRef<HTMLDivElement>(null);
+  const refFoto = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const grilla = refGrilla.current;
+    const foto = refFoto.current;
+    if (!grilla || !foto) return;
+    const escritorio = window.matchMedia("(min-width: 64rem)");
+    let cuadro = 0;
+
+    const medir = () => {
+      cuadro = 0;
+      let avance: number;
+      if (escritorio.matches) {
+        // Cuánto del tramo fijo ya pasó: 0 cuando la foto llega a su tope, 1
+        // cuando el final del texto la alcanza y empieza a irse.
+        const caja = grilla.getBoundingClientRect();
+        const tope = parseFloat(getComputedStyle(foto).top) || 0;
+        const tramo = Math.max(1, caja.height - foto.offsetHeight);
+        const fijo = (tope - caja.top) / tramo;
+        avance = (fijo - 0.04) / 0.8;
+      } else {
+        // Cuánto cruzó la foto la pantalla, de abajo hacia arriba.
+        const caja = foto.getBoundingClientRect();
+        const alto = window.innerHeight;
+        avance = ((alto - caja.top) / (alto + caja.height) - 0.2) / 0.4;
+      }
+      avance = Math.min(1, Math.max(0, avance));
+      foto.style.setProperty("--avance", avance.toFixed(4));
+    };
+    const pedir = () => {
+      if (!cuadro) cuadro = requestAnimationFrame(medir);
+    };
+
+    medir();
+    window.addEventListener("scroll", pedir, { passive: true });
+    window.addEventListener("resize", pedir);
+    escritorio.addEventListener("change", pedir);
+    return () => {
+      window.removeEventListener("scroll", pedir);
+      window.removeEventListener("resize", pedir);
+      escritorio.removeEventListener("change", pedir);
+      if (cuadro) cancelAnimationFrame(cuadro);
+    };
+  }, []);
 
   return (
+    // `overflow-clip` y no `overflow-hidden`: hidden convierte a la sección en
+    // un contenedor con scroll propio y la foto deja de quedar fija.
     <section
       id="nuevo-mercado"
-      ref={ref}
-      className="relative overflow-hidden bg-white py-28 sm:py-36"
+      className="relative overflow-clip bg-white py-28 sm:py-36"
     >
-      <div className="mx-auto grid max-w-7xl gap-16 px-5 sm:px-8 lg:grid-cols-[0.85fr_1fr] lg:gap-24">
+      <div
+        ref={refGrilla}
+        className="mx-auto grid max-w-7xl gap-16 px-5 sm:px-8 lg:grid-cols-[0.85fr_1fr] lg:gap-24"
+      >
         <div
           ref={refFoto}
-          className="[--color:clamp(0,(var(--q,0)_-_0.2)/0.4,1)] lg:sticky lg:top-28 lg:self-start lg:[--color:clamp(0,(var(--p,0)_-_0.25)/0.35,1)]"
+          className="lg:sticky lg:top-28 lg:self-start"
+          style={{ "--avance": 0 } as CSSProperties}
         >
           <Revelar modo="cortina">
-            <figure className="grano relative aspect-[4/5] overflow-hidden rounded-sm bg-papel-200">
+            {/* En escritorio el ancho se achica en pantallas bajas, para que
+                la foto entera quepa debajo del encabezado mientras está fija. */}
+            <figure className="grano relative aspect-[4/5] overflow-hidden rounded-sm bg-papel-200 lg:mx-auto lg:w-[min(100%,calc((100vh-10rem)*0.8))]">
               <Image
-                src="/mercado/esquina-noche-sepia.webp"
-                alt=""
+                src="/mercado/esquina-1939.webp"
+                alt="La esquina del Mercado del Norte recién inaugurada, en 1939, con el reloj en la torre y el nombre sobre la entrada"
                 fill
                 sizes="(min-width: 1024px) 40vw, 100vw"
                 className="object-cover"
                 style={{
-                  transform: "scale(calc(1.12 - var(--p, 0) * 0.1))",
+                  transform: "scale(calc(1.1 - var(--avance) * 0.06))",
                 }}
               />
               <Image
                 src="/mercado/esquina-noche.webp"
-                alt="La esquina del Mercado del Norte iluminada de noche, con el reloj encendido"
+                alt="La misma esquina hoy, restaurada e iluminada de noche, con el reloj encendido"
                 fill
                 sizes="(min-width: 1024px) 40vw, 100vw"
                 className="object-cover"
                 style={{
-                  transform: "scale(calc(1.12 - var(--p, 0) * 0.1))",
-                  // El color baja desde el reloj hasta la vereda.
-                  clipPath: "inset(0 0 calc((1 - var(--color, 0)) * 100%) 0)",
+                  transform: "scale(calc(1.1 - var(--avance) * 0.06))",
+                  // Hoy baja desde el reloj hasta la vereda.
+                  clipPath: "inset(0 0 calc((1 - var(--avance)) * 100%) 0)",
+                }}
+              />
+              {/* El borde del cambio: una línea de luz que baja con él. */}
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 h-px -translate-y-1/2 bg-acento-400 shadow-[0_0_18px_4px_rgb(245_217_10/0.55)]"
+                style={{
+                  top: "calc(var(--avance) * 100%)",
+                  opacity: "calc(min(var(--avance), 1 - var(--avance)) * 25)",
                 }}
               />
               <figcaption className="absolute right-4 bottom-4 left-4 flex items-end justify-between text-[0.62rem] font-semibold tracking-[0.25em] text-white uppercase mix-blend-difference">
@@ -116,8 +181,8 @@ export function NuevoMercado() {
               </figcaption>
             </figure>
           </Revelar>
-          <p className="mt-3 text-[0.65rem] tracking-wider text-slate-400">
-            Foto: AyC Revista
+          <p className="mt-3 text-[0.65rem] tracking-wider text-slate-400 lg:mx-auto lg:w-[min(100%,calc((100vh-10rem)*0.8))]">
+            Fotos: 1939, archivo · hoy, AyC Revista
           </p>
         </div>
 
