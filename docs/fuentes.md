@@ -34,13 +34,14 @@ Todas en `public/mercado/`. Los originales sin procesar no se versionan.
 | Archivo | Qué muestra | Tomada de | Titular |
 |---|---|---|---|
 | `esquina-aerea`, `historia/2005-techo` | Vista aérea de la esquina (2026) y recortes | Nota oficial de reapertura, comunicacionsmt.gob.ar | Prensa — Municipalidad de SMT |
-| `historia/2023-fachada-restaurada`, `esquina-noche`, `esquina-noche-sepia` | La fachada restaurada de día y la esquina iluminada de noche (publicadas el 29/2/2024) | AyC Revista, ficha de obra «Mercado del Norte» | **AyC Revista — fotos recientes, con derechos vigentes; sin fotógrafo acreditado. Requieren permiso** |
+| `historia/2023-fachada-restaurada`, `esquina-noche` | La fachada restaurada de día y la esquina iluminada de noche (publicadas el 29/2/2024) | AyC Revista, ficha de obra «Mercado del Norte» | **AyC Revista — fotos recientes, con derechos vigentes; sin fotógrafo acreditado. Requieren permiso** |
 | `historia/2026-interior-lucarna` | La planta alta con la lucarna y las columnas-árbol, durante la recorrida del 26/5/2026 | Nota oficial «Con locales, patio de comidas y tecnología moderna…», comunicacionsmt.gob.ar | Prensa — Municipalidad de SMT |
 | `historia/1860-carretas` | Carretas en el mercado (ilustración coloreada) | La Gaceta, 14/3/2021 | Archivo La Gaceta, autor sin identificar |
 | `historia/1880-viejo-mercado` | Interior del viejo mercado, antes de 1938 | La Gaceta, 1/2/2021 | Archivo La Gaceta |
 | `historia/1900-calle-maipu` | Postal «Tucumán, calle Maipú» con el mercado almenado | La Gaceta, 14/3/2021 | Postal de época |
 | `historia/1938-demolicion` | Página del diario con la demolición (1938) | La Gaceta, 1/2/2021 | Archivo La Gaceta |
 | `historia/1939-carniceros` | Puesteros de guardapolvo blanco (c. 1939) | La Gaceta, 14/3/2021 | Archivo La Gaceta |
+| `esquina-1939` | La esquina recién inaugurada, con el reloj y el nombre sobre la entrada (c. 1939). Se usa en «El nuevo mercado», donde se transforma en la de hoy | Sin fuente identificada | Archivo. Se acredita como «archivo» por decisión del equipo (13/12/2026). Si es de 1939–1985 entra en el criterio de abajo |
 | `historia/1980-interior` | Los pasillos a comienzos de los 80 | AyC Revista, 2021 | Archivo La Gaceta, según AyC |
 | `historia/2021-pasillos-vacios` | Los pasillos vacíos tras la clausura (marzo de 2021) | La Gaceta, 14/3/2021 | **La Gaceta — foto reciente, con derechos vigentes** |
 | `historia/1915-feriantes`, `historia/1939-pescaderia` | Sin usar todavía, quedan de repuesto | AyC / La Gaceta | Archivo |
