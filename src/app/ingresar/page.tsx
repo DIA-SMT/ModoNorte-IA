@@ -120,6 +120,7 @@ export default async function PaginaIngresar({
               <AccesosDemo
                 hasta={fechaYHora(demo.vence, new Date())}
                 aviso={primero(parametros.demo)}
+                publica={demo.publica}
               />
             )}
 

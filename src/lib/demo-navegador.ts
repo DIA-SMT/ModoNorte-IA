@@ -5,6 +5,17 @@ import { COOKIE_DEMO } from "@/lib/demo-enlace";
 import { tokenDeDemoVale } from "@/lib/demo-token";
 
 /**
+ * ¿La demostración está abierta a cualquiera (`DEMO_PUBLICA="si"`)?
+ *
+ * Es una variable de ejecución, como DEMO_LLAVE: se prende y se apaga en el
+ * .env del servidor con un reinicio de pm2, sin desplegar. Sólo cuenta si la
+ * demostración existe (DEMO_LLAVE y DEMO_VENCE válidas).
+ */
+export function demoPublica(): boolean {
+  return process.env.DEMO_PUBLICA?.trim().toLowerCase() === "si";
+}
+
+/**
  * ¿Este navegador puede usar los accesos de demostración, ahora?
  *
  * ⚠️ **Sólo servidor.** Es la pregunta que hacen la página `/ingresar` (para
@@ -23,10 +34,16 @@ import { tokenDeDemoVale } from "@/lib/demo-token";
  */
 export async function demoEnEsteNavegador(
   estado: EstadoDeLaDemo = demoActual(),
-): Promise<{ vence: Date } | null> {
+): Promise<{ vence: Date; publica: boolean } | null> {
   // Sin demostración ni se mira la cookie: la respuesta no depende de lo que
   // traiga el navegador.
   if (!estado.existe) return null;
+
+  // Demostración pública: los botones los ve cualquiera, sin el enlace. Sigue
+  // valiendo todo lo demás —existe sólo hasta DEMO_VENCE y se apaga borrando
+  // las variables—, pero cualquier visitante puede entrar como administración
+  // de demostración. Se prende a pedido, para mostrarla sin pasar el enlace.
+  if (demoPublica()) return { vence: estado.vence, publica: true };
 
   const almacen = await cookies();
   const token = almacen.get(COOKIE_DEMO)?.value;
@@ -37,7 +54,7 @@ export async function demoEnEsteNavegador(
       token,
       await huellaDeLlave(estado.llave),
     );
-    return vale ? { vence: estado.vence } : null;
+    return vale ? { vence: estado.vence, publica: false } : null;
   } catch (error) {
     // Falta `SESION_SECRETO`, por ejemplo. Sólo el nombre del error: nada de
     // lo que se maneja acá tiene que terminar en un log.

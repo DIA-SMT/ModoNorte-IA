@@ -210,6 +210,38 @@ describe("sin haber abierto el enlace secreto", () => {
   });
 });
 
+describe("demostración pública (DEMO_PUBLICA)", () => {
+  it("con DEMO_PUBLICA=si entra sin haber abierto el enlace", async () => {
+    process.env.DEMO_PUBLICA = "si";
+
+    expect(await destinoDe(ingresarComoDemo(pedido("COMERCIANTE")))).toBe(
+      "/negocios/panel",
+    );
+    expect(dobles.abrirSesion).toHaveBeenCalledExactlyOnceWith(
+      CUENTA,
+      "COMERCIANTE",
+    );
+  });
+
+  it("cualquier otro valor deja el enlace secreto como barrera", async () => {
+    for (const valor of ["", "no", "true", "1", "sí"]) {
+      process.env.DEMO_PUBLICA = valor;
+      expect(await destinoDe(ingresarComoDemo(pedido("ADMIN")))).toBe(
+        "/ingresar",
+      );
+    }
+    expect(dobles.abrirSesion).not.toHaveBeenCalled();
+  });
+
+  it("no revive una demostración vencida", async () => {
+    process.env.DEMO_PUBLICA = "si";
+    process.env.DEMO_VENCE = enHoras(-1);
+
+    expect(await destinoDe(ingresarComoDemo(pedido("ADMIN")))).toBe("/ingresar");
+    expect(dobles.abrirSesion).not.toHaveBeenCalled();
+  });
+});
+
 describe("con la demostración apagada, aunque el navegador tenga la cookie", () => {
   it.each([
     ["sin las variables", () => {
