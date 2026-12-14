@@ -31,8 +31,18 @@ export const DURACION_SEGUNDOS = 3 * 24 * 60 * 60;
 export interface Credencial {
   usuarioId: string;
   rol: Rol;
-  /** Cuándo se emitió. Se compara contra `usuarios.sesionesValidasDesde`. */
+  /** Cuándo se emitió este token. Decide cuándo conviene renovarlo. */
   emitidoEn: Date;
+  /**
+   * Cuándo ingresó la persona: el momento del token original, que se conserva
+   * en cada renovación. Se compara contra `usuarios.sesionesValidasDesde`.
+   *
+   * No sirve `emitidoEn` para eso. La renovación emite un token nuevo con
+   * fecha de ahora, que por lo tanto es posterior a cualquier revocación:
+   * comparando la emisión, quien tuviera una sesión revocada la recuperaba con
+   * sólo pedir una página pasada la mitad de su vida, y podía renovarla sin fin.
+   */
+  iniciadaEn: Date;
 }
 
 /**
@@ -80,13 +90,30 @@ function secreto(): Uint8Array {
   return new TextEncoder().encode(valor);
 }
 
-/** Firma un token nuevo para esta cuenta. */
-export async function emitirToken(usuarioId: string, rol: Rol): Promise<string> {
-  return new SignJWT({ rol })
+/**
+ * Firma un token nuevo para esta cuenta.
+ *
+ * `iniciadaEn` es para la renovación, que pasa la del token que reemplaza: así
+ * el token nuevo sigue diciendo cuándo ingresó la persona. Sin ella, la sesión
+ * empieza ahora (un ingreso, un cambio de contraseña, un cambio de rol).
+ *
+ * Va en el claim propio `ini`, en segundos enteros como `iat`.
+ */
+export async function emitirToken(
+  usuarioId: string,
+  rol: Rol,
+  iniciadaEn?: Date,
+): Promise<string> {
+  const ahora = Math.floor(Date.now() / 1000);
+  const inicio = iniciadaEn
+    ? Math.min(ahora, Math.floor(iniciadaEn.getTime() / 1000))
+    : ahora;
+
+  return new SignJWT({ rol, ini: inicio })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(usuarioId)
-    .setIssuedAt()
-    .setExpirationTime(`${DURACION_SEGUNDOS}s`)
+    .setIssuedAt(ahora)
+    .setExpirationTime(ahora + DURACION_SEGUNDOS)
     .sign(secreto());
 }
 
@@ -112,6 +139,8 @@ export async function leerToken(
     });
 
     const rol = payload["rol"];
+    const ini = payload["ini"];
+    const iat = payload.iat ?? 0;
 
     // El token está firmado por nosotros, pero igual se valida la forma: un rol
     // desconocido tiene que ser "sin sesión" y no un valor raro circulando por
@@ -120,10 +149,18 @@ export async function leerToken(
       return null;
     }
 
+    // Un ingreso posterior a la emisión no existe. Un token sin `ini` es uno
+    // emitido antes de que el claim existiera: para ese, el ingreso es su
+    // emisión, que es como se lo comparaba hasta entonces.
+    if (ini !== undefined && !(Number.isInteger(ini) && (ini as number) <= iat)) {
+      return null;
+    }
+
     return {
       usuarioId: payload.sub,
       rol,
-      emitidoEn: new Date((payload.iat ?? 0) * 1000),
+      emitidoEn: new Date(iat * 1000),
+      iniciadaEn: new Date(((ini as number | undefined) ?? iat) * 1000),
     };
   } catch {
     return null;

@@ -2,7 +2,8 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { NOMBRE_COOKIE } from "@/lib/auth/cookie";
-import { DURACION_SEGUNDOS, emitirToken } from "@/lib/auth/token";
+import { tokenSigueValiendo } from "@/lib/auth/sesion";
+import { DURACION_SEGUNDOS, emitirToken, leerToken } from "@/lib/auth/token";
 import { config, middleware } from "@/middleware";
 import { SignJWT } from "jose";
 
@@ -206,6 +207,30 @@ describe("renovación deslizante", () => {
     expect(cookie).toContain(`${NOMBRE_COOKIE}=`);
     expect(cookie).not.toContain(token);
     expect(cookie).toContain("HttpOnly");
+  });
+
+  it("el token renovado no esquiva una revocación anterior", async () => {
+    // Quien se quedó con un token revocado (la dueña cambió la contraseña hace
+    // una hora) pide cualquier página: el middleware, que no consulta la base,
+    // le renueva el token. El nuevo tiene que seguir diciendo cuándo empezó la
+    // sesión, para que `session.ts` lo siga rechazando.
+    const token = await tokenViejo("COMERCIANTE", MAS_DE_LA_MITAD);
+    const original = await leerToken(token);
+    const respuesta = await pedir("/beneficios", undefined, { token });
+
+    const cookie = respuesta.headers.get("set-cookie") ?? "";
+    const renovado = await leerToken(
+      new RegExp(`${NOMBRE_COOKIE}=([^;]+)`).exec(cookie)?.[1],
+    );
+
+    expect(renovado).not.toBeNull();
+    expect(renovado?.emitidoEn.getTime()).toBeGreaterThan(
+      original?.emitidoEn.getTime() ?? Infinity,
+    );
+    expect(renovado?.iniciadaEn.getTime()).toBe(original?.iniciadaEn.getTime());
+
+    const revocadaHaceUnaHora = new Date(Date.now() - 60 * 60 * 1000);
+    expect(tokenSigueValiendo(renovado!, revocadaHaceUnaHora)).toBe(false);
   });
 
   it("NO renueva en un POST, para no pelearse con «cerrar sesión»", async () => {

@@ -68,7 +68,13 @@ export async function middleware(peticion: NextRequest) {
     }
 
     try {
-      const token = await emitirToken(credencial.usuarioId, credencial.rol);
+      // Con el ingreso del token que reemplaza: renovar no puede volver a
+      // abrir una sesión revocada (acá no se consulta la base para saberlo).
+      const token = await emitirToken(
+        credencial.usuarioId,
+        credencial.rol,
+        credencial.iniciadaEn,
+      );
       respuesta.cookies.set(NOMBRE_COOKIE, token, opcionesCookie());
     } catch (error) {
       console.error("[auth] no se pudo renovar el token:", error);

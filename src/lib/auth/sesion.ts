@@ -55,11 +55,15 @@ export function instanteDeInvalidacion(ahora = new Date()): Date {
 }
 
 /**
- * ¿El token se emitió después de la última invalidación de esa cuenta?
+ * ¿La sesión empezó después de la última invalidación de esa cuenta?
  *
  * Es la revocación. Un JWT no se puede retirar de circulación antes de que
  * venza, así que en vez de perseguir el token se mueve la fecha contra la que
  * se lo compara.
+ *
+ * Se compara el ingreso (`iniciadaEn`) y no la emisión del token: la
+ * renovación del middleware emite tokens nuevos sin consultar la base, y uno
+ * renovado después de la revocación pasaba por válido. Ver `Credencial`.
  *
  * Se compara en segundos enteros porque `iat` viene así, y la fecha de la base
  * trae milisegundos. Comparando en milisegundos, una cuenta creada a las
@@ -75,6 +79,6 @@ export function tokenSigueValiendo(
   sesionesValidasDesde: Date,
 ): boolean {
   const desdeEnSegundos = Math.floor(sesionesValidasDesde.getTime() / 1000);
-  const emitidoEnSegundos = Math.floor(credencial.emitidoEn.getTime() / 1000);
-  return emitidoEnSegundos >= desdeEnSegundos;
+  const iniciadaEnSegundos = Math.floor(credencial.iniciadaEn.getTime() / 1000);
+  return iniciadaEnSegundos >= desdeEnSegundos;
 }
