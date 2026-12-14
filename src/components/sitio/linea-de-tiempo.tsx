@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent as EventoDeMouse,
   type ReactNode,
 } from "react";
 
@@ -270,6 +271,9 @@ export function LineaDeTiempo() {
   const carrilRef = useRef<HTMLDivElement>(null);
   const discoRef = useRef<HTMLDivElement>(null);
   const tarjetaRef = useRef<HTMLDivElement>(null);
+  const tarjetasRef = useRef<(HTMLDivElement | null)[]>([]);
+  /** Si el último gesto fue un arrastre, el click que lo cierra no cuenta. */
+  const movidoRef = useRef(false);
 
   useEffect(() => {
     const envoltura = envolturaRef.current;
@@ -321,17 +325,80 @@ export function LineaDeTiempo() {
       pedir();
     };
 
+    /** El scroll de la página que deja el planeta en `f`. */
+    const scrollPara = (f: number) => {
+      const caja = envoltura.getBoundingClientRect();
+      const recorrido = caja.height - window.innerHeight;
+      return window.scrollY + caja.top + (f / (total - 1)) * recorrido;
+    };
+
+    // Escritorio: arrastrar con el mouse hace girar el planeta. Mueve el
+    // mismo scroll que la ruedita, así todo lo demás sigue igual; al soltar,
+    // el planeta se acomoda en la lámina más cercana. En celular el carril
+    // ya da el deslizamiento con el dedo.
+    let arrastre: { id: number; x: number; f: number; movido: boolean } | null = null;
+
+    const fActual = () => parseFloat(escenario.style.getPropertyValue("--f")) || 0;
+
+    const empezar = (e: PointerEvent) => {
+      if (!escritorio.matches || e.pointerType === "touch" || e.button !== 0) return;
+      if ((e.target as Element).closest("button, a")) return;
+      movidoRef.current = false;
+      arrastre = { id: e.pointerId, x: e.clientX, f: fActual(), movido: false };
+    };
+
+    const mover = (e: PointerEvent) => {
+      if (!arrastre || e.pointerId !== arrastre.id) return;
+      const dx = e.clientX - arrastre.x;
+      if (!arrastre.movido) {
+        if (Math.abs(dx) < 6) return;
+        arrastre.movido = true;
+        movidoRef.current = true;
+        escenario.setPointerCapture(e.pointerId);
+        escenario.dataset.arrastrando = "";
+      }
+      // Una lámina por cada ancho de lámina arrastrado: la foto acompaña
+      // al puntero.
+      const porLamina = tarjeta.offsetWidth + 88;
+      const f = Math.min(total - 1, Math.max(0, arrastre.f - dx / porLamina));
+      window.scrollTo({ top: scrollPara(f), behavior: "instant" });
+    };
+
+    const soltar = (e: PointerEvent) => {
+      if (!arrastre || e.pointerId !== arrastre.id) return;
+      const { f: inicio, movido } = arrastre;
+      arrastre = null;
+      if (!movido) return;
+      delete escenario.dataset.arrastrando;
+      if (escenario.hasPointerCapture(e.pointerId)) {
+        escenario.releasePointerCapture(e.pointerId);
+      }
+      // Con un tirón corto ya alcanza para pasar a la siguiente.
+      const f = fActual();
+      const sesgo = f > inicio ? 0.3 : f < inicio ? -0.3 : 0;
+      const destino = Math.min(total - 1, Math.max(0, Math.round(f + sesgo)));
+      window.scrollTo({ top: scrollPara(destino), behavior: "smooth" });
+    };
+
     ajustarPaso();
     medir();
     window.addEventListener("scroll", pedir, { passive: true });
     window.addEventListener("resize", redimensionar);
     carril.addEventListener("scroll", pedir, { passive: true });
     escritorio.addEventListener("change", redimensionar);
+    escenario.addEventListener("pointerdown", empezar);
+    escenario.addEventListener("pointermove", mover);
+    escenario.addEventListener("pointerup", soltar);
+    escenario.addEventListener("pointercancel", soltar);
     return () => {
       window.removeEventListener("scroll", pedir);
       window.removeEventListener("resize", redimensionar);
       carril.removeEventListener("scroll", pedir);
       escritorio.removeEventListener("change", redimensionar);
+      escenario.removeEventListener("pointerdown", empezar);
+      escenario.removeEventListener("pointermove", mover);
+      escenario.removeEventListener("pointerup", soltar);
+      escenario.removeEventListener("pointercancel", soltar);
       if (cuadro) cancelAnimationFrame(cuadro);
     };
   }, [total]);
@@ -352,6 +419,43 @@ export function LineaDeTiempo() {
     } else {
       carril.scrollTo({ left: destino * carril.clientWidth, behavior: "smooth" });
     }
+  };
+
+  /**
+   * Un click sobre una lámina de costado la trae al centro. Las láminas no
+   * reciben eventos (en celular el carril va encima), así que se busca la que
+   * quedó debajo del puntero; como giradas sus cajas se pisan, gana la de
+   * centro más cercano.
+   */
+  const alClickear = (e: EventoDeMouse) => {
+    if (movidoRef.current) {
+      movidoRef.current = false;
+      return;
+    }
+    if ((e.target as Element).closest("button, a")) return;
+
+    let tocada = -1;
+    let cercania = Infinity;
+    tarjetasRef.current.forEach((tarjeta, i) => {
+      if (!tarjeta?.parentElement) return;
+      if (parseFloat(getComputedStyle(tarjeta.parentElement).opacity) < 0.3) return;
+      const caja = tarjeta.getBoundingClientRect();
+      const adentro =
+        e.clientX >= caja.left &&
+        e.clientX <= caja.right &&
+        e.clientY >= caja.top &&
+        e.clientY <= caja.bottom;
+      if (!adentro) return;
+      const d = Math.hypot(
+        e.clientX - (caja.left + caja.width / 2),
+        e.clientY - (caja.top + caja.height / 2),
+      );
+      if (d < cercania) {
+        cercania = d;
+        tocada = i;
+      }
+    });
+    if (tocada >= 0 && tocada !== actual) ir(tocada);
   };
 
   return (
@@ -382,7 +486,9 @@ export function LineaDeTiempo() {
       >
         <div
           ref={escenarioRef}
-          className="mundo relative flex min-h-svh flex-col overflow-hidden lg:sticky lg:top-0 lg:h-screen lg:min-h-0"
+          onClick={alClickear}
+          onDragStart={(e) => e.preventDefault()}
+          className="mundo relative flex min-h-svh flex-col overflow-hidden lg:sticky lg:top-0 lg:h-screen lg:min-h-0 lg:cursor-grab lg:select-none lg:data-arrastrando:cursor-grabbing"
           style={
             {
               "--f": 0,
@@ -514,7 +620,10 @@ export function LineaDeTiempo() {
                 }
               >
                 <div
-                  ref={i === 0 ? tarjetaRef : undefined}
+                  ref={(nodo) => {
+                    tarjetasRef.current[i] = nodo;
+                    if (i === 0) tarjetaRef.current = nodo;
+                  }}
                   className="absolute origin-bottom"
                   style={{
                     width: "var(--w)",
