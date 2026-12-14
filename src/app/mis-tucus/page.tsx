@@ -160,51 +160,54 @@ export default async function MisTucus({
           </Alerta>
         )}
 
+        {/* En el celular el QR va justo debajo del saldo: es lo que se muestra en
+            el mostrador y no tiene que hacer falta deslizar. En pantallas anchas
+            pasa a la columna de la derecha. */}
         <div className="mt-8 grid items-start gap-6 md:grid-cols-[1fr_minmax(0,22rem)]">
-          <div className="space-y-6">
-            <section
-              aria-labelledby="saldo"
-              className="rounded-3xl bg-tinta-900 px-6 py-7 text-white sm:px-8"
-            >
-              <h2 id="saldo" className="volanta text-acento-300">
-                Tu saldo
-              </h2>
-              <p className="mt-2 flex items-baseline gap-3">
-                <span className="titulo text-6xl tabular-nums sm:text-7xl">
-                  {new Intl.NumberFormat("es-AR").format(saldo)}
-                </span>
-                <span className="text-xl font-semibold text-acento-300">
-                  {saldo === 1 ? "Tucu" : "Tucus"}
-                </span>
-              </p>
-            </section>
+          <section
+            aria-labelledby="saldo"
+            className="rounded-3xl bg-tinta-900 md:col-start-1 md:row-start-1 px-6 py-7 text-white sm:px-8"
+          >
+            <h2 id="saldo" className="volanta text-acento-300">
+              Tu saldo
+            </h2>
+            <p className="mt-2 flex items-baseline gap-3">
+              <span className="titulo text-6xl tabular-nums sm:text-7xl">
+                {new Intl.NumberFormat("es-AR").format(saldo)}
+              </span>
+              <span className="text-xl font-semibold text-acento-300">
+                {saldo === 1 ? "Tucu" : "Tucus"}
+              </span>
+            </p>
+          </section>
 
-            <section aria-labelledby="como" className="rounded-3xl border border-tinta-900/10 bg-white p-6 sm:p-7">
-              <h2 id="como" className="volanta text-slate-500">
-                Cómo se juntan
-              </h2>
-              <ul className="mt-4 space-y-3 text-sm leading-relaxed text-slate-700">
-                <li>
-                  <strong className="font-semibold text-tinta-900">
-                    +{TUCUS_POR_VISITA} por visita.
-                  </strong>{" "}
-                  Mostrá tu QR en el local y el comercio la suma. Una por local
-                  por día, en hasta {VISITAS_POR_DIA} locales distintos.
-                </li>
-                <li>
-                  <strong className="font-semibold text-tinta-900">
-                    +{TUCUS_DE_BIENVENIDA} de bienvenida,
-                  </strong>{" "}
-                  una sola vez, al crear tu cuenta.
-                </li>
-                <li className="text-slate-500">
-                  Muy pronto: cambiá tus Tucus por cupones de los locales.
-                </li>
-              </ul>
-            </section>
+          <div className="md:col-start-2 md:row-span-2 md:row-start-1">
+            <MiQr pase={pase} ahora={ahora} />
           </div>
 
-          <MiQr pase={pase} ahora={ahora} />
+          <section aria-labelledby="como" className="rounded-3xl border border-tinta-900/10 bg-white p-6 sm:p-7 md:col-start-1 md:row-start-2">
+            <h2 id="como" className="volanta text-slate-500">
+              Cómo se juntan
+            </h2>
+            <ul className="mt-4 space-y-3 text-sm leading-relaxed text-slate-700">
+              <li>
+                <strong className="font-semibold text-tinta-900">
+                  +{TUCUS_POR_VISITA} por visita.
+                </strong>{" "}
+                Mostrá tu QR en el local y el comercio la suma. Una por local
+                por día, en hasta {VISITAS_POR_DIA} locales distintos.
+              </li>
+              <li>
+                <strong className="font-semibold text-tinta-900">
+                  +{TUCUS_DE_BIENVENIDA} de bienvenida,
+                </strong>{" "}
+                una sola vez, al crear tu cuenta.
+              </li>
+              <li className="text-slate-500">
+                Muy pronto: cambiá tus Tucus por cupones de los locales.
+              </li>
+            </ul>
+          </section>
         </div>
 
         <section aria-labelledby="libreta" className="mt-12">
