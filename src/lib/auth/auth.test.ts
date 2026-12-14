@@ -186,6 +186,7 @@ describe("renovación deslizante", () => {
     usuarioId: "11111111-1111-1111-1111-111111111111",
     rol: "ADMIN" as const,
     emitidoEn: new Date("2026-10-29T10:00:00Z"),
+    iniciadaEn: new Date("2026-10-29T10:00:00Z"),
   };
 
   it("no renueva un token recién emitido", () => {
@@ -198,11 +199,87 @@ describe("renovación deslizante", () => {
   });
 });
 
+describe("el ingreso viaja en el token", () => {
+  const USUARIO = "11111111-1111-1111-1111-111111111111";
+
+  /** Un token firmado a mano, con los claims que se quieran. */
+  async function firmar(claims: Record<string, unknown>, iat: number): Promise<string> {
+    return new SignJWT(claims)
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject(USUARIO)
+      .setIssuedAt(iat)
+      .setExpirationTime(iat + DURACION_SEGUNDOS)
+      .sign(new TextEncoder().encode(SECRETO));
+  }
+
+  it("un token nuevo empieza su sesión al emitirse", async () => {
+    const credencial = await leerToken(await emitirToken(USUARIO, "VECINO"));
+
+    expect(credencial?.iniciadaEn.getTime()).toBe(credencial?.emitidoEn.getTime());
+  });
+
+  it("el token que renueva conserva el ingreso del que reemplaza", async () => {
+    const ingreso = new Date(Date.now() - 40 * 60 * 60 * 1000);
+    const credencial = await leerToken(await emitirToken(USUARIO, "VECINO", ingreso));
+
+    expect(credencial?.iniciadaEn.getTime()).toBe(
+      Math.floor(ingreso.getTime() / 1000) * 1000,
+    );
+    // La emisión sí es de ahora: de eso depende cuándo vuelve a renovarse.
+    expect(Date.now() - (credencial?.emitidoEn.getTime() ?? 0)).toBeLessThan(5000);
+  });
+
+  it("un ingreso futuro se recorta a la emisión", async () => {
+    const futuro = new Date(Date.now() + 60 * 60 * 1000);
+    const credencial = await leerToken(await emitirToken(USUARIO, "VECINO", futuro));
+
+    expect(credencial?.iniciadaEn.getTime()).toBe(credencial?.emitidoEn.getTime());
+  });
+
+  it("un token de antes del claim toma su emisión como ingreso", async () => {
+    // Los que estaban en circulación al desplegar: no se cae ninguna sesión.
+    const iat = Math.floor(Date.now() / 1000) - 3600;
+    const credencial = await leerToken(await firmar({ rol: "VECINO" }, iat));
+
+    expect(credencial?.iniciadaEn.getTime()).toBe(iat * 1000);
+  });
+
+  it("un ingreso posterior a la emisión, o que no es un número, no sirve", async () => {
+    const iat = Math.floor(Date.now() / 1000) - 3600;
+
+    for (const ini of [iat + 1, "ayer", 12.5, null]) {
+      expect(await leerToken(await firmar({ rol: "VECINO", ini }, iat))).toBeNull();
+    }
+  });
+});
+
 describe("revocación", () => {
-  const credencial = (emitidoEn: string) => ({
+  const credencial = (emitidoEn: string, iniciadaEn = emitidoEn) => ({
     usuarioId: "11111111-1111-1111-1111-111111111111",
     rol: "VECINO" as const,
     emitidoEn: new Date(emitidoEn),
+    iniciadaEn: new Date(iniciadaEn),
+  });
+
+  it("una renovación posterior a la revocación no la deshace", () => {
+    // Sesión iniciada el 10, revocada el 11 (cambio de contraseña desde otro
+    // dispositivo) y renovada el 12 por quien se había quedado con el token.
+    // Comparando la emisión, el token del 12 pasaba por válido.
+    expect(
+      tokenSigueValiendo(
+        credencial("2026-11-12T10:00:00.000Z", "2026-11-10T10:00:00.000Z"),
+        new Date("2026-11-11T10:00:00.000Z"),
+      ),
+    ).toBe(false);
+  });
+
+  it("una sesión iniciada después de la revocación sigue valiendo al renovarse", () => {
+    expect(
+      tokenSigueValiendo(
+        credencial("2026-11-13T10:00:00.000Z", "2026-11-11T12:00:00.000Z"),
+        new Date("2026-11-11T10:00:00.000Z"),
+      ),
+    ).toBe(true);
   });
 
   it("acepta el primer token de una cuenta creada en ese mismo segundo", () => {
