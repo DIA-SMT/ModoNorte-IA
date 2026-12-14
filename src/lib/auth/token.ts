@@ -77,8 +77,12 @@ export function esRol(valor: unknown): valor is Rol {
  *
  * Se exige una longitud mínima porque HS256 no se queja de una clave corta:
  * firma igual, sólo que se puede romper a fuerza bruta.
+ *
+ * Se exporta para un solo uso más: el token de la cookie de demostración
+ * (src/lib/demo-token.ts), que se firma con este secreto y se distingue del de
+ * sesión por su propósito (`aud`).
  */
-function secreto(): Uint8Array {
+export function secretoDeFirma(): Uint8Array {
   const valor = process.env.SESION_SECRETO;
 
   if (!valor || valor.length < 32) {
@@ -114,7 +118,7 @@ export async function emitirToken(
     .setSubject(usuarioId)
     .setIssuedAt(ahora)
     .setExpirationTime(ahora + DURACION_SEGUNDOS)
-    .sign(secreto());
+    .sign(secretoDeFirma());
 }
 
 /**
@@ -134,9 +138,14 @@ export async function leerToken(
   if (!token) return null;
 
   try {
-    const { payload } = await jwtVerify(token, secreto(), {
+    const { payload } = await jwtVerify(token, secretoDeFirma(), {
       algorithms: ["HS256"],
     });
+
+    // Un token con propósito (`aud`) se firmó para otra cosa —hoy, la cookie
+    // de demostración, que usa este mismo secreto—: no es una sesión, traiga
+    // lo que traiga adentro.
+    if (payload.aud !== undefined) return null;
 
     const rol = payload["rol"];
     const ini = payload["ini"];

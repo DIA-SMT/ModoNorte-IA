@@ -6,6 +6,7 @@ import {
   RestablecerClave,
 } from "@/components/admin/cuentas";
 import { ENLACE, EncabezadoDePagina, Seccion } from "@/components/admin/piezas";
+import { Alerta } from "@/components/ui/alerta";
 import { Badge } from "@/components/ui/badge";
 import { estilosBoton } from "@/components/ui/boton";
 import { Entrada } from "@/components/ui/campo";
@@ -13,6 +14,7 @@ import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { IconoUsuarios } from "@/components/ui/iconos";
 import { Paginacion } from "@/components/ui/paginacion";
 import { adminActual, listarCuentasInvitadas } from "@/lib/admin-datos";
+import { OCULTO_EN_DEMO, puedeGestionarCuentas } from "@/lib/admin-reglas";
 import {
   ESTADOS_COMERCIO,
   ROLES,
@@ -55,12 +57,15 @@ export default async function CuentasDeAdmin({
 }: {
   searchParams: Promise<Parametros>;
 }) {
-  const [, parametros] = await Promise.all([adminActual(), searchParams]);
+  const [admin, parametros] = await Promise.all([adminActual(), searchParams]);
+  // Sólo para avisarlo arriba: lo que niega es la acción, no esta pantalla.
+  const permiso = puedeGestionarCuentas(admin);
 
   const q = leerBusqueda(parametros.q);
   const listado = await listarCuentasInvitadas({
     q,
     pagina: leerPagina(parametros.pagina),
+    quienMira: admin,
   });
   const ahora = new Date();
 
@@ -70,6 +75,13 @@ export default async function CuentasDeAdmin({
         titulo="Cuentas"
         bajada="Las cuentas de comerciante que crea la Municipalidad, con correo y contraseña, mientras el ingreso con CiDiTuc no esté habilitado. Cada persona entra con una clave temporal, la cambia por una propia y carga los datos de su local."
       />
+
+      {!permiso.ok && (
+        <Alerta tipo="advertencia" titulo="Estás en una cuenta de demostración">
+          Podés ver esta pantalla, pero crear cuentas y restablecer claves no
+          está disponible en la demostración: son cuentas y claves de verdad.
+        </Alerta>
+      )}
 
       <Seccion
         titulo="Crear una cuenta de comerciante"
@@ -112,6 +124,18 @@ export default async function CuentasDeAdmin({
             )}
           </div>
         </form>
+
+        {listado.ocultas > 0 && (
+          <p className="rounded-2xl border border-dashed border-tinta-900/15 bg-white px-5 py-4 text-sm text-slate-600">
+            {listado.ocultas === 1
+              ? "1 cuenta de comerciante: "
+              : `${listado.ocultas} cuentas de comerciantes: `}
+            <strong className="font-semibold text-tinta-900">
+              {OCULTO_EN_DEMO}
+            </strong>
+            . Acá abajo se listan sólo las cuentas de prueba.
+          </p>
+        )}
 
         {listado.total === 0 ? (
           <EstadoVacio

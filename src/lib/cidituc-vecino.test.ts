@@ -40,6 +40,7 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/lib/auth/sesion", () => ({ abrirSesion: dobles.abrirSesion }));
 
 import { vincularPersona } from "@/lib/cidituc-vecino";
+import { CUENTAS_DE_DEMO } from "@/lib/demo-cuentas";
 
 const INVITADA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const NUEVA = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -199,6 +200,85 @@ describe("lo que ya valía y no cambió", () => {
 
     expect(resultado).toEqual({ ok: false, motivo: "cuenta-administracion" });
     expect(dobles.abrirSesion).not.toHaveBeenCalled();
+    expect(dobles.create).not.toHaveBeenCalled();
+    aviso.mockRestore();
+  });
+});
+
+/**
+ * Las cuentas de demostración (src/lib/demo-cuentas.ts) no tienen contraseña
+ * ni documento: justo la forma de una cuenta «en blanco», que es la que se
+ * engancha por correo. Lo que las deja afuera es que sus correos terminan en
+ * `.invalid`. Si alguien pudiera quedarse con una anotándose en CiDiTuc con
+ * ese correo, tendría una cuenta —la de ADMIN incluida— que no depende del
+ * enlace secreto ni vence con la demostración.
+ */
+describe("cuentas de demostración", () => {
+  const DEMO = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+
+  beforeEach(() => {
+    // No tienen documento, así que por documento nunca se las encuentra.
+    dobles.queryRaw.mockResolvedValue([]);
+  });
+
+  it.each(["VECINO", "COMERCIANTE"] as const)(
+    "la de %s no se engancha por coincidir en el correo",
+    async (rol) => {
+      const { email } = CUENTAS_DE_DEMO[rol];
+      dobles.findUnique.mockResolvedValue({
+        id: DEMO,
+        rol,
+        email,
+        documento: null,
+        passwordHash: null,
+      });
+
+      const resultado = await vincularPersona({
+        id: "88",
+        documento: CUIL,
+        nombre: "Alguien que escribió ese correo en CiDiTuc",
+        email,
+      });
+
+      expect(dobles.update).not.toHaveBeenCalled();
+      expect(dobles.abrirSesion).not.toHaveBeenCalledWith(
+        DEMO,
+        expect.anything(),
+      );
+      // Entra, pero a una cuenta propia, de vecino y con otro correo.
+      expect(resultado).toEqual({ ok: true, rol: "VECINO" });
+      expect(dobles.abrirSesion).toHaveBeenCalledExactlyOnceWith(
+        NUEVA,
+        "VECINO",
+      );
+      const alta = dobles.create.mock.calls[0]?.[0] as {
+        data: Record<string, unknown>;
+      };
+      expect(alta.data.email).toBe("cidituc-12345678@cidituc.invalid");
+    },
+  );
+
+  it("la de ADMIN corta el ingreso, como cualquier cuenta de administración", async () => {
+    const { email } = CUENTAS_DE_DEMO.ADMIN;
+    dobles.findUnique.mockResolvedValue({
+      id: DEMO,
+      rol: "ADMIN",
+      email,
+      documento: null,
+      passwordHash: null,
+    });
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const resultado = await vincularPersona({
+      id: "88",
+      documento: CUIL,
+      nombre: null,
+      email,
+    });
+
+    expect(resultado).toEqual({ ok: false, motivo: "cuenta-administracion" });
+    expect(dobles.abrirSesion).not.toHaveBeenCalled();
+    expect(dobles.update).not.toHaveBeenCalled();
     expect(dobles.create).not.toHaveBeenCalled();
     aviso.mockRestore();
   });

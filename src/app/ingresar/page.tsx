@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
 
+import { AccesosDemo } from "@/components/auth/accesos-demo";
 import { BotonCidituc } from "@/components/auth/boton-cidituc";
 import { FormularioIngreso } from "@/components/auth/formulario-ingreso";
 import { Encabezado } from "@/components/sitio/encabezado";
 import { Pie } from "@/components/sitio/pie";
 import { Alerta } from "@/components/ui/alerta";
 import { hayIngresoCidituc } from "@/lib/cidituc";
+import { demoEnEsteNavegador } from "@/lib/demo-navegador";
 import {
   esRutaInternaSegura,
   PARAMETRO_SESION_VENCIDA,
   VALOR_SESION_VENCIDA,
 } from "@/lib/destinos";
+import { fechaYHora } from "@/lib/fechas";
 
 /**
  * Qué salió mal al volver de CiDiTuc.
@@ -82,6 +85,14 @@ export default async function PaginaIngresar({
   // CiDiTuc y queda varada ahí, sin ningún mensaje.
   const cidituc = hayIngresoCidituc();
 
+  // Accesos de demostración: sólo si la demostración existe ahora **y** este
+  // navegador abrió antes el enlace secreto. Se decide acá, en el servidor;
+  // con `null` no se dibuja el bloque ni queda nada suyo en el HTML —ni un
+  // contenedor vacío, ni un comentario—: la página es la de siempre. Lo que
+  // de verdad protege no es esto sino la acción, que vuelve a verificar todo
+  // (src/actions/demo.ts).
+  const demo = await demoEnEsteNavegador();
+
   return (
     <>
       <Encabezado solido />
@@ -104,6 +115,13 @@ export default async function PaginaIngresar({
             )}
 
             {mensajeCidituc && <Alerta tipo="error">{mensajeCidituc}</Alerta>}
+
+            {demo && (
+              <AccesosDemo
+                hasta={fechaYHora(demo.vence, new Date())}
+                aviso={primero(parametros.demo)}
+              />
+            )}
 
             {/*
               Dos puertas, cada una con su nombre, para que nadie pruebe la

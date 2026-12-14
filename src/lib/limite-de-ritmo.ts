@@ -43,3 +43,24 @@ export function crearLimiteDeRitmo({
     return false;
   };
 }
+
+/**
+ * De dónde viene la petición, para los topes por origen.
+ *
+ * Se lee `X-Real-IP`, que nginx **pisa** con la dirección real de quien se
+ * conecta (ver scripts/vps-nginx.sh). No se usa `X-Forwarded-For`: nginx le
+ * agrega la dirección al final de lo que mande el cliente, así que el primer
+ * valor lo escribe quien quiera y serviría para esquivar el tope cambiándolo en
+ * cada intento.
+ *
+ * Sin proxy adelante —en desarrollo— la cabecera no existe y todos comparten
+ * una sola cuenta, que es lo correcto para una sola máquina.
+ *
+ * Recibe las cabeceras en vez de leerlas para servir igual en una Server
+ * Action (`headers()`) y en el middleware (`peticion.headers`).
+ */
+export function origenDeRed(cabeceras: {
+  get(nombre: string): string | null;
+}): string {
+  return cabeceras.get("x-real-ip")?.trim() || "sin-proxy";
+}

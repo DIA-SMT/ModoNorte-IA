@@ -76,6 +76,82 @@ Volver a una versión anterior a ésta, una vez creadas cuentas, tiene dos
 efectos: su pantalla de Actividad falla (no conoce las acciones nuevas) y deja
 de exigir el cambio de la clave temporal.
 
+## Accesos de demostración
+
+Para probar todo en producción entrando con un clic a una cuenta de prueba de
+cada tipo. **Apagados por defecto.** Los botones sólo aparecen en el navegador
+que antes abrió un enlace secreto, y todo vence solo en una fecha. El porqué de
+cada barrera está en `.env.example` y en `src/lib/demo.ts`; el antecedente es
+FerIA, donde un panel así quedó abierto semanas.
+
+**Prender** (en el servidor):
+
+```bash
+ssh feria-vps
+# 1. Las dos variables, en /srv/mercado/compartido/.env
+#      DEMO_LLAVE="<openssl rand -hex 32>"
+#      DEMO_VENCE="2026-12-28T23:59:00-03:00"    # con zona; a 31 días como mucho
+# 2. Las cuentas y su local (sin --si sólo dice qué haría)
+cd /srv/mercado/actual
+sudo -H -u mercado npm run db:demo -- --si
+# 3. Que el proceso lea las variables
+sudo -H -u mercado pm2 restart mercado --update-env
+```
+
+Son variables de **ejecución**, no de compilación: no llevan `NEXT_PUBLIC_`, se
+leen en cada pedido y en el build no queda nada de ellas. Alcanza con reiniciar
+pm2; no hace falta desplegar de nuevo.
+
+El enlace es `https://<dominio>/demo/<DEMO_LLAVE>`. Quien lo abre va a
+`/ingresar` y ve el bloque «Accesos de demostración» durante 12 horas en ese
+navegador; pasadas las 12 horas se cierra también la sesión de demostración
+que tenga abierta, y hay que abrir el enlace otra vez. **Es una credencial de administración**:
+se pasa por un canal privado, a personas, no a grupos. Con la llave equivocada
+—o con todo apagado— esa dirección responde el mismo 404 que cualquier otra que
+no existe.
+
+Mientras existan, el «Local de demostración» y su cupón publicado **se ven en
+el sitio** (`/locales`, `/beneficios`), con el cartel de ejemplo.
+
+**Lo que el administrador de demostración no puede hacer:**
+
+- Crear cuentas de comerciante ni restablecer claves (ve `/admin/cuentas`,
+  pero las dos acciones responden «No disponible en la demostración»).
+- Decidir sobre lo que no es de ejemplo: aprobar, rechazar, suspender, reabrir,
+  pausar y reanudar sólo andan sobre locales marcados `esEjemplo` (los del
+  seed, el «Local de demostración» y los que dé de alta una cuenta de
+  demostración, que nacen marcados) y sobre sus cupones.
+- Leer datos personales de lo que no es de ejemplo: responsable, CUIT y cuenta
+  de un comercio real, nombres de vecinos reales en canjes y la lista de
+  cuentas de comerciantes reales dicen «Oculto en la demostración».
+
+Lo que sí decide queda en `/admin/actividad` con el nombre «Administración de
+demostración».
+
+**Apagar:** borrar las dos variables y reiniciar pm2, o no hacer nada y dejar
+que venza. En los dos casos dejan de valer el enlace, los botones y las
+sesiones abiertas con cuentas de demostración. Las variables vencidas conviene
+borrarlas igual (el log lo recuerda).
+
+```bash
+sudo -H -u mercado npm run db:demo -- --reiniciar --si   # borra sólo los canjes de prueba
+sudo -H -u mercado npm run db:demo -- --quitar           # muestra qué borraría
+sudo -H -u mercado npm run db:demo -- --quitar --si      # borra las cuentas, el local y lo suyo
+```
+
+`--quitar` lista antes las decisiones que el administrador de demostración
+haya tomado sobre comercios o cupones que no son los suyos (los de ejemplo del
+seed; sobre los reales no puede decidir): borrar la cuenta borra el renglón de
+Actividad, no deshace la decisión. Hay que revisarlas a mano.
+
+**Si el enlace se filtra:** cambiar `DEMO_LLAVE` (o borrar las dos variables)
+y reiniciar pm2. Eso invalida en el acto las activaciones de todos los
+navegadores y, con ellas, las sesiones de demostración ya abiertas. Por las
+dudas, `npm run db:demo -- --cerrar-sesiones --si` las cierra también en la
+base. Después, mirar `/admin/actividad` por lo que haya hecho «Administración de
+demostración». La llave queda escrita en el log de acceso de nginx (va en la
+dirección): usar una nueva en cada demostración.
+
 ## Datos de ejemplo
 
 La base de producción tiene los 8 comercios de ejemplo, cargados a pedido el

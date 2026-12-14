@@ -15,6 +15,7 @@
     "db:seed": "prisma db seed",
     "db:admin": "tsx --env-file-if-exists=.env prisma/crear-admin.ts",
     "db:clave": "tsx --env-file-if-exists=.env prisma/cambiar-clave.ts",
+    "db:demo": "tsx --env-file-if-exists=.env prisma/cuentas-demo.ts",
     "test": "vitest run",
     "test:ver": "vitest"
   },

@@ -62,6 +62,12 @@ function zonasDe(sesion: SesionApp): Array<{ href: string; texto: string }> {
  * muestra ningún enlace: todos devolverían a esa misma pantalla. Queda
  * «Salir».
  *
+ * Con una cuenta de demostración va primero una marca bien visible,
+ * «Demostración», en todos los anchos: quien mira la pantalla —o una captura
+ * de ella— tiene que saber que eso no es la cuenta de una persona ni una
+ * decisión de la Municipalidad. Sale de `sesion.esDemo`, que calcula el
+ * servidor; este componente no conoce los correos de esas cuentas.
+ *
  * «Salir» es un formulario con una Server Action y no un enlace: cerrar sesión
  * cambia estado, y un GET que cambia estado lo dispara cualquier página ajena
  * con una imagen. Anda sin JavaScript.
@@ -84,6 +90,11 @@ export function SesionEnBarra({ sesion, volverA }: Props) {
 
   return (
     <>
+      {sesion.esDemo && (
+        <span className="rounded-full bg-acento-400 px-3 py-1 text-xs font-semibold tracking-wide whitespace-nowrap text-tinta-900 uppercase">
+          Demostración
+        </span>
+      )}
       {nombreDePila && (
         <span className="hidden max-w-[10rem] truncate text-slate-500 md:inline">
           Hola, <span className="font-medium text-tinta-900">{nombreDePila}</span>

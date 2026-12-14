@@ -4,6 +4,9 @@ import type { Comercio, Rol } from "@prisma/client";
 import { leerCredencial, tokenSigueValiendo } from "@/lib/auth/sesion";
 import { esRol } from "@/lib/auth/token";
 import { prisma } from "@/lib/db";
+import { demoActual, laDemoSostieneLaSesion } from "@/lib/demo";
+import { esCorreoDeDemo } from "@/lib/demo-cuentas";
+import { demoEnEsteNavegador } from "@/lib/demo-navegador";
 import {
   destinoSegunRol,
   RUTA_ALTA_COMERCIO,
@@ -50,6 +53,16 @@ export interface SesionApp {
    * `leerSesion` puede devolverla en `true`.
    */
   claveTemporal: boolean;
+  /**
+   * Es una de las tres cuentas de demostración (src/lib/demo-cuentas.ts).
+   *
+   * Sirve para dos cosas: que la barra lo diga bien claro («Demostración») y
+   * que las acciones que una cuenta así no puede hacer —crear cuentas,
+   * restablecer claves— se nieguen. Si llega en `true`, la demostración
+   * existe en este instante y este navegador tiene la activación vigente:
+   * sin las dos cosas `leerSesion` no devuelve la sesión.
+   */
+  esDemo: boolean;
 }
 
 /** La fila de `usuarios` tal como la devuelve la consulta de `leerSesion`. */
@@ -72,13 +85,25 @@ interface FilaDeSesion {
  * o las `requerir…`: si una página nueva llamara a ésta, dejaría entrar a
  * quien todavía no cambió la clave que le dieron.
  *
- * Verifica tres cosas, y las tres hacen falta:
+ * Verifica cuatro cosas, y las cuatro hacen falta:
  *
  *  1. Que el token esté bien firmado y no haya vencido.
  *  2. Que la cuenta siga existiendo. Sin perfil no hay sesión válida, aunque el
  *     token sea impecable: puede ser una cuenta borrada.
  *  3. Que el token sea posterior a la última invalidación de esa cuenta. Es la
  *     revocación, porque un JWT emitido no se puede retirar de circulación.
+ *  4. **Si la cuenta es de demostración, que la demostración exista ahora y
+ *     que este navegador tenga la activación vigente.** Una sesión abierta
+ *     con un acceso de demostración no sobrevive al vencimiento ni a que se
+ *     apague: el token dura tres días y se renueva solo, así que sin esta
+ *     línea quien entró como ADMIN de demostración el último día seguiría
+ *     adentro indefinidamente, con el enlace y los botones ya desaparecidos.
+ *     Por qué además se pide la activación está en `laDemoSostieneLaSesion`
+ *     (src/lib/demo.ts). Va acá porque es el único lugar por donde pasa toda
+ *     lectura de sesión —páginas y acciones—; el middleware no consulta la
+ *     base y no sabe de qué cuenta es un token. Lo que ve la persona es lo
+ *     mismo que con una sesión revocada: vuelve a `/ingresar` y el middleware
+ *     le borra la cookie (`RUTA_SESION_VENCIDA`).
  *
  * Va por SQL crudo por una sola columna: `tieneClave` es `"passwordHash" IS
  * NOT NULL`, calculado en la base. Con un `select` de Prisma habría que traer
@@ -122,6 +147,18 @@ export async function leerSesion(): Promise<SesionApp | null> {
   if (!perfil || !esRol(perfil.rol)) return null;
   if (!tokenSigueValiendo(credencial, perfil.sesionesValidasDesde)) return null;
 
+  // Se pregunta en cada lectura, y no al abrir la sesión: lo que tiene que
+  // cortar es el paso del tiempo, sin que nadie haga nada. La cookie de
+  // activación sólo se mira para las cuentas de demostración: a las demás
+  // esto no les agrega ni una verificación de firma.
+  const esDemo = esCorreoDeDemo(perfil.email);
+
+  if (esDemo) {
+    const estado = demoActual();
+    const activado = (await demoEnEsteNavegador(estado)) !== null;
+    if (!laDemoSostieneLaSesion(perfil.email, estado, activado)) return null;
+  }
+
   return {
     id: perfil.id,
     email: perfil.email,
@@ -129,6 +166,7 @@ export async function leerSesion(): Promise<SesionApp | null> {
     rol: perfil.rol,
     tieneClave: perfil.tieneClave,
     claveTemporal: perfil.claveTemporal,
+    esDemo,
   };
 }
 

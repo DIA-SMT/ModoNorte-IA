@@ -12,10 +12,17 @@ import {
 } from "@prisma/client";
 
 import {
+  fichaParaQuienMira,
+  nombreParaQuienMira,
+  OCULTO_EN_DEMO,
+  puedeDecidirSobre,
   puedeLevantarsePausa,
   puedePausarseDesdeAdmin,
   transicionDeComercio,
+  veDatosDelComercio,
+  veDatosDeLaPersona,
   type DecisionDeComercio,
+  type QuienMira,
 } from "@/lib/admin-reglas";
 import { instanteDeInvalidacion } from "@/lib/auth/sesion";
 import { cuentaPorDocumento } from "@/lib/cidituc-vecino";
@@ -49,6 +56,14 @@ import {
  *    ninguna fila y se entera, en vez de pisar la decisión de la primera.
  *  · **El registro va en la misma transacción.** No hay decisión sin su
  *    renglón en `RegistroDeAdmin`, ni renglón de algo que no se aplicó.
+ *
+ * Y una para las lecturas: **toda consulta que trae datos de personas recibe
+ * `quienMira`**, y es obligatorio. Para el administrador de demostración
+ * (src/lib/demo-cuentas.ts) los datos personales de lo que no es de ejemplo
+ * se reemplazan acá, antes de salir de este archivo: quien tenga el enlace de
+ * una demostración no tiene por qué leer el CUIT de un comerciante ni el
+ * nombre de un vecino. Se hace acá y no en los componentes para que el dato no
+ * viaje; las reglas están en `src/lib/admin-reglas.ts`.
  *
  * El código largo de un canje (`codigo`) no se selecciona en ningún lado de
  * este archivo: la Municipalidad audita canjes, no los puede usar.
@@ -189,11 +204,13 @@ export async function listarComerciosParaAdmin({
   rubro,
   q = "",
   pagina = 1,
+  quienMira,
 }: {
   estado?: EstadoComercio;
   rubro?: Rubro;
   q?: string;
   pagina?: number;
+  quienMira: QuienMira;
 }): Promise<{
   comercios: ComercioEnListaDeAdmin[];
   total: number;
@@ -208,10 +225,17 @@ export async function listarComerciosParaAdmin({
           OR: [
             { nombre: contiene(q) },
             { numeroLocal: contiene(q) },
-            { responsable: contiene(q) },
-            { cuit: contiene(q) },
-            { usuario: { email: contiene(q) } },
-            { usuario: { nombre: contiene(q) } },
+            // Buscar por un dato que no se muestra es otra forma de leerlo:
+            // «¿hay algún comercio con este CUIT?». El administrador de
+            // demostración busca sólo por lo público.
+            ...(quienMira.esDemo
+              ? []
+              : [
+                  { responsable: contiene(q) },
+                  { cuit: contiene(q) },
+                  { usuario: { email: contiene(q) } },
+                  { usuario: { nombre: contiene(q) } },
+                ]),
           ],
         }
       : {}),
@@ -220,7 +244,7 @@ export async function listarComerciosParaAdmin({
   const total = await prisma.comercio.count({ where: donde });
   const paginado = paginar(total, pagina, COMERCIOS_POR_PAGINA);
 
-  const comercios = await prisma.comercio.findMany({
+  const filas = await prisma.comercio.findMany({
     where: donde,
     select: COMERCIO_EN_LISTA,
     orderBy: [
@@ -231,6 +255,12 @@ export async function listarComerciosParaAdmin({
     skip: paginado.salto,
     take: paginado.porPagina,
   });
+
+  const comercios = filas.map((comercio) =>
+    veDatosDelComercio(quienMira, comercio)
+      ? comercio
+      : { ...comercio, responsable: OCULTO_EN_DEMO },
+  );
 
   return { comercios, total, pagina: paginado.pagina, paginas: paginado.paginas };
 }
@@ -262,7 +292,11 @@ const MAXIMO_DE_CUPONES_EN_FICHA = 200;
  * pidió, sus cupones, sus números y el historial de decisiones. `null` si el
  * id no es un UUID o no existe.
  */
-export async function obtenerComercioParaAdmin(id: string, ahora: Date) {
+export async function obtenerComercioParaAdmin(
+  id: string,
+  ahora: Date,
+  quienMira: QuienMira,
+) {
   if (!esUuid(id)) return null;
   const comercioId = id.toLowerCase();
 
@@ -352,7 +386,8 @@ export async function obtenerComercioParaAdmin(id: string, ahora: Date) {
     ]);
 
   return {
-    ...comercio,
+    // Responsable, CUIT y cuenta, sólo si quien mira los puede ver.
+    ...fichaParaQuienMira(quienMira, comercio),
     numeros: {
       canjeados,
       anulados,
@@ -404,6 +439,7 @@ export async function decidirSobreComercio({
   decision,
   motivo,
   adminId,
+  adminEsDemo,
   ahora,
 }: {
   comercioId: string;
@@ -411,6 +447,8 @@ export async function decidirSobreComercio({
   /** Ya validado. Se ignora en las decisiones que no lo piden. */
   motivo: string | null;
   adminId: string;
+  /** El administrador de demostración sólo decide sobre locales de ejemplo. */
+  adminEsDemo: boolean;
   ahora: Date;
 }): Promise<ResultadoDeDecision> {
   if (!esUuid(comercioId)) return { ok: false, motivo: "no-encontrado" };
@@ -418,9 +456,23 @@ export async function decidirSobreComercio({
 
   const comercio = await prisma.comercio.findUnique({
     where: { id },
-    select: { id: true, slug: true, nombre: true, estado: true },
+    select: {
+      id: true,
+      slug: true,
+      nombre: true,
+      estado: true,
+      esEjemplo: true,
+    },
   });
   if (!comercio) return { ok: false, motivo: "no-encontrado" };
+
+  // Antes que la transición: contra lo que dice **la base** de este comercio,
+  // no contra nada que haya mandado el formulario. Y de nuevo en el `WHERE`
+  // de abajo, como todo lo que autoriza un cambio.
+  const alcance = puedeDecidirSobre({ esDemo: adminEsDemo }, comercio);
+  if (!alcance.ok) {
+    return { ok: false, motivo: "no-permitido", texto: alcance.motivo };
+  }
 
   const transicion = transicionDeComercio(comercio.estado, decision);
   if (!transicion.ok) {
@@ -439,7 +491,11 @@ export async function decidirSobreComercio({
 
   const aplicada = await prisma.$transaction(async (tx) => {
     const { count } = await tx.comercio.updateMany({
-      where: { id, estado: transicion.desde },
+      where: {
+        id,
+        estado: transicion.desde,
+        ...(adminEsDemo ? { esEjemplo: true } : {}),
+      },
       data:
         decision === "reabrir"
           ? {
@@ -580,7 +636,7 @@ const CUPON_PARA_PAUSA = {
   estado: true,
   pausadoPorAdmin: true,
   comercioId: true,
-  comercio: { select: { slug: true } },
+  comercio: { select: { slug: true, esEjemplo: true } },
 } satisfies Prisma.CuponSelect;
 
 /**
@@ -602,6 +658,7 @@ export async function cambiarPausaMunicipal({
   pausar,
   motivo,
   adminId,
+  adminEsDemo,
   ahora,
 }: {
   cuponId: string;
@@ -609,6 +666,9 @@ export async function cambiarPausaMunicipal({
   /** Ya validado. Sólo se usa al pausar. */
   motivo: string | null;
   adminId: string;
+  /** El administrador de demostración sólo pausa cupones de locales de
+   *  ejemplo. */
+  adminEsDemo: boolean;
   ahora: Date;
 }): Promise<ResultadoDePausa> {
   if (!esUuid(cuponId)) return { ok: false, motivo: "no-encontrado" };
@@ -619,6 +679,12 @@ export async function cambiarPausaMunicipal({
     select: CUPON_PARA_PAUSA,
   });
   if (!cupon) return { ok: false, motivo: "no-encontrado" };
+
+  // El cupón es de ejemplo si lo es **su comercio**, según la base.
+  const alcance = puedeDecidirSobre({ esDemo: adminEsDemo }, cupon.comercio);
+  if (!alcance.ok) {
+    return { ok: false, motivo: "no-permitido", texto: alcance.motivo };
+  }
 
   const veredicto = pausar
     ? puedePausarseDesdeAdmin(cupon)
@@ -640,6 +706,7 @@ export async function cambiarPausaMunicipal({
         id,
         pausadoPorAdmin: !pausar,
         estado: { in: ["PUBLICADO", "PAUSADO"] },
+        ...(adminEsDemo ? { comercio: { esEjemplo: true } } : {}),
       },
       data: pausar
         ? { estado: "PAUSADO", pausadoPorAdmin: true, motivoPausa: motivo }
@@ -692,7 +759,9 @@ const CANJE_PARA_ADMIN = {
   expiraEn: true,
   canjeadoEn: true,
   anuladoEn: true,
-  usuario: { select: { nombre: true } },
+  // El correo no sale de este archivo: sólo sirve para saber si la cuenta es
+  // ficticia (ver `veDatosDeLaPersona`).
+  usuario: { select: { nombre: true, email: true } },
   cupon: {
     select: {
       titulo: true,
@@ -701,9 +770,12 @@ const CANJE_PARA_ADMIN = {
   },
 } satisfies Prisma.CanjeSelect;
 
-export type CanjeParaAdmin = Prisma.CanjeGetPayload<{
-  select: typeof CANJE_PARA_ADMIN;
-}>;
+type FilaDeCanje = Prisma.CanjeGetPayload<{ select: typeof CANJE_PARA_ADMIN }>;
+
+export type CanjeParaAdmin = Omit<FilaDeCanje, "usuario"> & {
+  /** El nombre del vecino, o «Oculto en la demostración». */
+  usuario: { nombre: string };
+};
 
 /**
  * El filtro por estado **efectivo**.
@@ -746,6 +818,7 @@ export async function listarCanjesParaAdmin({
   hasta,
   pagina = 1,
   ahora,
+  quienMira,
 }: {
   comercioId?: string;
   estado?: EstadoCanje;
@@ -753,6 +826,7 @@ export async function listarCanjesParaAdmin({
   hasta?: Date;
   pagina?: number;
   ahora: Date;
+  quienMira: QuienMira;
 }): Promise<{
   canjes: CanjeParaAdmin[];
   total: number;
@@ -779,13 +853,18 @@ export async function listarCanjesParaAdmin({
   const total = await prisma.canje.count({ where: donde });
   const paginado = paginar(total, pagina, CANJES_POR_PAGINA_DE_ADMIN);
 
-  const canjes = await prisma.canje.findMany({
+  const filas = await prisma.canje.findMany({
     where: donde,
     select: CANJE_PARA_ADMIN,
     orderBy: [{ emitidoEn: "desc" }, { id: "asc" }],
     skip: paginado.salto,
     take: paginado.porPagina,
   });
+
+  const canjes = filas.map(({ usuario, ...canje }) => ({
+    ...canje,
+    usuario: { nombre: nombreParaQuienMira(quienMira, usuario) },
+  }));
 
   return { canjes, total, pagina: paginado.pagina, paginas: paginado.paginas };
 }
@@ -825,6 +904,7 @@ export interface SenalesDeAuditoria {
  */
 export async function senalesDeAuditoria(
   ahora: Date,
+  quienMira: QuienMira,
 ): Promise<SenalesDeAuditoria> {
   const filas = await prisma.canje.findMany({
     where: {
@@ -835,7 +915,7 @@ export async function senalesDeAuditoria(
       usuarioId: true,
       estado: true,
       canjeadoEn: true,
-      usuario: { select: { nombre: true } },
+      usuario: { select: { nombre: true, email: true } },
       cupon: { select: { comercio: { select: { id: true, nombre: true } } } },
     },
     orderBy: [{ canjeadoEn: "desc" }, { id: "asc" }],
@@ -850,7 +930,7 @@ export async function senalesDeAuditoria(
   for (const fila of filas.slice(0, MAXIMO_PARA_SENALES)) {
     if (fila.canjeadoEn === null) continue;
     const { id, nombre } = fila.cupon.comercio;
-    vecinos.set(fila.usuarioId, fila.usuario.nombre);
+    vecinos.set(fila.usuarioId, nombreParaQuienMira(quienMira, fila.usuario));
     comercios.set(id, nombre);
     canjes.push({
       usuarioId: fila.usuarioId,
@@ -945,19 +1025,45 @@ export interface CuentaEnLista {
 export async function listarCuentasInvitadas({
   q = "",
   pagina = 1,
+  quienMira,
 }: {
   q?: string;
   pagina?: number;
+  quienMira: QuienMira;
 }): Promise<{
   cuentas: CuentaEnLista[];
   total: number;
   pagina: number;
   paginas: number;
+  /**
+   * Cuántas cuentas hay que quien mira no puede ver. Siempre 0 para un
+   * administrador de verdad, y 0 también cuando hay búsqueda: si no, buscar
+   * un correo y mirar este número diría si esa persona tiene cuenta.
+   */
+  ocultas: number;
 }> {
+  // El administrador de demostración sólo ve las cuentas ficticias (las del
+  // seed, con correo `.invalid`). Las de comerciantes reales no se listan ni
+  // se pueden buscar: va en el `where`, no en un filtro posterior. Es el
+  // `esCuentaFicticia` de `admin-reglas.ts`, dicho en SQL.
+  const visibles: Prisma.UsuarioWhereInput = quienMira.esDemo
+    ? { email: { endsWith: ".invalid", mode: "insensitive" } }
+    : {};
+
   const donde: Prisma.UsuarioWhereInput = {
-    ...CUENTA_INVITADA,
-    ...(q ? { OR: [{ nombre: contiene(q) }, { email: contiene(q) }] } : {}),
+    AND: [
+      CUENTA_INVITADA,
+      visibles,
+      q ? { OR: [{ nombre: contiene(q) }, { email: contiene(q) }] } : {},
+    ],
   };
+
+  const ocultas =
+    quienMira.esDemo && !q
+      ? await prisma.usuario.count({
+          where: { AND: [CUENTA_INVITADA, { NOT: visibles }] },
+        })
+      : 0;
 
   const total = await prisma.usuario.count({ where: donde });
   const paginado = paginar(total, pagina, CUENTAS_POR_PAGINA);
@@ -975,7 +1081,13 @@ export async function listarCuentasInvitadas({
     conDocumento: Boolean(documento),
   }));
 
-  return { cuentas, total, pagina: paginado.pagina, paginas: paginado.paginas };
+  return {
+    cuentas,
+    total,
+    pagina: paginado.pagina,
+    paginas: paginado.paginas,
+    ocultas,
+  };
 }
 
 /** ¿Es el error de Prisma por una restricción única (P2002)? */
@@ -1179,7 +1291,10 @@ export type RegistroEnLista = Prisma.RegistroDeAdminGetPayload<{
 }>;
 
 /** El registro de lo que se hizo desde el panel municipal, lo último primero. */
-export async function listarActividad(pagina: number): Promise<{
+export async function listarActividad(
+  pagina: number,
+  quienMira: QuienMira,
+): Promise<{
   registros: RegistroEnLista[];
   total: number;
   pagina: number;
@@ -1188,12 +1303,21 @@ export async function listarActividad(pagina: number): Promise<{
   const total = await prisma.registroDeAdmin.count();
   const paginado = paginar(total, pagina, REGISTROS_POR_PAGINA);
 
-  const registros = await prisma.registroDeAdmin.findMany({
+  const filas = await prisma.registroDeAdmin.findMany({
     select: REGISTRO_EN_LISTA,
     orderBy: [{ creadoEn: "desc" }, { id: "asc" }],
     skip: paginado.salto,
     take: paginado.porPagina,
   });
+
+  // La cuenta sobre la que se actuó (crearla, restablecerle la clave) es de
+  // un comerciante: para el administrador de demostración va sin nombre y
+  // sin correo. El correo vacío le dice a la página que no arme el enlace.
+  const registros = filas.map((registro) =>
+    registro.usuario && !veDatosDeLaPersona(quienMira, registro.usuario)
+      ? { ...registro, usuario: { nombre: OCULTO_EN_DEMO, email: "" } }
+      : registro,
+  );
 
   return { registros, total, pagina: paginado.pagina, paginas: paginado.paginas };
 }

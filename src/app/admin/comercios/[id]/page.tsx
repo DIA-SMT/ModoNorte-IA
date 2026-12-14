@@ -34,7 +34,11 @@ import {
   obtenerComercioParaAdmin,
   type ComercioParaAdmin,
 } from "@/lib/admin-datos";
-import { decisionesPosibles } from "@/lib/admin-reglas";
+import {
+  decisionesPosibles,
+  OCULTO_EN_DEMO,
+  puedeDecidirSobre,
+} from "@/lib/admin-reglas";
 import { formatearCuit } from "@/lib/cuit";
 import { estadoPublicoDelCupon } from "@/lib/cupones";
 import {
@@ -122,20 +126,22 @@ export default async function ComercioDeAdmin({
   params: Promise<{ id: string }>;
   searchParams: Promise<Parametros>;
 }) {
-  const [, { id }, parametros] = await Promise.all([
+  const [admin, { id }, parametros] = await Promise.all([
     adminActual(),
     params,
     searchParams,
   ]);
 
   const ahora = new Date();
-  const comercio = await obtenerComercioParaAdmin(id, ahora);
+  const comercio = await obtenerComercioParaAdmin(id, ahora, admin);
   if (!comercio) notFound();
 
   const clave = primero(parametros.aviso) ?? "";
   const aviso = Object.hasOwn(AVISOS, clave) ? AVISOS[clave] : undefined;
 
   const decisiones = decisionesPosibles(comercio.estado);
+  // Sólo para avisarlo: lo que niega es la escritura, contra la base.
+  const alcance = puedeDecidirSobre(admin, comercio);
   const estado = textoDeEstado(comercio);
   const campos = { id: comercio.id };
   const { numeros } = comercio;
@@ -165,6 +171,14 @@ export default async function ComercioDeAdmin({
           <AlTope clave={clave} />
           <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>
         </>
+      )}
+
+      {!alcance.ok && (
+        <Alerta tipo="advertencia" titulo="Estás en una cuenta de demostración">
+          Este comercio no es de ejemplo: sus datos restringidos están ocultos
+          y no se puede decidir sobre él ni sobre sus cupones desde la
+          demostración.
+        </Alerta>
       )}
 
       {comercio.esEjemplo && (
@@ -263,11 +277,19 @@ export default async function ComercioDeAdmin({
           <dl className="grid gap-5 sm:grid-cols-2">
             <Dato rotulo="Responsable">{comercio.responsable}</Dato>
             <Dato rotulo="CUIT">
-              {comercio.cuit ? formatearCuit(comercio.cuit) : null}
+              {comercio.datosOcultos
+                ? OCULTO_EN_DEMO
+                : comercio.cuit
+                  ? formatearCuit(comercio.cuit)
+                  : null}
             </Dato>
             <Dato rotulo="Cuenta">{comercio.usuario.nombre}</Dato>
             <Dato rotulo="Correo de la cuenta">{comercio.usuario.email}</Dato>
-            <Dato rotulo="Documento (CiDiTuc)">{comercio.usuario.documento}</Dato>
+            <Dato rotulo="Documento (CiDiTuc)">
+              {comercio.datosOcultos
+                ? OCULTO_EN_DEMO
+                : comercio.usuario.documento}
+            </Dato>
             <Dato rotulo="Rol de la cuenta">{ROLES[comercio.usuario.rol]}</Dato>
             <Dato rotulo="Pidió el alta">
               {fechaYHora(comercio.creadoEn, ahora)}

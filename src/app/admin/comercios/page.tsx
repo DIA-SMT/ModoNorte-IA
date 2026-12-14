@@ -71,7 +71,7 @@ export default async function ComerciosDeAdmin({
 }: {
   searchParams: Promise<Parametros>;
 }) {
-  const [, parametros] = await Promise.all([adminActual(), searchParams]);
+  const [admin, parametros] = await Promise.all([adminActual(), searchParams]);
 
   const estado = leerOpcion(parametros.estado, ESTADOS_COMERCIO);
   const rubro = leerRubro(parametros.rubro);
@@ -83,6 +83,7 @@ export default async function ComerciosDeAdmin({
       rubro,
       q,
       pagina: leerPagina(parametros.pagina),
+      quienMira: admin,
     }),
     contarComerciosPorEstado(),
   ]);

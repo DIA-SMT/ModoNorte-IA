@@ -78,7 +78,7 @@ export default async function CanjesDeAdmin({
 }: {
   searchParams: Promise<Parametros>;
 }) {
-  const [, parametros] = await Promise.all([adminActual(), searchParams]);
+  const [admin, parametros] = await Promise.all([adminActual(), searchParams]);
 
   const comercioPedido = primero(parametros.comercio);
   const comercioId = esUuid(comercioPedido)
@@ -98,9 +98,10 @@ export default async function CanjesDeAdmin({
       hasta: hasta ? new Date(hasta.instante.getTime() + DIA) : undefined,
       pagina: leerPagina(parametros.pagina),
       ahora,
+      quienMira: admin,
     }),
     comerciosParaFiltro(),
-    senalesDeAuditoria(ahora),
+    senalesDeAuditoria(ahora, admin),
   ]);
 
   const filtros = {

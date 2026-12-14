@@ -36,8 +36,8 @@ export default async function ActividadDeAdmin({
 }: {
   searchParams: Promise<Parametros>;
 }) {
-  const [, parametros] = await Promise.all([adminActual(), searchParams]);
-  const listado = await listarActividad(leerPagina(parametros.pagina));
+  const [admin, parametros] = await Promise.all([adminActual(), searchParams]);
+  const listado = await listarActividad(leerPagina(parametros.pagina), admin);
   const ahora = new Date();
 
   return (
@@ -89,7 +89,13 @@ export default async function ActividadDeAdmin({
                         registro.accion === "RESTABLECER_CLAVE" ? (
                           // Son sobre una cuenta, no sobre un comercio. Acá
                           // va quién; la clave no se anota en ningún lado.
-                          registro.usuario ? (
+                          registro.usuario && !registro.usuario.email ? (
+                            // Sin correo: quien mira no puede ver de quién
+                            // es la cuenta (administrador de demostración).
+                            <span className="text-slate-500">
+                              {registro.usuario.nombre}
+                            </span>
+                          ) : registro.usuario ? (
                             <>
                               <Link
                                 href={`/admin/cuentas?${new URLSearchParams({ q: registro.usuario.email })}`}

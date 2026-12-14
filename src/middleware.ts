@@ -6,6 +6,13 @@ import {
   opcionesParaBorrar,
 } from "@/lib/auth/cookie";
 import { convieneRenovar, emitirToken, leerToken } from "@/lib/auth/token";
+import { atributosCookie } from "@/lib/cookies";
+import { demoActual } from "@/lib/demo";
+import {
+  COOKIE_DEMO,
+  llaveDelCamino,
+  resolverEnlaceDeDemo,
+} from "@/lib/demo-enlace";
 import {
   destinoSegunRol,
   PARAMETRO_SESION_VENCIDA,
@@ -14,7 +21,22 @@ import {
   VALOR_SESION_VENCIDA,
   zonaDe,
 } from "@/lib/destinos";
+import { crearLimiteDeRitmo, origenDeRed } from "@/lib/limite-de-ritmo";
 import { origenPublico } from "@/lib/origen";
+
+/**
+ * Tope de aperturas del enlace de demostración: 20 cada diez minutos por
+ * dirección de red, contando también las que salen bien.
+ *
+ * Sobra para un equipo entero abriéndolo desde la misma oficina. A quien
+ * prueba llaves lo deja en 2.880 intentos por día contra un espacio de 16^64:
+ * no hay nada que adivinar. Vive en la memoria del proceso, como los otros
+ * topes (ver src/lib/limite-de-ritmo.ts).
+ */
+const superaTopeDeEnlaces = crearLimiteDeRitmo({
+  ventanaMs: 10 * 60 * 1000,
+  maximo: 20,
+});
 
 /**
  * Protege las rutas por rol y renueva el token.
@@ -25,6 +47,8 @@ import { origenPublico } from "@/lib/origen";
  *   /mis-cupones/*      → cualquiera con sesión
  *   /cuenta/*           → cualquiera con sesión (el cambio de clave)
  *   /ingresar           → manda a su pantalla a quien ya tiene sesión
+ *   /demo/<llave>       → activa los accesos de demostración en ese navegador,
+ *                         si la llave es la buena; si no, no existe (ver abajo)
  *
  * `/negocios` a secas es pública y no se toca. Qué pide cada ruta está en
  * `zonaDe` (src/lib/destinos.ts), no acá, para que el ingreso y la vuelta de
@@ -106,6 +130,57 @@ export async function middleware(peticion: NextRequest) {
     return conTokenRenovado(NextResponse.redirect(new URL(destino, origen)));
   }
 
+  /**
+   * El enlace secreto de la demostración.
+   *
+   * Se resuelve acá y **no existe ninguna ruta `/demo`** en `src/app`: con
+   * la llave equivocada, con la demostración apagada o vencida, o pasado el
+   * tope, esto devuelve `null` y la petición sigue por el camino de cualquier
+   * dirección inexistente, hasta el mismo 404. No hay diferencia que medir
+   * porque no hay dos respuestas: es la misma. El porqué largo está en
+   * `src/lib/demo-enlace.ts`.
+   *
+   * Con la llave buena se planta la cookie de activación y se manda a
+   * `/ingresar`, que es donde aparecen los botones. La respuesta no se guarda
+   * en ninguna caché, no se indexa y no deja la dirección —que lleva la
+   * llave— en el `Referer` de lo que se cargue después.
+   *
+   * Si algo falla (falta `SESION_SECRETO`, por ejemplo) se registra **sin la
+   * llave ni la ruta** y se sigue de largo: un 404, no un 500 que delate la
+   * ruta.
+   */
+  // Sólo para `/demo/<algo>`: el resto de las peticiones no evalúa nada de
+  // la demostración acá.
+  if (llaveDelCamino(nextUrl.pathname) !== null) {
+    try {
+      const activacion = await resolverEnlaceDeDemo({
+        metodo: peticion.method,
+        pathname: nextUrl.pathname,
+        origen: origenDeRed(peticion.headers),
+        estado: demoActual(),
+        ahora: new Date(),
+        superaTope: superaTopeDeEnlaces,
+      });
+
+      if (activacion) {
+        const respuesta = await redirigirA(RUTA_INGRESO);
+        respuesta.cookies.set(COOKIE_DEMO, activacion.token, {
+          ...atributosCookie(),
+          maxAge: activacion.maxAge,
+        });
+        respuesta.headers.set("Referrer-Policy", "no-referrer");
+        respuesta.headers.set("Cache-Control", "no-store");
+        respuesta.headers.set("X-Robots-Tag", "noindex");
+        return respuesta;
+      }
+    } catch (error) {
+      console.error(
+        "[demo] no se pudo activar la demostración:",
+        error instanceof Error ? error.name : "error desconocido",
+      );
+    }
+  }
+
   if (zona === "acceso") {
     if (!credencial) return NextResponse.next();
 
@@ -166,10 +241,16 @@ export async function middleware(peticion: NextRequest) {
  *    el middleware renovara ahí la sesión anterior, la respuesta llevaría dos
  *    cookies de sesión distintas.
  *
+ * La segunda entrada es el enlace de la demostración, **con cualquier
+ * terminación**: la primera regla saltea lo que termina en `.png` y demás, y
+ * `/demo/algo.png` tiene que pasar por acá igual que `/demo/algo` (da lo
+ * mismo: sin la llave, ninguna de las dos existe).
+ *
  * Tiene que ser un literal: Next lo lee al compilar, sin ejecutar el archivo.
  */
 export const config = {
   matcher: [
     "/((?!_next/static|_next/image|mercado/|archivos/|auth/|favicon\\.ico|.*\\.(?:png|jpg|jpeg|gif|webp|avif|svg|ico|woff2?|txt|xml|webmanifest)$).*)",
+    "/demo/:camino*",
   ],
 };

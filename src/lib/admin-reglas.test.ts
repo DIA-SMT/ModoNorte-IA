@@ -4,6 +4,14 @@ import { describe, expect, it } from "vitest";
 import {
   DECISIONES_DE_COMERCIO,
   decisionesPosibles,
+  esCuentaFicticia,
+  fichaParaQuienMira,
+  MOTIVO_SOLO_EJEMPLOS,
+  nombreParaQuienMira,
+  OCULTO_EN_DEMO,
+  puedeDecidirSobre,
+  veDatosDelComercio,
+  veDatosDeLaPersona,
   puedeLevantarsePausa,
   puedePausarseDesdeAdmin,
   transicionDeComercio,
@@ -130,5 +138,148 @@ describe("puedeLevantarsePausa", () => {
 
   it("un cupón que el comerciante finalizó estando pausado no revive", () => {
     expect(puedeLevantarsePausa(cupon("FINALIZADO", true)).ok).toBe(false);
+  });
+});
+
+/**
+ * Lo que alcanza el administrador de demostración. Quien tiene el enlace de
+ * una demostración entra al panel municipal: estas reglas son lo que separa
+ * «puede probar el circuito» de «puede sacar del directorio a un comercio real
+ * o leer el CUIT de un comerciante».
+ */
+describe("el administrador de demostración", () => {
+  const DEMO = { esDemo: true };
+  const REAL = { esDemo: false };
+
+  describe("puedeDecidirSobre", () => {
+    it("un administrador de verdad decide sobre cualquier comercio", () => {
+      expect(puedeDecidirSobre(REAL, { esEjemplo: false })).toEqual({ ok: true });
+      expect(puedeDecidirSobre(REAL, { esEjemplo: true })).toEqual({ ok: true });
+    });
+
+    it("el de demostración, sobre los de ejemplo", () => {
+      expect(puedeDecidirSobre(DEMO, { esEjemplo: true })).toEqual({ ok: true });
+    });
+
+    it("y sobre uno real no, con el motivo dicho", () => {
+      expect(puedeDecidirSobre(DEMO, { esEjemplo: false })).toEqual({
+        ok: false,
+        motivo: MOTIVO_SOLO_EJEMPLOS,
+      });
+      expect(MOTIVO_SOLO_EJEMPLOS).toBe(
+        "No disponible en la demostración: solo se puede decidir sobre locales de ejemplo.",
+      );
+    });
+  });
+
+  describe("esCuentaFicticia", () => {
+    it("reconoce las del seed y las de demostración por el dominio .invalid", () => {
+      for (const correo of [
+        "vecino@ejemplo.invalid",
+        "ejemplo-local-12@ejemplo.invalid",
+        "demo-vecino@demo.invalid",
+        "cidituc-12345678@cidituc.INVALID ",
+      ]) {
+        expect(esCuentaFicticia(correo)).toBe(true);
+      }
+    });
+
+    it("y no se confunde con un correo de verdad", () => {
+      for (const correo of [
+        "maria@gmail.com",
+        "alguien@smt.gob.ar",
+        "invalid@gmail.com",
+        "x@dominio.invalid.com",
+        "x@noesinvalid",
+        "",
+      ]) {
+        expect(esCuentaFicticia(correo)).toBe(false);
+      }
+    });
+  });
+
+  describe("lo que puede leer", () => {
+    const REAL_PERSONA = { nombre: "María Laura Pérez", email: "maria@gmail.com" };
+    const DE_PRUEBA = { nombre: "Vecino de prueba", email: "vecino@ejemplo.invalid" };
+
+    it("un administrador de verdad ve todo", () => {
+      expect(veDatosDeLaPersona(REAL, REAL_PERSONA)).toBe(true);
+      expect(veDatosDelComercio(REAL, { esEjemplo: false })).toBe(true);
+      expect(nombreParaQuienMira(REAL, REAL_PERSONA)).toBe("María Laura Pérez");
+    });
+
+    it("el de demostración no ve el nombre de una persona real", () => {
+      expect(veDatosDeLaPersona(DEMO, REAL_PERSONA)).toBe(false);
+      expect(nombreParaQuienMira(DEMO, REAL_PERSONA)).toBe(OCULTO_EN_DEMO);
+      expect(OCULTO_EN_DEMO).toBe("Oculto en la demostración");
+    });
+
+    it("sí el de una cuenta ficticia", () => {
+      expect(veDatosDeLaPersona(DEMO, DE_PRUEBA)).toBe(true);
+      expect(nombreParaQuienMira(DEMO, DE_PRUEBA)).toBe("Vecino de prueba");
+    });
+
+    it("de un comercio, lo restringido sólo si es de ejemplo", () => {
+      expect(veDatosDelComercio(DEMO, { esEjemplo: true })).toBe(true);
+      expect(veDatosDelComercio(DEMO, { esEjemplo: false })).toBe(false);
+    });
+  });
+
+  describe("fichaParaQuienMira", () => {
+    const ficha = (esEjemplo: boolean) => ({
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      nombre: "Local 40 · Mercería",
+      esEjemplo,
+      responsable: "María Laura Pérez",
+      cuit: "27123456780",
+      usuario: {
+        nombre: "María Laura Pérez",
+        email: "maria@gmail.com",
+        documento: "27123456780",
+        rol: "COMERCIANTE",
+      },
+    });
+
+    it("a un administrador de verdad le llega entera", () => {
+      expect(fichaParaQuienMira(REAL, ficha(false))).toEqual({
+        ...ficha(false),
+        datosOcultos: false,
+      });
+    });
+
+    it("al de demostración, de un comercio de ejemplo, también", () => {
+      expect(fichaParaQuienMira(DEMO, ficha(true))).toEqual({
+        ...ficha(true),
+        datosOcultos: false,
+      });
+    });
+
+    it("de un comercio real, sin un solo dato personal", () => {
+      const vista = fichaParaQuienMira(DEMO, ficha(false));
+
+      expect(vista.datosOcultos).toBe(true);
+      expect(vista.responsable).toBe(OCULTO_EN_DEMO);
+      expect(vista.cuit).toBeNull();
+      expect(vista.usuario).toEqual({
+        nombre: OCULTO_EN_DEMO,
+        email: OCULTO_EN_DEMO,
+        documento: null,
+        rol: "COMERCIANTE",
+      });
+      // Lo público queda.
+      expect(vista.nombre).toBe("Local 40 · Mercería");
+
+      // No es un cartel encima del dato: el dato no está en lo que viaja.
+      const viaja = JSON.stringify(vista);
+      for (const dato of ["María", "Pérez", "27123456780", "maria@gmail.com"]) {
+        expect(viaja).not.toContain(dato);
+      }
+    });
+
+    it("no modifica la ficha que recibe", () => {
+      const original = ficha(false);
+      fichaParaQuienMira(DEMO, original);
+      expect(original).toEqual(ficha(false));
+    });
   });
 });

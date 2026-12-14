@@ -14,6 +14,7 @@ import {
   DECISIONES_DE_COMERCIO,
   MOTIVO_MAXIMO,
   MOTIVO_MINIMO,
+  puedeGestionarCuentas,
   type DecisionDeComercio,
 } from "@/lib/admin-reglas";
 import { hashearPassword } from "@/lib/auth/password";
@@ -49,7 +50,9 @@ import {
  *     redirigido a su pantalla y la acción no llega a leer el formulario.
  *  2. El id, validado como UUID, y el motivo donde hace falta, con zod.
  *  3. La escritura, en `src/lib/admin-datos.ts`: condicional por estado y con
- *     su renglón de `RegistroDeAdmin` en la misma transacción.
+ *     su renglón de `RegistroDeAdmin` en la misma transacción. Ahí mismo se
+ *     mira, contra la base, que el administrador de demostración sólo toque
+ *     locales de ejemplo (`puedeDecidirSobre`).
  *
  * Cuando sale bien **terminan en una redirección** con una palabra clave en la
  * URL, igual que las del canje: la página siguiente se dibuja con lo que quedó
@@ -147,6 +150,10 @@ async function decidir(
       decision,
       motivo,
       adminId: admin.id,
+      // El administrador de demostración sólo decide sobre locales de
+      // ejemplo. Lo verifica la escritura contra la base: de acá sólo sale
+      // quién es el que pide.
+      adminEsDemo: admin.esDemo,
       ahora: new Date(),
     });
 
@@ -250,6 +257,8 @@ async function cambiarPausa(
       pausar,
       motivo,
       adminId: admin.id,
+      // Ídem: sólo cupones de locales de ejemplo.
+      adminEsDemo: admin.esDemo,
       ahora: new Date(),
     });
 
@@ -336,6 +345,11 @@ export async function crearCuentaDeComerciante(
   return accionDeAdmin<EstadoDeClaveGenerada>(async () => {
     const admin = await requerirAdmin();
 
+    // Antes de leer el formulario: el administrador de demostración no crea
+    // cuentas. Una cuenta creada acá sobreviviría a la demostración.
+    const permiso = puedeGestionarCuentas(admin);
+    if (!permiso.ok) return estadoDeError(permiso.motivo);
+
     const validacion = cuentaNuevaSchema.safeParse(
       camposDeTexto(datos, CAMPOS_DE_CUENTA_NUEVA),
     );
@@ -403,6 +417,11 @@ export async function restablecerClaveDeCuentaInvitada(
 ): Promise<EstadoDeClaveGenerada> {
   return accionDeAdmin<EstadoDeClaveGenerada>(async () => {
     const admin = await requerirAdmin();
+
+    // Ni restablece claves: sería cerrarle la sesión a un comerciante real y
+    // quedarse con su clave nueva.
+    const permiso = puedeGestionarCuentas(admin);
+    if (!permiso.ok) return estadoDeError(permiso.motivo);
 
     const id = uuid.safeParse(camposDeTexto(datos, ["id"]).id);
     if (!id.success) return estadoDeError("No encontramos esa cuenta.");

@@ -201,10 +201,14 @@ export async function pedirAltaDeComercio(
     if (!guardado.ok) return guardado.estado;
 
     try {
-      await crearComercio(sesion.id, comercioId, {
-        ...ficha,
-        ...guardado.imagenes,
-      });
+      await crearComercio(
+        sesion.id,
+        comercioId,
+        { ...ficha, ...guardado.imagenes },
+        // Lo que nace de una cuenta de demostración nace marcado. Sale de la
+        // sesión —que se leyó de la base—, no de nada que mande el formulario.
+        sesion.esDemo,
+      );
     } catch (error) {
       // La transacción no escribió nada: lo que quedó en el disco sobra.
       await descartar(guardado.imagenes);
@@ -248,6 +252,16 @@ async function crearComercio(
   usuarioId: string,
   comercioId: string,
   datos: FichaDeComercio & ImagenesDeFicha,
+  /**
+   * El alta la pide una cuenta de demostración: el comercio nace con
+   * `esEjemplo`. Así se puede probar el circuito «pedir el alta → aprobarla»
+   * sin que ese local pase por real: en el sitio lleva el cartel de ejemplo,
+   * queda afuera de `/datos` cuando haya comercios de verdad, y es de los
+   * que el administrador de demostración sí puede aprobar
+   * (`puedeDecidirSobre`). Ninguna otra alta puede nacer marcada: el
+   * formulario no tiene ese campo.
+   */
+  esDeDemostracion: boolean,
 ): Promise<void> {
   const slug = await generarSlugUnico(datos.nombre, async (candidato) =>
     Boolean(
@@ -260,7 +274,14 @@ async function crearComercio(
 
   await prisma.$transaction([
     prisma.comercio.create({
-      data: { ...datos, id: comercioId, slug, usuarioId, estado: "PENDIENTE" },
+      data: {
+        ...datos,
+        id: comercioId,
+        slug,
+        usuarioId,
+        estado: "PENDIENTE",
+        esEjemplo: esDeDemostracion,
+      },
       select: { id: true },
     }),
     prisma.usuario.updateMany({

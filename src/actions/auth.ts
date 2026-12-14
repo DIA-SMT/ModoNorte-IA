@@ -17,7 +17,7 @@ import {
   estadoDesdeZod,
   type EstadoFormulario,
 } from "@/lib/form";
-import { crearLimiteDeRitmo } from "@/lib/limite-de-ritmo";
+import { crearLimiteDeRitmo, origenDeRed } from "@/lib/limite-de-ritmo";
 import { credencialesSchema } from "@/lib/validations/auth";
 
 /**
@@ -67,23 +67,6 @@ const superaTopePorOrigen = crearLimiteDeRitmo({
 const MENSAJE_TOPE =
   "Demasiados intentos de ingreso. Esperá unos minutos y volvé a probar.";
 
-/**
- * De dónde viene la petición, para el tope por origen.
- *
- * Se lee `X-Real-IP`, que nginx **pisa** con la dirección real de quien se
- * conecta (ver scripts/vps-nginx.sh). No se usa `X-Forwarded-For`: nginx le
- * agrega la dirección al final de lo que mande el cliente, así que el primer
- * valor lo escribe quien quiera y serviría para esquivar el tope cambiándolo en
- * cada intento.
- *
- * Sin proxy adelante —en desarrollo— la cabecera no existe y todos comparten
- * una sola cuenta, que es lo correcto para una sola máquina.
- */
-async function origenDeLaPeticion(): Promise<string> {
-  const cabeceras = await headers();
-  return cabeceras.get("x-real-ip")?.trim() || "sin-proxy";
-}
-
 export async function iniciarSesion(
   _estado: EstadoFormulario,
   datos: FormData,
@@ -100,7 +83,7 @@ export async function iniciarSesion(
     // ese trabajo. Se evalúan los dos siempre —sin cortocircuito— para que un
     // intento frenado por un tope igual cuente en el otro.
     const topeCorreo = superaTopePorCorreo(validacion.data.email);
-    const topeOrigen = superaTopePorOrigen(await origenDeLaPeticion());
+    const topeOrigen = superaTopePorOrigen(origenDeRed(await headers()));
 
     if (topeCorreo || topeOrigen) return estadoDeError(MENSAJE_TOPE);
 
