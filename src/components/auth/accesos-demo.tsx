@@ -36,11 +36,14 @@ const AVISOS: Record<string, string> = {
 export function AccesosDemo({
   hasta,
   aviso,
+  publica = false,
 }: {
   /** Hasta cuándo vale, ya redactado: «28 de diciembre, 23:59 h». */
   hasta: string;
   /** El valor de `?demo=` en la URL, si vino. */
   aviso?: string | undefined;
+  /** Abierta a cualquiera (DEMO_PUBLICA): no depende de este navegador. */
+  publica?: boolean;
 }) {
   const mensaje = aviso ? AVISOS[aviso] : undefined;
 
@@ -49,7 +52,9 @@ export function AccesosDemo({
       aria-labelledby="accesos-demo"
       className="rounded-3xl border-2 border-dashed border-acento-500 bg-acento-50 p-7 sm:p-9"
     >
-      <p className="volanta text-acento-900">Sólo en este navegador</p>
+      <p className="volanta text-acento-900">
+        {publica ? "Para probar la plataforma" : "Sólo en este navegador"}
+      </p>
       <h2 id="accesos-demo" className="titulo mt-3 text-2xl text-tinta-900">
         Accesos de demostración
       </h2>
@@ -88,14 +93,16 @@ export function AccesosDemo({
           Disponible hasta el{" "}
           <strong className="font-semibold text-tinta-900">{hasta}</strong>.
         </p>
-        <form action={quitarDemoDeEsteNavegador}>
-          <button
-            type="submit"
-            className="cursor-pointer font-medium text-tinta-900 underline underline-offset-4 hover:text-municipal-700"
-          >
-            Quitar de este navegador
-          </button>
-        </form>
+        {!publica && (
+          <form action={quitarDemoDeEsteNavegador}>
+            <button
+              type="submit"
+              className="cursor-pointer font-medium text-tinta-900 underline underline-offset-4 hover:text-municipal-700"
+            >
+              Quitar de este navegador
+            </button>
+          </form>
+        )}
       </div>
     </section>
   );
