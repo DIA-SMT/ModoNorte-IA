@@ -2,75 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 
 import { useProgreso } from "@/components/movimiento/progreso";
-import { REINAUGURACION } from "@/lib/contenido";
-
-const META = new Date(REINAUGURACION).getTime();
-
-function falta(ahora: number) {
-  const ms = Math.max(0, META - ahora);
-  return {
-    dias: Math.floor(ms / 86_400_000),
-    horas: Math.floor(ms / 3_600_000) % 24,
-    minutos: Math.floor(ms / 60_000) % 60,
-    segundos: Math.floor(ms / 1000) % 60,
-    llego: ms === 0,
-  };
-}
-
-/** Cuenta regresiva a la reinauguración. */
-function CuentaRegresiva() {
-  // `null` hasta montar: el servidor no sabe qué hora es en el navegador.
-  const [t, setT] = useState<ReturnType<typeof falta> | null>(null);
-
-  useEffect(() => {
-    setT(falta(Date.now()));
-    const reloj = setInterval(() => setT(falta(Date.now())), 1000);
-    return () => clearInterval(reloj);
-  }, []);
-
-  if (t?.llego) {
-    return (
-      <p className="titulo text-3xl text-acento-400 italic">
-        Ya abrimos. Te esperamos.
-      </p>
-    );
-  }
-
-  const partes = [
-    ["días", t?.dias],
-    ["horas", t?.horas],
-    ["min", t?.minutos],
-    ["seg", t?.segundos],
-  ] as const;
-
-  return (
-    <dl
-      aria-label="Tiempo que falta para la reinauguración"
-      className="flex items-start gap-5 sm:gap-8"
-    >
-      {partes.map(([rotulo, valor], i) => (
-        <div key={rotulo} className="flex items-start gap-5 sm:gap-8">
-          {i > 0 && (
-            <span aria-hidden="true" className="titulo text-3xl text-white/25 sm:text-5xl">
-              :
-            </span>
-          )}
-          <div className="text-center">
-            <dd className="titulo text-4xl text-white tabular-nums sm:text-6xl">
-              {valor === undefined ? "––" : String(valor).padStart(2, "0")}
-            </dd>
-            <dt className="mt-2 text-[0.62rem] font-medium tracking-[0.25em] text-white/50 uppercase">
-              {rotulo}
-            </dt>
-          </div>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 /**
  * Portada: la esquina del reloj vista desde el aire, que se aleja despacio
@@ -135,7 +69,7 @@ export function Hero() {
         </h1>
 
         <div
-          className="mt-10 grid gap-10 border-t border-white/15 pt-8 opacity-0 lg:grid-cols-[1fr_auto] lg:items-end"
+          className="mt-10 border-t border-white/15 pt-8 opacity-0"
           style={{ animation: "entrar 1.4s var(--ease-salida) 1s forwards" }}
         >
           <div className="max-w-xl">
@@ -158,13 +92,6 @@ export function Hero() {
                 </span>
               </Link>
             </div>
-          </div>
-
-          <div>
-            <p className="mb-4 text-xs font-medium tracking-[0.2em] text-white/55 uppercase">
-              Jueves 10 de diciembre · 19 h
-            </p>
-            <CuentaRegresiva />
           </div>
         </div>
 

@@ -7,9 +7,6 @@
  * («hacia 1880», «diciembre de 1939») en vez de elegir una.
  */
 
-/** Jueves 10 de diciembre de 2026, 19 h de Tucumán (UTC−3). */
-export const REINAUGURACION = "2026-12-10T19:00:00-03:00";
-
 export interface Hito {
   anio: string;
   /** Aclaración chica al lado del año: «hacia», «década de»… */
