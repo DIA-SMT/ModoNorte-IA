@@ -157,12 +157,6 @@ export function Hero() {
                   ↓
                 </span>
               </Link>
-              <Link
-                href="#reinauguracion"
-                className="inline-flex items-center rounded-full border border-white/30 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition-colors duration-500 hover:border-white hover:bg-white/10"
-              >
-                La reinauguración
-              </Link>
             </div>
           </div>
 

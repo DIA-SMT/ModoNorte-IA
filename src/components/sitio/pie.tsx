@@ -7,7 +7,6 @@ const COLUMNAS = [
     enlaces: [
       { href: "/#historia", texto: "Historia" },
       { href: "/#nuevo-mercado", texto: "El nuevo mercado" },
-      { href: "/#reinauguracion", texto: "Reinauguración" },
     ],
   },
   {
