@@ -20,6 +20,7 @@ const ENLACE =
   "rounded-full px-3 py-2 font-medium whitespace-nowrap transition-colors duration-300";
 
 const MIS_CUPONES = { href: "/mis-cupones", texto: "Mis cupones" } as const;
+const MIS_TUCUS = { href: "/mis-tucus", texto: "Mis Tucus" } as const;
 
 /**
  * A dónde van los enlaces «a lo tuyo» de cada quien.
@@ -34,9 +35,10 @@ const MIS_CUPONES = { href: "/mis-cupones", texto: "Mis cupones" } as const;
 function zonasDe(sesion: SesionApp): Array<{ href: string; texto: string }> {
   switch (sesion.rol) {
     case "VECINO":
-      return [MIS_CUPONES];
+      return [MIS_TUCUS, MIS_CUPONES];
     case "COMERCIANTE":
       return [
+        MIS_TUCUS,
         MIS_CUPONES,
         { href: destinoSegunRol(sesion.rol), texto: "Mi local" },
       ];

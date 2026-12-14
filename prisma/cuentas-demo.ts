@@ -3,7 +3,7 @@
  *
  *   npm run db:demo                              dice qué haría, y no toca nada
  *   npm run db:demo -- --si                      crea o repone las cuentas y su local
- *   npm run db:demo -- --reiniciar --si          borra los canjes de demostración
+ *   npm run db:demo -- --reiniciar --si          borra los canjes y los Tucus de demostración
  *   npm run db:demo -- --cerrar-sesiones --si    cierra las sesiones de las tres cuentas
  *   npm run db:demo -- --quitar --si             borra las cuentas y todo lo suyo
  *
@@ -220,6 +220,27 @@ async function borrarCanjes(tx: Tx, existente: Existente): Promise<number> {
     });
   }
 
+  return count;
+}
+
+/**
+ * Deja a las cuentas de demostración sin Tucus, como recién creadas: borra sus
+ * visitas, su libreta y su QR, y les pone el saldo en cero y la bienvenida sin
+ * dar (la reciben de nuevo al abrir «Mis Tucus»).
+ *
+ * Sólo toca lo de esas cuentas. Una cuenta real no puede sumar visitas en el
+ * local de demostración (`puedeSumarVisita`, src/lib/tucus.ts), así que no hay
+ * visitas ajenas que borrar ahí.
+ */
+async function borrarTucus(tx: Tx, existente: Existente): Promise<number> {
+  const deLasCuentas = { usuarioId: { in: existente.ids } };
+  await tx.movimientoDeTucus.deleteMany({ where: deLasCuentas });
+  const { count } = await tx.visita.deleteMany({ where: deLasCuentas });
+  await tx.paseDeVisita.deleteMany({ where: deLasCuentas });
+  await tx.usuario.updateMany({
+    where: { id: { in: existente.ids } },
+    data: { saldoTucus: 0, bienvenidaTucusEn: null },
+  });
   return count;
 }
 
@@ -558,14 +579,20 @@ async function main(): Promise<void> {
     console.log(
       `\n→ Borrar ${plural(canjes, "canje", "canjes")} de demostración (los que pidieron\n` +
         "  las cuentas de demostración y los de los cupones de su local) y\n" +
-        "  descontarlos de los contadores. Las cuentas, el local y los cupones quedan.",
+        "  descontarlos de los contadores. Las cuentas, el local y los cupones quedan.\n" +
+        "→ Dejar a las cuentas de demostración sin Tucus: sin visitas ni\n" +
+        "  movimientos, con el saldo en cero y la bienvenida por recibir.",
     );
     if (!confirmado) return console.log(sinConfirmar);
 
-    const borrados = await prisma.$transaction((tx) =>
-      borrarCanjes(tx, existente),
+    const [borrados, visitas] = await prisma.$transaction(async (tx) => [
+      await borrarCanjes(tx, existente),
+      await borrarTucus(tx, existente),
+    ]);
+    console.log(
+      `\n✓ ${plural(borrados, "canje borrado", "canjes borrados")} y ` +
+        `${plural(visitas, "visita borrada", "visitas borradas")}.\n`,
     );
-    console.log(`\n✓ ${plural(borrados, "canje borrado", "canjes borrados")}.\n`);
     return;
   }
 

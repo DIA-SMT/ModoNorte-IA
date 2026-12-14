@@ -167,6 +167,15 @@ export default async function ResumenDelPanel() {
               <IconoQr className="size-5" />
               Canjear un cupón
             </BotonLink>
+            <BotonLink
+              href="/negocios/panel/visita"
+              tamanio="lg"
+              variante="acento"
+              className="w-full sm:w-auto"
+            >
+              <IconoQr className="size-5" />
+              Sumar una visita
+            </BotonLink>
           </div>
           <div className="flex flex-wrap gap-3">
             <BotonLink href={`/locales/${comercio.slug}`} variante="contorno">

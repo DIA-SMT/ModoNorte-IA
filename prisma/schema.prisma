@@ -104,6 +104,19 @@ enum EstadoCanje {
   ANULADO
 }
 
+/// Por qué cambió el saldo de Tucus de una cuenta. Cada `MovimientoDeTucus`
+/// lleva uno. Los textos que ve la gente están en `src/lib/tucus.ts`.
+enum MotivoDeTucus {
+  /// Los de regalo por crear la cuenta. Una sola vez por cuenta: lo garantiza
+  /// `Usuario.bienvenidaTucusEn`.
+  BIENVENIDA
+  /// Una visita a un local, confirmada en el mostrador. Lleva `visitaId`.
+  VISITA
+  /// El local deshizo una visita que había confirmado (dentro de las 24 h).
+  /// Cantidad negativa; lleva el mismo `visitaId`.
+  ANULACION_DE_VISITA
+}
+
 /// Lo que el personal municipal hace desde `/admin` y queda en
 /// `RegistroDeAdmin`. Los nombres que ve la gente están en
 /// `src/lib/etiquetas.ts`.
@@ -182,6 +195,18 @@ model Usuario {
   /// que un `UNIQUE` sobre el texto no garantizaría «una persona, una cuenta».
   documento String?
 
+  /// Tucus disponibles. Desnormalizado: la verdad es la suma de
+  /// `movimientosDeTucus`, y este número se mueve **en la misma transacción**
+  /// que escribe cada movimiento, nunca por separado. Es lo que permite, más
+  /// adelante, descontar con un `UPDATE … WHERE "saldoTucus" >= precio` sin que
+  /// dos compras simultáneas gasten el mismo Tucu.
+  saldoTucus Int @default(0)
+
+  /// Cuándo recibió los Tucus de bienvenida. Nulo = todavía no. La bienvenida
+  /// se da con `UPDATE … WHERE "bienvenidaTucusEn" IS NULL`: dos pestañas a la
+  /// vez no la cobran dos veces.
+  bienvenidaTucusEn DateTime?
+
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
@@ -209,6 +234,21 @@ model Usuario {
   /// Lo que la administración hizo sobre esta cuenta: crearla, restablecerle
   /// la clave.
   registrosSobreLaCuenta RegistroDeAdmin[] @relation("RegistrosSobreLaCuenta")
+
+  /// Su libreta de Tucus: cada vez que el saldo cambió, y por qué.
+  movimientosDeTucus MovimientoDeTucus[]
+
+  /// Sus visitas a locales, como vecino.
+  visitas Visita[]
+
+  /// Las visitas que confirmó en el mostrador, como comerciante.
+  visitasConfirmadas Visita[] @relation("VisitasConfirmadas")
+
+  /// Las visitas que anuló después de confirmarlas, como comerciante.
+  visitasAnuladas Visita[] @relation("VisitasAnuladas")
+
+  /// Su «Mi QR» del momento, si lo abrió alguna vez.
+  paseDeVisita PaseDeVisita?
 
   @@index([documento])
   @@map("usuarios")
@@ -272,6 +312,9 @@ model Comercio {
   actualizadoEn DateTime @updatedAt
 
   cupones Cupon[]
+
+  /// Las visitas de vecinos que el local confirmó.
+  visitas Visita[]
 
   /// Las decisiones municipales sobre este local y sobre sus cupones.
   registrosDeAdmin RegistroDeAdmin[]
@@ -429,4 +472,105 @@ model RegistroDeAdmin {
   /// Para el historial de revisión en el detalle de un comercio.
   @@index([comercioId])
   @@map("registros_de_admin")
+}
+
+// --------------------------------- Tucus -----------------------------------
+//
+// La moneda del Mercado. Etapa 1: se ganan con la bienvenida y con visitas
+// confirmadas en el mostrador; todavía no se gastan. Las reglas están en
+// `src/lib/tucus.ts` y las escrituras en `src/lib/tucus-datos.ts`.
+
+/// Un renglón de la libreta de Tucus de una cuenta.
+///
+/// Se agrega, nunca se edita ni se borra desde la aplicación: corregir algo es
+/// escribir otro renglón con el signo contrario (ver ANULACION_DE_VISITA). La
+/// suma de `cantidad` de una cuenta es su `saldoTucus`.
+model MovimientoDeTucus {
+  id String @id @db.Uuid
+
+  usuarioId String  @db.Uuid
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  /// Positiva si suma, negativa si resta. Nunca cero.
+  cantidad Int
+  motivo   MotivoDeTucus
+
+  /// La visita que lo originó, en VISITA y ANULACION_DE_VISITA. `SetNull`: el
+  /// renglón sobrevive aunque la visita se borre con su local.
+  visitaId String? @db.Uuid
+  visita   Visita? @relation(fields: [visitaId], references: [id], onDelete: SetNull)
+
+  creadoEn DateTime @default(now())
+
+  /// Para la libreta del vecino: lo último primero.
+  @@index([usuarioId, creadoEn])
+  @@map("movimientos_de_tucus")
+}
+
+/// Un vecino estuvo en un local, y el local lo confirmó escaneando su QR.
+///
+/// Una por vecino, por local y por día de Tucumán: la unicidad la hace la base,
+/// así que dos mostradores tocando a la vez no suman dos veces.
+model Visita {
+  id String @id @db.Uuid
+
+  usuarioId String  @db.Uuid
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  comercioId String   @db.Uuid
+  comercio   Comercio @relation(fields: [comercioId], references: [id], onDelete: Cascade)
+
+  /// El día en Tucumán (UTC−3), no en UTC: una visita a las 22 h es de ese día
+  /// y no del siguiente. Ver `diaEnTucuman`.
+  dia DateTime @db.Date
+
+  /// Cuántos Tucus dio. Se guarda porque el valor de una visita puede cambiar
+  /// y la anulación tiene que devolver exactamente lo que se dio.
+  tucus Int
+
+  /// Quién la confirmó en el mostrador. `SetNull`: si la cuenta se borra, la
+  /// visita queda.
+  confirmadaPorId String?  @db.Uuid
+  confirmadaPor   Usuario? @relation("VisitasConfirmadas", fields: [confirmadaPorId], references: [id], onDelete: SetNull)
+
+  /// Si el local la deshizo, cuándo y quién. Anulada sigue ocupando el día:
+  /// no se vuelve a sumar en ese local hasta mañana.
+  anuladaEn    DateTime?
+  anuladaPorId String?   @db.Uuid
+  anuladaPor   Usuario?  @relation("VisitasAnuladas", fields: [anuladaPorId], references: [id], onDelete: SetNull)
+
+  creadoEn DateTime @default(now())
+
+  movimientos MovimientoDeTucus[]
+
+  @@unique([usuarioId, comercioId, dia])
+  /// Para el tope de visitas por día de una persona.
+  @@index([usuarioId, dia])
+  /// Para las visitas de hoy en el mostrador.
+  @@index([comercioId, creadoEn])
+  @@map("visitas")
+}
+
+/// El «Mi QR» de un vecino: lo que el local escanea para sumarle una visita.
+///
+/// Uno por cuenta (la clave es el usuario) y de vida corta, como el código de
+/// un canje: una captura que circula deja de servir enseguida. Cuando vence,
+/// la pantalla del vecino genera otro y pisa éste.
+model PaseDeVisita {
+  usuarioId String  @id @db.Uuid
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  /// El token que va adentro del QR: aleatorio y largo.
+  codigo      String @unique
+  /// Lo mismo en 6 caracteres, para dictarlo. Único entre todos los pases
+  /// —hay uno por cuenta, así que son pocos—; corto es adivinable, y por eso
+  /// la búsqueda por código corto tiene tope de ritmo.
+  codigoCorto String @unique
+
+  expiraEn DateTime
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@map("pases_de_visita")
 }

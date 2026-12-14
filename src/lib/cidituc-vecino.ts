@@ -6,6 +6,7 @@ import { abrirSesion } from "@/lib/auth/sesion";
 import { esRol } from "@/lib/auth/token";
 import { claveDeDocumento, type PersonaCidituc } from "@/lib/cidituc";
 import { prisma } from "@/lib/db";
+import { bienvenidaAlCrear } from "@/lib/tucus-datos";
 
 /**
  * De una identidad de CiDiTuc a una sesión del Mercado.
@@ -221,6 +222,9 @@ export async function vincularPersona(
         nombre: persona.nombre ?? "Vecino",
         rol: "VECINO",
         documento: persona.documento,
+        // Crear la cuenta da Tucus: nace con la bienvenida y su renglón en
+        // la libreta, en esta misma escritura.
+        ...bienvenidaAlCrear(new Date()),
       },
     });
 

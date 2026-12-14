@@ -45,6 +45,7 @@ const superaTopeDeEnlaces = crearLimiteDeRitmo({
  *   /negocios/panel/*   → sólo COMERCIANTE
  *   /negocios/alta      → cualquiera con sesión (todavía no tiene comercio)
  *   /mis-cupones/*      → cualquiera con sesión
+ *   /mis-tucus          → cualquiera con sesión (la página despacha al ADMIN)
  *   /cuenta/*           → cualquiera con sesión (el cambio de clave)
  *   /ingresar           → manda a su pantalla a quien ya tiene sesión
  *   /demo/<llave>       → activa los accesos de demostración en ese navegador,

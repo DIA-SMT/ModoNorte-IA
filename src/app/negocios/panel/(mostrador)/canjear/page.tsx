@@ -223,6 +223,13 @@ export default async function Canjear({
           >
             Ver el historial de canjes
           </Link>
+          {" · "}
+          <Link
+            href="/negocios/panel/visita"
+            className="font-medium text-municipal-600 hover:text-municipal-700"
+          >
+            Sumar una visita
+          </Link>
         </p>
       </>
     );
