@@ -51,6 +51,7 @@ describe("zonaDe", () => {
     expect(zonaDe("/negocios/alta")).toBe("sesion");
     expect(zonaDe("/mis-cupones")).toBe("sesion");
     expect(zonaDe("/mis-cupones/abc")).toBe("sesion");
+    expect(zonaDe("/mis-tucus")).toBe("sesion");
   });
 
   it("lo propio de la cuenta pide sesión, del rol que sea", () => {

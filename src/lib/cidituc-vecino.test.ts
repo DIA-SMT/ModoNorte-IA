@@ -41,6 +41,7 @@ vi.mock("@/lib/auth/sesion", () => ({ abrirSesion: dobles.abrirSesion }));
 
 import { vincularPersona } from "@/lib/cidituc-vecino";
 import { CUENTAS_DE_DEMO } from "@/lib/demo-cuentas";
+import { TUCUS_DE_BIENVENIDA } from "@/lib/tucus";
 
 const INVITADA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const NUEVA = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -110,6 +111,12 @@ describe("cuenta invitada SIN documento", () => {
     expect(alta.data).not.toHaveProperty("passwordHash");
     // Tampoco nace con la marca de clave temporal: no tiene clave.
     expect(alta.data).not.toHaveProperty("claveTemporal");
+    // Crear la cuenta da Tucus: la bienvenida va en la misma escritura.
+    expect(alta.data.saldoTucus).toBe(TUCUS_DE_BIENVENIDA);
+    expect(alta.data.bienvenidaTucusEn).toBeInstanceOf(Date);
+    expect(alta.data.movimientosDeTucus).toMatchObject({
+      create: { cantidad: TUCUS_DE_BIENVENIDA, motivo: "BIENVENIDA" },
+    });
   });
 });
 

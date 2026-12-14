@@ -89,6 +89,7 @@ export function zonaDe(pathname: string): Zona {
   if (estaBajo(pathname, "/negocios/panel")) return "comerciante";
   if (estaBajo(pathname, RUTA_ALTA_COMERCIO)) return "sesion";
   if (estaBajo(pathname, "/mis-cupones")) return "sesion";
+  if (estaBajo(pathname, "/mis-tucus")) return "sesion";
   if (estaBajo(pathname, RUTA_CUENTA)) return "sesion";
   if (pathname === RUTA_INGRESO) return "acceso";
   return "publica";
