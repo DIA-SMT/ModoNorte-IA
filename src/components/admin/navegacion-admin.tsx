@@ -13,6 +13,7 @@ const PESTANIAS: ReadonlyArray<{ href: string; texto: string }> = [
   { href: `${BASE}/cuentas`, texto: "Cuentas" },
   { href: `${BASE}/cupones`, texto: "Cupones" },
   { href: `${BASE}/canjes`, texto: "Canjes" },
+  { href: `${BASE}/tucus`, texto: "Tucus" },
   { href: `${BASE}/qr-alta`, texto: "QR de alta" },
   { href: `${BASE}/actividad`, texto: "Actividad" },
 ];
@@ -27,7 +28,7 @@ interface Props {
  *
  * El mismo dibujo que las del panel del comerciante (`NavegacionPanel`), para
  * que las dos herramientas se sientan parte de lo mismo. En el celular las
- * siete no entran en un renglón: la lista se desliza sola y la página no gana
+ * ocho no entran en un renglón: la lista se desliza sola y la página no gana
  * scroll horizontal.
  *
  * El número de altas pendientes va escrito, no sólo como un punto de color:

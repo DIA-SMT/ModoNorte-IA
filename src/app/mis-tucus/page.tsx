@@ -128,8 +128,8 @@ export default async function MisTucus({
   // Las cuentas que nacieron antes de los Tucus, o por otro camino que el de
   // CiDiTuc, reciben la bienvenida la primera vez que llegan acá.
   const recienLlegado = await otorgarBienvenida(sesion, ahora);
-  const [{ saldo, movimientos }, pase] = await Promise.all([
-    libretaDelUsuario(sesion.id),
+  const [{ saldo, disponibles, congelada, movimientos }, pase] = await Promise.all([
+    libretaDelUsuario(sesion.id, ahora),
     paseDelUsuario(sesion.id, ahora),
   ]);
 
@@ -166,7 +166,7 @@ export default async function MisTucus({
         <div className="mt-8 grid items-start gap-6 md:grid-cols-[1fr_minmax(0,22rem)]">
           <section
             aria-labelledby="saldo"
-            className="rounded-3xl bg-tinta-900 md:col-start-1 md:row-start-1 px-6 py-7 text-white sm:px-8"
+            className="rounded-3xl bg-tinta-900 px-6 py-7 text-white sm:px-8 md:col-start-1 md:row-start-1"
           >
             <h2 id="saldo" className="volanta text-acento-300">
               Tu saldo
@@ -179,6 +179,20 @@ export default async function MisTucus({
                 {saldo === 1 ? "Tucu" : "Tucus"}
               </span>
             </p>
+            {/* Lo que todavía madura se dice aparte: así nadie se sorprende
+                el día que pueda gastar y le alcance menos que el saldo. */}
+            {saldo !== disponibles && (
+              <p className="mt-3 text-sm leading-relaxed text-white/75">
+                {formatearTucus(Math.max(disponibles, 0))} para usar ya. Los de
+                cada visita se pueden usar a las 48 horas.
+              </p>
+            )}
+            {congelada && (
+              <p className="mt-3 rounded-xl bg-white/10 px-3 py-2 text-sm leading-relaxed text-white">
+                Tus Tucus están en revisión de la Municipalidad. Mientras tanto
+                no se suman visitas.
+              </p>
+            )}
           </section>
 
           <div className="md:col-start-2 md:row-span-2 md:row-start-1">
@@ -202,6 +216,10 @@ export default async function MisTucus({
                   +{TUCUS_DE_BIENVENIDA} de bienvenida,
                 </strong>{" "}
                 una sola vez, al crear tu cuenta.
+              </li>
+              <li>
+                Cada movimiento queda registrado y la Municipalidad lo puede
+                auditar. Los Tucus de visitas que no fueron reales se revierten.
               </li>
               <li className="text-slate-500">
                 Muy pronto: cambiá tus Tucus por cupones de los locales.

@@ -13,7 +13,11 @@ import { ZONA_HORARIA } from "@/lib/fechas";
  *  · **Visitas**: el vecino muestra «Mi QR» en un local, el comercio lo escanea
  *    y toca «Sumar visita». Una por local y por día.
  *
- * Todavía no se gastan; en la etapa siguiente compran cupones.
+ * Todavía no se gastan; en la etapa siguiente compran cupones. Para entonces
+ * ya está lo que cuida que no se puedan fabricar: los Tucus de una visita
+ * maduran 48 horas antes de poder gastarse, la Municipalidad puede congelar
+ * una cuenta, revertir visitas y quitarle a un local la posibilidad de sumar,
+ * y la libreta va encadenada con huellas (`src/lib/tucus-huella.ts`).
  *
  * Igual que `src/lib/canjes.ts`, esto es lógica pura —entran datos y un
  * instante, sale un veredicto— y es **la** regla: las pantallas la usan para
@@ -57,6 +61,51 @@ export const DURACION_DEL_PASE = 10 * 60 * 1000;
  * canje, 24 horas. Alcanza para corregir «le sumé al que no era».
  */
 export const PLAZO_DE_ANULACION_DE_VISITA = PLAZO_DE_ANULACION;
+
+/**
+ * Cuánto tardan en poder gastarse los Tucus de una visita: 48 horas.
+ *
+ * Es el tiempo para auditar. Sin él, un local que regala visitas a amigos
+ * convierte esos Tucus en cupones de otro local en el mismo día, y cuando
+ * alguien lo ve ya no hay qué revertir. La bienvenida se puede gastar en el
+ * acto: la cuenta viene de CiDiTuc, con documento verificado.
+ */
+export const MADURACION_DE_VISITA = 48 * 60 * 60 * 1000;
+
+/**
+ * Desde cuándo se puede gastar un renglón nuevo de la libreta.
+ *
+ * Una anulación o una reversión hereda la fecha de la visita que deshace si
+ * es más tarde que `ahora`: así, mientras la visita no maduró, los dos renglones
+ * quedan fuera de lo disponible y se compensan entre sí, en lugar de que el
+ * descuento le reste al vecino Tucus que sí tenía disponibles.
+ */
+export function disponibleDesde(
+  motivo: MotivoDeTucus,
+  ahora: Date,
+  visita?: { disponibleDesde: Date } | null,
+): Date {
+  if (motivo === "VISITA") return new Date(ahora.getTime() + MADURACION_DE_VISITA);
+  if (visita && visita.disponibleDesde.getTime() > ahora.getTime()) {
+    return visita.disponibleDesde;
+  }
+  return ahora;
+}
+
+/**
+ * Los Tucus que una cuenta puede gastar ahora: la suma de los renglones ya
+ * maduros. Nunca es más que el saldo (lo que falta madurar suma cero o más).
+ */
+export function tucusDisponibles(
+  renglones: ReadonlyArray<{ cantidad: number; disponibleDesde: Date }>,
+  ahora: Date,
+): number {
+  let suma = 0;
+  for (const renglon of renglones) {
+    if (renglon.disponibleDesde.getTime() <= ahora.getTime()) suma += renglon.cantidad;
+  }
+  return suma;
+}
 
 /** Cuándo vence un pase generado en `ahora`. */
 export function vencimientoDelPase(ahora: Date): Date {
@@ -119,7 +168,10 @@ export function correspondeBienvenida(rol: Rol): boolean {
  *  · `propio`               → el comerciante escaneó su propio QR.
  *  · `comercio-no-aprobado` → el local todavía no está aprobado, o lo
  *                              suspendieron.
+ *  · `visitas-bloqueadas`   → la Municipalidad le quitó al local la
+ *                              posibilidad de sumar visitas.
  *  · `es-admin`             → el QR es de una cuenta municipal.
+ *  · `en-revision`          → la Municipalidad congeló los Tucus del vecino.
  *  · `no-corresponde`       → una cuenta de demostración en un local real, o
  *                              una real en uno de ejemplo: no se mezclan.
  *  · `ya-sumada`            → ese vecino ya sumó hoy en este local.
@@ -130,7 +182,9 @@ export type MotivoDeNoSumar =
   | "pase-vencido"
   | "propio"
   | "comercio-no-aprobado"
+  | "visitas-bloqueadas"
   | "es-admin"
+  | "en-revision"
   | "no-corresponde"
   | "ya-sumada"
   | "tope-diario";
@@ -142,9 +196,13 @@ export type VeredictoDeVisita =
 export interface DatosParaSumar {
   /** Quién está en el mostrador. */
   comerciante: { usuarioId: string };
-  comercio: { estado: EstadoComercio; esEjemplo: boolean };
+  comercio: {
+    estado: EstadoComercio;
+    esEjemplo: boolean;
+    visitasBloqueadas: boolean;
+  };
   /** De quién es el QR. */
-  vecino: { id: string; rol: Rol; esDemo: boolean };
+  vecino: { id: string; rol: Rol; esDemo: boolean; congelado: boolean };
   pase: { expiraEn: Date };
   /** ¿Ya hay una visita de este vecino hoy en este local (anulada o no)? */
   yaSumadaHoy: boolean;
@@ -166,10 +224,14 @@ export function puedeSumarVisita(
   if (datos.comercio.estado !== "APROBADO") {
     return { ok: false, motivo: "comercio-no-aprobado" };
   }
+  if (datos.comercio.visitasBloqueadas) {
+    return { ok: false, motivo: "visitas-bloqueadas" };
+  }
   if (datos.vecino.id === datos.comerciante.usuarioId) {
     return { ok: false, motivo: "propio" };
   }
   if (datos.vecino.rol === "ADMIN") return { ok: false, motivo: "es-admin" };
+  if (datos.vecino.congelado) return { ok: false, motivo: "en-revision" };
   if (datos.vecino.esDemo !== datos.comercio.esEjemplo) {
     return { ok: false, motivo: "no-corresponde" };
   }
@@ -202,6 +264,18 @@ export function textoDeNoSumar(motivo: MotivoDeNoSumar): {
         titulo: "Tu local todavía no puede sumar visitas",
         texto:
           "Vas a poder hacerlo cuando la Municipalidad apruebe el alta del local.",
+      };
+    case "visitas-bloqueadas":
+      return {
+        titulo: "Las visitas de tu local están en pausa",
+        texto:
+          "La Municipalidad pausó la posibilidad de sumar visitas en este local. Comunicate con la Municipalidad para saber por qué.",
+      };
+    case "en-revision":
+      return {
+        titulo: "Esa cuenta no puede sumar visitas por ahora",
+        texto:
+          "Sus Tucus están en revisión. No es nada que tengas que resolver vos.",
       };
     case "es-admin":
       return {
@@ -282,5 +356,9 @@ export function textoDelMovimiento(
       return local
         ? `${local} anuló una visita`
         : "Un local anuló una visita";
+    case "REVERSION_MUNICIPAL":
+      return local
+        ? `La Municipalidad revirtió una visita a ${local}`
+        : "La Municipalidad revirtió una visita";
   }
 }

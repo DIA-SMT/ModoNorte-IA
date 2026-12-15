@@ -213,18 +213,19 @@ export async function vincularPersona(
     El documento se guarda tal como lo mandó CiDiTuc, que ya viene en dígitos.
     Es la clave con la que `cuentaPorDocumento` reconoce a quien vuelve.
   */
+  const id = randomUUID();
   try {
     const creada = await prisma.usuario.create({
       select: { id: true, rol: true },
       data: {
-        id: randomUUID(),
+        id,
         email,
         nombre: persona.nombre ?? "Vecino",
         rol: "VECINO",
         documento: persona.documento,
         // Crear la cuenta da Tucus: nace con la bienvenida y su renglón en
         // la libreta, en esta misma escritura.
-        ...bienvenidaAlCrear(new Date()),
+        ...bienvenidaAlCrear(id, new Date()),
       },
     });
 

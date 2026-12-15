@@ -42,6 +42,7 @@ vi.mock("@/lib/auth/sesion", () => ({ abrirSesion: dobles.abrirSesion }));
 import { vincularPersona } from "@/lib/cidituc-vecino";
 import { CUENTAS_DE_DEMO } from "@/lib/demo-cuentas";
 import { TUCUS_DE_BIENVENIDA } from "@/lib/tucus";
+import { claveDeLibreta, HUELLA_INICIAL, huellaDeRenglon } from "@/lib/tucus-huella";
 
 const INVITADA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const NUEVA = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -115,8 +116,25 @@ describe("cuenta invitada SIN documento", () => {
     expect(alta.data.saldoTucus).toBe(TUCUS_DE_BIENVENIDA);
     expect(alta.data.bienvenidaTucusEn).toBeInstanceOf(Date);
     expect(alta.data.movimientosDeTucus).toMatchObject({
-      create: { cantidad: TUCUS_DE_BIENVENIDA, motivo: "BIENVENIDA" },
+      create: { numero: 1, cantidad: TUCUS_DE_BIENVENIDA, motivo: "BIENVENIDA" },
     });
+    // Y es el primer eslabón de la cadena: su huella es la de esta cuenta.
+    const renglon = (alta.data.movimientosDeTucus as { create: Record<string, unknown> }).create;
+    expect(renglon.huella).toBe(
+      huellaDeRenglon(
+        {
+          usuarioId: alta.data.id as string,
+          numero: 1,
+          cantidad: TUCUS_DE_BIENVENIDA,
+          motivo: "BIENVENIDA",
+          visitaId: null,
+          creadoEn: renglon.creadoEn as Date,
+          disponibleDesde: renglon.disponibleDesde as Date,
+        },
+        HUELLA_INICIAL,
+        claveDeLibreta(),
+      ),
+    );
   });
 });
 

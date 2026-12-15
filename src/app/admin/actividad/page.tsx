@@ -51,7 +51,7 @@ export default async function ActividadDeAdmin({
         <EstadoVacio
           icono={IconoDocumento}
           titulo="Todavía no hay actividad"
-          descripcion="Cuando alguien apruebe, rechace o suspenda un comercio, pause un cupón o cree una cuenta, va a quedar anotado acá."
+          descripcion="Cuando alguien apruebe, rechace o suspenda un comercio, pause un cupón, cree una cuenta o actúe sobre los Tucus, va a quedar anotado acá."
         />
       ) : (
         <>
@@ -85,7 +85,35 @@ export default async function ActividadDeAdmin({
                     </Td>
                     <Td>
                       <span className="block min-w-[10rem]">
-                        {registro.accion === "CREAR_CUENTA" ||
+                        {registro.accion === "CONGELAR_TUCUS" ||
+                        registro.accion === "DESCONGELAR_TUCUS" ||
+                        registro.accion === "REVERTIR_VISITA" ? (
+                          // Sobre los Tucus de una cuenta: va a su ficha.
+                          registro.usuario?.id ? (
+                            <Link
+                              href={`/admin/tucus/cuentas/${registro.usuario.id}`}
+                              className="font-medium text-tinta-900 underline-offset-4 hover:underline"
+                            >
+                              {registro.usuario.nombre}
+                            </Link>
+                          ) : (
+                            <span className="text-slate-500">
+                              {registro.usuario?.nombre ?? "Una cuenta que ya no existe"}
+                            </span>
+                          )
+                        ) : registro.accion === "BLOQUEAR_VISITAS" ||
+                          registro.accion === "DESBLOQUEAR_VISITAS" ? (
+                          registro.comercio ? (
+                            <Link
+                              href={`/admin/tucus/locales/${registro.comercio.id}`}
+                              className="font-medium text-tinta-900 underline-offset-4 hover:underline"
+                            >
+                              {registro.comercio.nombre}
+                            </Link>
+                          ) : (
+                            <span className="text-slate-500">Un comercio que ya no existe</span>
+                          )
+                        ) : registro.accion === "CREAR_CUENTA" ||
                         registro.accion === "RESTABLECER_CLAVE" ? (
                           // Son sobre una cuenta, no sobre un comercio. Acá
                           // va quién; la clave no se anota en ningún lado.
@@ -124,6 +152,11 @@ export default async function ActividadDeAdmin({
                           // el renglón queda.
                           <span className="text-slate-500">
                             Un comercio que ya no existe
+                          </span>
+                        )}
+                        {registro.accion === "REVERTIR_VISITA" && registro.comercio && (
+                          <span className="mt-0.5 block text-xs text-slate-500">
+                            Visita en {registro.comercio.nombre}
                           </span>
                         )}
                         {(registro.accion === "PAUSAR_CUPON" ||
