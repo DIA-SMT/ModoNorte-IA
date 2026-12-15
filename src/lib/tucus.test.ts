@@ -4,6 +4,9 @@ import {
   conSigno,
   correspondeBienvenida,
   diaEnTucuman,
+  disponibleDesde,
+  tucusDisponibles,
+  MADURACION_DE_VISITA,
   formatearTucus,
   paseVigente,
   puedeAnularVisita,
@@ -23,8 +26,8 @@ const AHORA = new Date("2026-12-14T15:00:00.000Z"); // 12 h en Tucumán
 function datos(cambios: Partial<DatosParaSumar> = {}): DatosParaSumar {
   return {
     comerciante: { usuarioId: "comerciante" },
-    comercio: { estado: "APROBADO", esEjemplo: false },
-    vecino: { id: "vecina", rol: "VECINO", esDemo: false },
+    comercio: { estado: "APROBADO", esEjemplo: false, visitasBloqueadas: false },
+    vecino: { id: "vecina", rol: "VECINO", esDemo: false, congelado: false },
     pase: { expiraEn: new Date(AHORA.getTime() + 60_000) },
     yaSumadaHoy: false,
     visitasDeHoy: 0,
@@ -89,44 +92,56 @@ describe("sumar una visita", () => {
   });
 
   it("no en un local pendiente o suspendido", () => {
-    expect(motivo({ comercio: { estado: "PENDIENTE", esEjemplo: false } })).toBe(
+    expect(motivo({ comercio: { estado: "PENDIENTE", esEjemplo: false, visitasBloqueadas: false } })).toBe(
       "comercio-no-aprobado",
     );
-    expect(motivo({ comercio: { estado: "RECHAZADO", esEjemplo: false } })).toBe(
+    expect(motivo({ comercio: { estado: "RECHAZADO", esEjemplo: false, visitasBloqueadas: false } })).toBe(
       "comercio-no-aprobado",
     );
   });
 
   it("nadie se suma una visita a sí mismo", () => {
-    expect(motivo({ vecino: { id: "comerciante", rol: "COMERCIANTE", esDemo: false } })).toBe(
+    expect(motivo({ vecino: { id: "comerciante", rol: "COMERCIANTE", esDemo: false, congelado: false } })).toBe(
       "propio",
     );
   });
 
   it("un comerciante sí suma como vecino en el local de otro", () => {
-    expect(motivo({ vecino: { id: "otro", rol: "COMERCIANTE", esDemo: false } })).toBeNull();
+    expect(motivo({ vecino: { id: "otro", rol: "COMERCIANTE", esDemo: false, congelado: false } })).toBeNull();
   });
 
   it("una cuenta municipal no junta Tucus", () => {
-    expect(motivo({ vecino: { id: "admin", rol: "ADMIN", esDemo: false } })).toBe("es-admin");
+    expect(motivo({ vecino: { id: "admin", rol: "ADMIN", esDemo: false, congelado: false } })).toBe("es-admin");
   });
 
   it("la demostración y lo real no se mezclan", () => {
     // Cuenta de demostración en un local real.
-    expect(motivo({ vecino: { id: "demo", rol: "VECINO", esDemo: true } })).toBe(
+    expect(motivo({ vecino: { id: "demo", rol: "VECINO", esDemo: true, congelado: false } })).toBe(
       "no-corresponde",
     );
     // Cuenta real en un local de ejemplo.
-    expect(motivo({ comercio: { estado: "APROBADO", esEjemplo: true } })).toBe(
+    expect(motivo({ comercio: { estado: "APROBADO", esEjemplo: true, visitasBloqueadas: false } })).toBe(
       "no-corresponde",
     );
     // Demostración con demostración, sí.
     expect(
       motivo({
-        vecino: { id: "demo", rol: "VECINO", esDemo: true },
-        comercio: { estado: "APROBADO", esEjemplo: true },
+        vecino: { id: "demo", rol: "VECINO", esDemo: true, congelado: false },
+        comercio: { estado: "APROBADO", esEjemplo: true, visitasBloqueadas: false },
       }),
     ).toBeNull();
+  });
+
+  it("no en un local con las visitas bloqueadas por la Municipalidad", () => {
+    expect(
+      motivo({ comercio: { estado: "APROBADO", esEjemplo: false, visitasBloqueadas: true } }),
+    ).toBe("visitas-bloqueadas");
+  });
+
+  it("no a una cuenta con los Tucus congelados", () => {
+    expect(
+      motivo({ vecino: { id: "vecina", rol: "VECINO", esDemo: false, congelado: true } }),
+    ).toBe("en-revision");
   });
 
   it("una sola por local y por día", () => {
@@ -149,7 +164,9 @@ describe("sumar una visita", () => {
       "pase-vencido",
       "propio",
       "comercio-no-aprobado",
+      "visitas-bloqueadas",
       "es-admin",
+      "en-revision",
       "no-corresponde",
       "ya-sumada",
       "tope-diario",
@@ -213,5 +230,45 @@ describe("cómo se dice", () => {
     expect(textoDelMovimiento("ANULACION_DE_VISITA", "La Esquina")).toBe(
       "La Esquina anuló una visita",
     );
+  });
+});
+
+describe("la maduración de los Tucus", () => {
+  const HORA = 60 * 60 * 1000;
+
+  it("los de una visita se pueden gastar a las 48 horas", () => {
+    expect(MADURACION_DE_VISITA).toBe(48 * HORA);
+    expect(disponibleDesde("VISITA", AHORA).getTime()).toBe(AHORA.getTime() + 48 * HORA);
+  });
+
+  it("la bienvenida, en el acto", () => {
+    expect(disponibleDesde("BIENVENIDA", AHORA)).toEqual(AHORA);
+  });
+
+  it("deshacer una visita que todavía no maduró hereda su fecha", () => {
+    const visita = { disponibleDesde: new Date(AHORA.getTime() + 10 * HORA) };
+    expect(disponibleDesde("ANULACION_DE_VISITA", AHORA, visita)).toEqual(
+      visita.disponibleDesde,
+    );
+    expect(disponibleDesde("REVERSION_MUNICIPAL", AHORA, visita)).toEqual(
+      visita.disponibleDesde,
+    );
+  });
+
+  it("deshacer una visita ya madura descuenta en el acto", () => {
+    const visita = { disponibleDesde: new Date(AHORA.getTime() - HORA) };
+    expect(disponibleDesde("REVERSION_MUNICIPAL", AHORA, visita)).toEqual(AHORA);
+  });
+
+  it("disponible es lo maduro, y una visita anulada a tiempo no resta", () => {
+    const bienvenida = { cantidad: 100, disponibleDesde: AHORA };
+    const visita = { cantidad: 10, disponibleDesde: new Date(AHORA.getTime() + 48 * HORA) };
+    const anulacion = { cantidad: -10, disponibleDesde: visita.disponibleDesde };
+
+    expect(tucusDisponibles([bienvenida, visita], AHORA)).toBe(100);
+    expect(tucusDisponibles([bienvenida, visita, anulacion], AHORA)).toBe(100);
+    expect(
+      tucusDisponibles([bienvenida, visita], new Date(AHORA.getTime() + 48 * HORA)),
+    ).toBe(110);
   });
 });

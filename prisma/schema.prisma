@@ -115,6 +115,11 @@ enum MotivoDeTucus {
   /// El local deshizo una visita que había confirmado (dentro de las 24 h).
   /// Cantidad negativa; lleva el mismo `visitaId`.
   ANULACION_DE_VISITA
+  /// La Municipalidad revirtió una visita al auditar, sin plazo y con motivo
+  /// (queda en `RegistroDeAdmin`). Cantidad negativa; lleva el `visitaId`.
+  /// Puede dejar el saldo en negativo: si los Tucus ya se gastaron, es una
+  /// deuda que se descuenta de lo que la cuenta gane después.
+  REVERSION_MUNICIPAL
 }
 
 /// Lo que el personal municipal hace desde `/admin` y queda en
@@ -139,6 +144,18 @@ enum AccionDeAdmin {
   /// Clave temporal nueva para una cuenta invitada; le cierra las sesiones.
   /// Lleva `usuarioId`.
   RESTABLECER_CLAVE
+  /// Los Tucus de una cuenta quedan en revisión: no se gastan ni suma
+  /// visitas. Con motivo; lleva `usuarioId`.
+  CONGELAR_TUCUS
+  /// Se levanta la revisión. Lleva `usuarioId`.
+  DESCONGELAR_TUCUS
+  /// Se revierte una visita y sus Tucus. Con motivo; lleva `usuarioId` (el
+  /// vecino), `comercioId` y `visitaId`.
+  REVERTIR_VISITA
+  /// El local deja de poder sumar visitas. Con motivo; lleva `comercioId`.
+  BLOQUEAR_VISITAS
+  /// El local vuelve a poder sumar visitas. Lleva `comercioId`.
+  DESBLOQUEAR_VISITAS
 }
 
 // -------------------------------- Modelos ----------------------------------
@@ -206,6 +223,11 @@ model Usuario {
   /// se da con `UPDATE … WHERE "bienvenidaTucusEn" IS NULL`: dos pestañas a la
   /// vez no la cobran dos veces.
   bienvenidaTucusEn DateTime?
+
+  /// Desde cuándo sus Tucus están en revisión municipal, si lo están. Una
+  /// cuenta congelada no suma visitas y, cuando los Tucus se puedan gastar,
+  /// tampoco los gasta. El motivo está en `RegistroDeAdmin`.
+  tucusCongeladosEn DateTime?
 
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
@@ -307,6 +329,11 @@ model Comercio {
   /// pantalla, dejarlos afuera de las estadísticas y borrarlos de una cuando
   /// haya locales de verdad.
   esEjemplo Boolean @default(false)
+
+  /// La Municipalidad le quitó la posibilidad de sumar visitas (por ejemplo,
+  /// mientras revisa visitas sospechosas). El resto del local sigue igual. El
+  /// motivo está en `RegistroDeAdmin`.
+  visitasBloqueadas Boolean @default(false)
 
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
@@ -462,6 +489,10 @@ model RegistroDeAdmin {
   usuarioId String?  @db.Uuid
   usuario   Usuario? @relation("RegistrosSobreLaCuenta", fields: [usuarioId], references: [id], onDelete: SetNull)
 
+  /// La visita revertida, en REVERTIR_VISITA. `SetNull`, como las demás.
+  visitaId String? @db.Uuid
+  visita   Visita? @relation(fields: [visitaId], references: [id], onDelete: SetNull)
+
   /// Obligatorio al rechazar, suspender y pausar; nulo en el resto.
   motivo String?
 
@@ -485,11 +516,22 @@ model RegistroDeAdmin {
 /// Se agrega, nunca se edita ni se borra desde la aplicación: corregir algo es
 /// escribir otro renglón con el signo contrario (ver ANULACION_DE_VISITA). La
 /// suma de `cantidad` de una cuenta es su `saldoTucus`.
+///
+/// **Cadena de huellas.** Los renglones de cada cuenta van numerados (1, 2,
+/// 3…) y cada uno lleva una huella (HMAC-SHA256 con `TUCUS_SECRETO`) de su
+/// contenido **y de la huella del anterior**. Cambiar, borrar o intercalar un
+/// renglón a mano en la base rompe la cadena desde ahí, y sin el secreto no
+/// se puede rehacer. La verificación está en `src/lib/tucus-huella.ts`.
 model MovimientoDeTucus {
   id String @id @db.Uuid
 
   usuarioId String  @db.Uuid
   usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  /// El lugar del renglón en la libreta de la cuenta, desde 1 y sin saltos.
+  numero Int
+  /// HMAC del contenido y de la huella del renglón anterior, en hexadecimal.
+  huella String
 
   /// Positiva si suma, negativa si resta. Nunca cero.
   cantidad Int
@@ -500,10 +542,14 @@ model MovimientoDeTucus {
   visitaId String? @db.Uuid
   visita   Visita? @relation(fields: [visitaId], references: [id], onDelete: SetNull)
 
+  /// Desde cuándo se pueden gastar. Los de una visita maduran 48 horas: da
+  /// tiempo a auditar antes de que se conviertan en un cupón de otro local.
+  disponibleDesde DateTime
+
   creadoEn DateTime @default(now())
 
-  /// Para la libreta del vecino: lo último primero.
-  @@index([usuarioId, creadoEn])
+  /// Un número por renglón y por cuenta. Además ordena la libreta.
+  @@unique([usuarioId, numero])
   @@map("movimientos_de_tucus")
 }
 
@@ -542,6 +588,9 @@ model Visita {
   creadoEn DateTime @default(now())
 
   movimientos MovimientoDeTucus[]
+
+  /// La reversión municipal de esta visita, si la hubo.
+  registrosDeAdmin RegistroDeAdmin[]
 
   @@unique([usuarioId, comercioId, dia])
   /// Para el tope de visitas por día de una persona.

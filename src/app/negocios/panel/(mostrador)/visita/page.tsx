@@ -173,6 +173,20 @@ export default async function SumarVisita({
     );
   }
 
+  // La Municipalidad pausó las visitas del local: se dice antes de escanear,
+  // no después. Las recientes siguen a la vista (y se pueden anular).
+  if (comercio.visitasBloqueadas) {
+    const { titulo, texto } = textoDeNoSumar("visitas-bloqueadas");
+    return (
+      <>
+        <Alerta tipo="advertencia" titulo={titulo} className="rounded-2xl">
+          {texto}
+        </Alerta>
+        <Recientes comercioId={comercio.id} ahora={new Date()} />
+      </>
+    );
+  }
+
   const ahora = new Date();
   const codigo = primero(parametros.p);
   const listo = primero(parametros.listo);

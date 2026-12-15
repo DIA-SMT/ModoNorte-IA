@@ -420,7 +420,7 @@ describe("lo que lee el administrador de demostración", () => {
 
     const { registros } = await listarActividad(1, DEMO);
     expect(registros.map((r) => r.usuario)).toEqual([
-      { nombre: OCULTO_EN_DEMO, email: "" },
+      { id: "", nombre: OCULTO_EN_DEMO, email: "" },
       DE_PRUEBA,
       null,
     ]);

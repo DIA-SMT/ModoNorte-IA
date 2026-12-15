@@ -7,8 +7,14 @@ import { prisma } from "@/lib/db";
 import { esCorreoDeDemo } from "@/lib/demo-cuentas";
 import { esUuid } from "@/lib/filtros-publicos";
 import {
+  claveDeLibreta,
+  HUELLA_INICIAL,
+  huellaDeRenglon,
+} from "@/lib/tucus-huella";
+import {
   correspondeBienvenida,
   diaEnTucuman,
+  disponibleDesde,
   paseVigente,
   puedeAnularVisita,
   puedeSumarVisita,
@@ -32,6 +38,11 @@ import {
  *
  * Las reglas —quién puede, cuándo— están en `src/lib/tucus.ts` y acá se
  * vuelven a aplicar adentro de la transacción, con los datos recién leídos.
+ *
+ * **Todo renglón nuevo pasa por `anotarMovimiento`** (salvo el de la cuenta
+ * que nace, en `bienvenidaAlCrear`): es lo que lo numera, le pone la huella
+ * encadenada y mueve el saldo. Escribir en `movimientos_de_tucus` por otro
+ * lado rompe la cadena, y la auditoría lo va a marcar.
  */
 
 type Cliente = Prisma.TransactionClient;
@@ -50,6 +61,90 @@ function esChoqueDeUnicidad(error: unknown): boolean {
   );
 }
 
+/** El saldo no alcanza para un descuento que no puede dejarlo negativo. */
+export class SaldoInsuficiente extends Error {
+  constructor() {
+    super("el saldo no alcanza");
+    this.name = "SaldoInsuficiente";
+  }
+}
+
+/**
+ * Agrega un renglón a la libreta de una cuenta y mueve su saldo. Va siempre
+ * adentro de una transacción.
+ *
+ *  1. Bloquea la fila de la cuenta (`FOR UPDATE`): dos movimientos de la misma
+ *     persona van en fila, y cada uno ve el último renglón del anterior.
+ *  2. Toma el último renglón, numera el nuevo y calcula su huella encadenada.
+ *  3. Con `sinNegativo`, si el saldo no alcanza lanza `SaldoInsuficiente` (y
+ *     la transacción entera se deshace).
+ *
+ * La unicidad (cuenta, número) la vuelve a garantizar la base.
+ */
+async function anotarMovimiento(
+  tx: Cliente,
+  {
+    usuarioId,
+    cantidad,
+    motivo,
+    visita,
+    ahora,
+    sinNegativo = false,
+  }: {
+    usuarioId: string;
+    cantidad: number;
+    motivo: MotivoDeTucus;
+    /** La visita del renglón, con desde cuándo se podían gastar sus Tucus. */
+    visita?: { id: string; disponibleDesde: Date } | null;
+    ahora: Date;
+    sinNegativo?: boolean;
+  },
+): Promise<void> {
+  const [cuenta] = await tx.$queryRaw<{ saldoTucus: number }[]>`
+    SELECT "saldoTucus" FROM "usuarios" WHERE "id" = ${usuarioId}::uuid FOR UPDATE`;
+  if (!cuenta) throw new Error("La cuenta no existe.");
+  if (sinNegativo && cuenta.saldoTucus + cantidad < 0) throw new SaldoInsuficiente();
+
+  const ultimo = await tx.movimientoDeTucus.findFirst({
+    where: { usuarioId },
+    orderBy: { numero: "desc" },
+    select: { numero: true, huella: true },
+  });
+
+  const renglon = {
+    usuarioId,
+    numero: (ultimo?.numero ?? 0) + 1,
+    cantidad,
+    motivo,
+    visitaId: visita?.id ?? null,
+    creadoEn: ahora,
+    disponibleDesde: disponibleDesde(motivo, ahora, visita),
+  };
+
+  await tx.movimientoDeTucus.create({
+    data: {
+      id: randomUUID(),
+      ...renglon,
+      huella: huellaDeRenglon(renglon, ultimo?.huella ?? HUELLA_INICIAL, claveDeLibreta()),
+    },
+    select: { id: true },
+  });
+  await tx.usuario.update({
+    where: { id: usuarioId },
+    data: { saldoTucus: { increment: cantidad } },
+    select: { id: true },
+  });
+}
+
+/** Desde cuándo se pueden gastar los Tucus de una visita (su renglón). */
+async function maduracionDeLaVisita(tx: Cliente, visitaId: string): Promise<Date> {
+  const renglon = await tx.movimientoDeTucus.findFirst({
+    where: { visitaId, motivo: "VISITA" },
+    select: { disponibleDesde: true },
+  });
+  return renglon?.disponibleDesde ?? new Date(0);
+}
+
 // --------------------------------------------------------------------------
 // Bienvenida
 // --------------------------------------------------------------------------
@@ -62,17 +157,34 @@ function esChoqueDeUnicidad(error: unknown): boolean {
  * Es lo que usa el alta por CiDiTuc. Las cuentas que ya existían, o las que se
  * crean por otro camino, la reciben con `otorgarBienvenida` la primera vez que
  * abren «Mis Tucus».
+ *
+ * Es el único renglón que no pasa por `anotarMovimiento`: la cuenta todavía
+ * no existe, así que no hay fila que bloquear ni renglón anterior. Es el
+ * número 1, encadenado a la huella inicial; por eso necesita el id de la
+ * cuenta que se va a crear.
  */
-export function bienvenidaAlCrear(ahora: Date) {
+export function bienvenidaAlCrear(usuarioId: string, ahora: Date) {
+  const renglon = {
+    usuarioId,
+    numero: 1,
+    cantidad: TUCUS_DE_BIENVENIDA,
+    motivo: "BIENVENIDA" as const,
+    visitaId: null,
+    creadoEn: ahora,
+    disponibleDesde: disponibleDesde("BIENVENIDA", ahora),
+  };
   return {
     saldoTucus: TUCUS_DE_BIENVENIDA,
     bienvenidaTucusEn: ahora,
     movimientosDeTucus: {
       create: {
         id: randomUUID(),
-        cantidad: TUCUS_DE_BIENVENIDA,
-        motivo: "BIENVENIDA",
+        numero: renglon.numero,
+        cantidad: renglon.cantidad,
+        motivo: renglon.motivo,
         creadoEn: ahora,
+        disponibleDesde: renglon.disponibleDesde,
+        huella: huellaDeRenglon(renglon, HUELLA_INICIAL, claveDeLibreta()),
       },
     },
   } satisfies Partial<Prisma.UsuarioCreateInput>;
@@ -95,21 +207,15 @@ export async function otorgarBienvenida(
   return prisma.$transaction(async (tx) => {
     const marcada = await tx.usuario.updateMany({
       where: { id: usuario.id, bienvenidaTucusEn: null },
-      data: {
-        bienvenidaTucusEn: ahora,
-        saldoTucus: { increment: TUCUS_DE_BIENVENIDA },
-      },
+      data: { bienvenidaTucusEn: ahora },
     });
     if (marcada.count !== 1) return false;
 
-    await tx.movimientoDeTucus.create({
-      data: {
-        id: randomUUID(),
-        usuarioId: usuario.id,
-        cantidad: TUCUS_DE_BIENVENIDA,
-        motivo: "BIENVENIDA",
-        creadoEn: ahora,
-      },
+    await anotarMovimiento(tx, {
+      usuarioId: usuario.id,
+      cantidad: TUCUS_DE_BIENVENIDA,
+      motivo: "BIENVENIDA",
+      ahora,
     });
     return true;
   }, OPCIONES_DE_TRANSACCION);
@@ -131,19 +237,31 @@ export interface RenglonDeLibreta {
   creadoEn: Date;
 }
 
-/** El saldo de una cuenta y sus últimos movimientos, lo último primero. */
-export async function libretaDelUsuario(usuarioId: string): Promise<{
+/**
+ * El saldo de una cuenta, lo que puede gastar ya, si está en revisión y sus
+ * últimos movimientos, lo último primero.
+ */
+export async function libretaDelUsuario(
+  usuarioId: string,
+  ahora: Date,
+): Promise<{
   saldo: number;
+  disponibles: number;
+  congelada: boolean;
   movimientos: RenglonDeLibreta[];
 }> {
-  const [usuario, filas] = await Promise.all([
+  const [usuario, maduros, filas] = await Promise.all([
     prisma.usuario.findUniqueOrThrow({
       where: { id: usuarioId },
-      select: { saldoTucus: true },
+      select: { saldoTucus: true, tucusCongeladosEn: true },
+    }),
+    prisma.movimientoDeTucus.aggregate({
+      where: { usuarioId, disponibleDesde: { lte: ahora } },
+      _sum: { cantidad: true },
     }),
     prisma.movimientoDeTucus.findMany({
       where: { usuarioId },
-      orderBy: [{ creadoEn: "desc" }, { id: "asc" }],
+      orderBy: { numero: "desc" },
       take: MAXIMO_DE_MOVIMIENTOS_EN_LISTA,
       select: {
         id: true,
@@ -157,6 +275,8 @@ export async function libretaDelUsuario(usuarioId: string): Promise<{
 
   return {
     saldo: usuario.saldoTucus,
+    disponibles: maduros._sum.cantidad ?? 0,
+    congelada: usuario.tucusCongeladosEn !== null,
     movimientos: filas.map(({ visita, ...fila }) => ({
       ...fila,
       local: visita?.comercio.nombre ?? null,
@@ -261,7 +381,9 @@ async function paseConVecino(codigo: string, cliente: Cliente | typeof prisma) {
     where: { codigo },
     select: {
       expiraEn: true,
-      usuario: { select: { id: true, nombre: true, rol: true, email: true } },
+      usuario: {
+        select: { id: true, nombre: true, rol: true, email: true, tucusCongeladosEn: true },
+      },
     },
   });
 }
@@ -293,7 +415,12 @@ export async function visitaEnMostrador({
   ahora,
 }: {
   codigo: string;
-  comercio: { id: string; estado: "PENDIENTE" | "APROBADO" | "RECHAZADO"; esEjemplo: boolean };
+  comercio: {
+    id: string;
+    estado: "PENDIENTE" | "APROBADO" | "RECHAZADO";
+    esEjemplo: boolean;
+    visitasBloqueadas: boolean;
+  };
   comercianteId: string;
   ahora: Date;
 }): Promise<VisitaEnMostrador | null> {
@@ -319,6 +446,7 @@ export async function visitaEnMostrador({
           id: usuario.id,
           rol: usuario.rol,
           esDemo: esCorreoDeDemo(usuario.email),
+          congelado: usuario.tucusCongeladosEn !== null,
         },
         pase,
         ...delDia,
@@ -382,7 +510,7 @@ export async function registrarVisita({
 
       const comercio = await tx.comercio.findUniqueOrThrow({
         where: { id: comercioId },
-        select: { estado: true, esEjemplo: true },
+        select: { estado: true, esEjemplo: true, visitasBloqueadas: true },
       });
       const delDia = await visitasDelDia(tx, usuario.id, comercioId, dia);
 
@@ -394,6 +522,7 @@ export async function registrarVisita({
             id: usuario.id,
             rol: usuario.rol,
             esDemo: esCorreoDeDemo(usuario.email),
+            congelado: usuario.tucusCongeladosEn !== null,
           },
           pase,
           ...delDia,
@@ -414,19 +543,12 @@ export async function registrarVisita({
           creadoEn: ahora,
         },
       });
-      await tx.movimientoDeTucus.create({
-        data: {
-          id: randomUUID(),
-          usuarioId: usuario.id,
-          cantidad: TUCUS_POR_VISITA,
-          motivo: "VISITA",
-          visitaId,
-          creadoEn: ahora,
-        },
-      });
-      await tx.usuario.update({
-        where: { id: usuario.id },
-        data: { saldoTucus: { increment: TUCUS_POR_VISITA } },
+      await anotarMovimiento(tx, {
+        usuarioId: usuario.id,
+        cantidad: TUCUS_POR_VISITA,
+        motivo: "VISITA",
+        visita: { id: visitaId, disponibleDesde: ahora },
+        ahora,
       });
 
       return {
@@ -533,37 +655,218 @@ export async function registrarAnulacionDeVisita({
     });
     if (marcada.count !== 1) return { ok: false, motivo: "ya-anulada" } as const;
 
-    const descontado = await tx.usuario.updateMany({
-      where: { id: visita.usuarioId, saldoTucus: { gte: visita.tucus } },
-      data: { saldoTucus: { decrement: visita.tucus } },
-    });
-    if (descontado.count !== 1) {
-      // Deshace la marca: sin descuento no hay anulación.
-      throw new SinSaldoParaAnular();
-    }
-
-    await tx.movimientoDeTucus.create({
-      data: {
-        id: randomUUID(),
-        usuarioId: visita.usuarioId,
-        cantidad: -visita.tucus,
-        motivo: "ANULACION_DE_VISITA",
-        visitaId: id,
-        creadoEn: ahora,
-      },
+    // Sin saldo no hay anulación: `SaldoInsuficiente` deshace también la
+    // marca de arriba.
+    await anotarMovimiento(tx, {
+      usuarioId: visita.usuarioId,
+      cantidad: -visita.tucus,
+      motivo: "ANULACION_DE_VISITA",
+      visita: { id, disponibleDesde: await maduracionDeLaVisita(tx, id) },
+      ahora,
+      sinNegativo: true,
     });
     return { ok: true } as const;
   }, OPCIONES_DE_TRANSACCION).catch((error: unknown) => {
-    if (error instanceof SinSaldoParaAnular) {
+    if (error instanceof SaldoInsuficiente) {
       return { ok: false, motivo: "ya-gastados" } as const;
     }
     throw error;
   });
 }
 
-class SinSaldoParaAnular extends Error {
-  constructor() {
-    super("el vecino ya gastó esos Tucus");
-    this.name = "SinSaldoParaAnular";
-  }
+// --------------------------------------------------------------------------
+// Municipalidad: revertir una visita
+// --------------------------------------------------------------------------
+
+/**
+ * La Municipalidad deshace una visita al auditar y le quita al vecino los
+ * Tucus que le dio. Lo registra en `RegistroDeAdmin`, con el motivo.
+ *
+ * A diferencia de la anulación del local, no tiene plazo y **puede dejar el
+ * saldo en negativo**: si esos Tucus ya se gastaron, la cuenta queda debiendo
+ * y lo que gane después lo va cubriendo. Los Tucus fabricados no se quedan
+ * en ningún lado.
+ *
+ * `soloDeEjemplo`: el administrador de demostración sólo revierte visitas en
+ * locales de ejemplo. Se verifica contra la base.
+ */
+export async function revertirVisitaMunicipal({
+  visitaId,
+  adminId,
+  motivo,
+  soloDeEjemplo,
+  ahora,
+}: {
+  visitaId: string;
+  adminId: string;
+  motivo: string;
+  soloDeEjemplo: boolean;
+  ahora: Date;
+}): Promise<
+  | { ok: true; usuarioId: string; comercioId: string }
+  | { ok: false; motivo: "no-encontrada" | "ya-anulada" | "no-permitido" }
+> {
+  if (!esUuid(visitaId)) return { ok: false, motivo: "no-encontrada" };
+  const id = visitaId.toLowerCase();
+
+  return prisma.$transaction(async (tx) => {
+    const visita = await tx.visita.findUnique({
+      where: { id },
+      select: {
+        usuarioId: true,
+        comercioId: true,
+        tucus: true,
+        anuladaEn: true,
+        comercio: { select: { esEjemplo: true } },
+      },
+    });
+    if (!visita) return { ok: false, motivo: "no-encontrada" } as const;
+    if (soloDeEjemplo && !visita.comercio.esEjemplo) {
+      return { ok: false, motivo: "no-permitido" } as const;
+    }
+
+    const marcada = await tx.visita.updateMany({
+      where: { id, anuladaEn: null },
+      data: { anuladaEn: ahora, anuladaPorId: adminId },
+    });
+    if (marcada.count !== 1) return { ok: false, motivo: "ya-anulada" } as const;
+
+    await anotarMovimiento(tx, {
+      usuarioId: visita.usuarioId,
+      cantidad: -visita.tucus,
+      motivo: "REVERSION_MUNICIPAL",
+      visita: { id, disponibleDesde: await maduracionDeLaVisita(tx, id) },
+      ahora,
+    });
+    await tx.registroDeAdmin.create({
+      data: {
+        id: randomUUID(),
+        adminId,
+        accion: "REVERTIR_VISITA",
+        usuarioId: visita.usuarioId,
+        comercioId: visita.comercioId,
+        visitaId: id,
+        motivo,
+        creadoEn: ahora,
+      },
+      select: { id: true },
+    });
+    return { ok: true, usuarioId: visita.usuarioId, comercioId: visita.comercioId } as const;
+  }, OPCIONES_DE_TRANSACCION);
+}
+
+// --------------------------------------------------------------------------
+// Municipalidad: congelar una cuenta, bloquear un local
+// --------------------------------------------------------------------------
+
+/**
+ * Congela o descongela los Tucus de una cuenta, y lo registra. Congelada, la
+ * cuenta no suma visitas y —cuando se puedan gastar— no los gasta.
+ *
+ * `soloFicticias`: el administrador de demostración sólo congela cuentas de
+ * ejemplo (correo `.invalid`). Se verifica contra la base.
+ */
+export async function cambiarCongelamiento({
+  usuarioId,
+  congelar,
+  motivo,
+  adminId,
+  soloFicticias,
+  ahora,
+}: {
+  usuarioId: string;
+  congelar: boolean;
+  /** Ya validado. Sólo se usa al congelar. */
+  motivo: string | null;
+  adminId: string;
+  soloFicticias: boolean;
+  ahora: Date;
+}): Promise<{ ok: true } | { ok: false; motivo: "no-encontrada" | "cambio" | "no-permitido" }> {
+  if (!esUuid(usuarioId)) return { ok: false, motivo: "no-encontrada" };
+  const id = usuarioId.toLowerCase();
+
+  return prisma.$transaction(async (tx) => {
+    const cuenta = await tx.usuario.findUnique({
+      where: { id },
+      select: { rol: true, email: true },
+    });
+    if (!cuenta || cuenta.rol === "ADMIN") return { ok: false, motivo: "no-encontrada" } as const;
+    if (soloFicticias && !cuenta.email.trim().toLowerCase().endsWith(".invalid")) {
+      return { ok: false, motivo: "no-permitido" } as const;
+    }
+
+    const { count } = await tx.usuario.updateMany({
+      where: { id, tucusCongeladosEn: congelar ? null : { not: null } },
+      data: { tucusCongeladosEn: congelar ? ahora : null },
+    });
+    if (count !== 1) return { ok: false, motivo: "cambio" } as const;
+
+    await tx.registroDeAdmin.create({
+      data: {
+        id: randomUUID(),
+        adminId,
+        accion: congelar ? "CONGELAR_TUCUS" : "DESCONGELAR_TUCUS",
+        usuarioId: id,
+        motivo: congelar ? motivo : null,
+        creadoEn: ahora,
+      },
+      select: { id: true },
+    });
+    return { ok: true } as const;
+  }, OPCIONES_DE_TRANSACCION);
+}
+
+/**
+ * Le quita (o le devuelve) a un local la posibilidad de sumar visitas, y lo
+ * registra. El resto del local sigue igual: el directorio, sus cupones.
+ *
+ * `soloDeEjemplo`: el administrador de demostración sólo bloquea locales de
+ * ejemplo.
+ */
+export async function cambiarBloqueoDeVisitas({
+  comercioId,
+  bloquear,
+  motivo,
+  adminId,
+  soloDeEjemplo,
+  ahora,
+}: {
+  comercioId: string;
+  bloquear: boolean;
+  /** Ya validado. Sólo se usa al bloquear. */
+  motivo: string | null;
+  adminId: string;
+  soloDeEjemplo: boolean;
+  ahora: Date;
+}): Promise<{ ok: true } | { ok: false; motivo: "no-encontrado" | "cambio" | "no-permitido" }> {
+  if (!esUuid(comercioId)) return { ok: false, motivo: "no-encontrado" };
+  const id = comercioId.toLowerCase();
+
+  return prisma.$transaction(async (tx) => {
+    const comercio = await tx.comercio.findUnique({
+      where: { id },
+      select: { esEjemplo: true },
+    });
+    if (!comercio) return { ok: false, motivo: "no-encontrado" } as const;
+    if (soloDeEjemplo && !comercio.esEjemplo) return { ok: false, motivo: "no-permitido" } as const;
+
+    const { count } = await tx.comercio.updateMany({
+      where: { id, visitasBloqueadas: !bloquear },
+      data: { visitasBloqueadas: bloquear },
+    });
+    if (count !== 1) return { ok: false, motivo: "cambio" } as const;
+
+    await tx.registroDeAdmin.create({
+      data: {
+        id: randomUUID(),
+        adminId,
+        accion: bloquear ? "BLOQUEAR_VISITAS" : "DESBLOQUEAR_VISITAS",
+        comercioId: id,
+        motivo: bloquear ? motivo : null,
+        creadoEn: ahora,
+      },
+      select: { id: true },
+    });
+    return { ok: true } as const;
+  }, OPCIONES_DE_TRANSACCION);
 }

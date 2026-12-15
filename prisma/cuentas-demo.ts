@@ -239,7 +239,7 @@ async function borrarTucus(tx: Tx, existente: Existente): Promise<number> {
   await tx.paseDeVisita.deleteMany({ where: deLasCuentas });
   await tx.usuario.updateMany({
     where: { id: { in: existente.ids } },
-    data: { saldoTucus: 0, bienvenidaTucusEn: null },
+    data: { saldoTucus: 0, bienvenidaTucusEn: null, tucusCongeladosEn: null },
   });
   return count;
 }

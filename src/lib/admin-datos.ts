@@ -1283,7 +1283,7 @@ const REGISTRO_EN_LISTA = {
   cupon: { select: { titulo: true } },
   // La cuenta, en las acciones sobre una cuenta (crearla, restablecerle la
   // clave). Nombre y correo: es como la administración la tiene identificada.
-  usuario: { select: { nombre: true, email: true } },
+  usuario: { select: { id: true, nombre: true, email: true } },
 } satisfies Prisma.RegistroDeAdminSelect;
 
 export type RegistroEnLista = Prisma.RegistroDeAdminGetPayload<{
@@ -1315,7 +1315,7 @@ export async function listarActividad(
   // sin correo. El correo vacío le dice a la página que no arme el enlace.
   const registros = filas.map((registro) =>
     registro.usuario && !veDatosDeLaPersona(quienMira, registro.usuario)
-      ? { ...registro, usuario: { nombre: OCULTO_EN_DEMO, email: "" } }
+      ? { ...registro, usuario: { id: "", nombre: OCULTO_EN_DEMO, email: "" } }
       : registro,
   );
 
