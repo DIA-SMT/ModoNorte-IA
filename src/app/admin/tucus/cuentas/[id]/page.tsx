@@ -120,7 +120,7 @@ export default async function FichaDeTucusDeAdmin({
               <Badge tono="verde">Normal</Badge>
             )}
           </Dato>
-          <Dato rotulo="Dueña de un local">
+          <Dato rotulo="Local propio">
             {cuenta.local ? (
               <Link href={`/admin/tucus/locales/${cuenta.local.id}`} className={ENLACE}>
                 {cuenta.local.nombre}
@@ -243,6 +243,9 @@ export default async function FichaDeTucusDeAdmin({
                         renglon.motivo === "VISITA" &&
                         renglon.visita &&
                         !renglon.visita.anulada && (
+                          // Abierto, el formulario del motivo necesita ancho: en una columna
+                          // angosta de la tabla quedaba de una palabra por renglón.
+                          <div className="[&_form]:w-72">
                           <AccionConMotivo
                             accion={revertirVisita}
                             campos={{ id: renglon.visita.id, volver: "cuenta" }}
@@ -253,6 +256,7 @@ export default async function FichaDeTucusDeAdmin({
                           >
                             Revertir…
                           </AccionConMotivo>
+                          </div>
                         )}
                     </Td>
                   </TablaFila>
