@@ -202,6 +202,9 @@ export default async function VisitasDeUnLocal({
                     </Td>
                     <Td>
                       {puedeActuar && !visita.anuladaEn && (
+                        // Abierto, el formulario del motivo necesita ancho: en una columna
+                        // angosta de la tabla quedaba de una palabra por renglón.
+                        <div className="[&_form]:w-72">
                         <AccionConMotivo
                           accion={revertirVisita}
                           campos={{ id: visita.id, volver: "local" }}
@@ -212,6 +215,7 @@ export default async function VisitasDeUnLocal({
                         >
                           Revertir…
                         </AccionConMotivo>
+                        </div>
                       )}
                     </Td>
                   </TablaFila>
