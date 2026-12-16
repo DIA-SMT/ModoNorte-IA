@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  cargaEnCaja,
   conSigno,
   diaEnTucuman,
   enCaja,
@@ -275,5 +276,39 @@ describe("cómo se dice", () => {
       "Café del Patio anuló una compra de $12.500",
     );
     expect(textoDelMovimiento("REVERSION_MUNICIPAL", null)).toBe("La Municipalidad revirtió una carga");
+  });
+});
+
+describe("cargaEnCaja", () => {
+  const compra = { numero: 7, cantidad: 12, motivo: "COMPRA", saldoEnLocal: 42, importeCentavos: 1_250_000 } as const;
+  const visita = { numero: 8, cantidad: 10, motivo: "VISITA", saldoEnLocal: 52, importeCentavos: null } as const;
+
+  it("sin cargas, no hay nada que anunciar", () => {
+    expect(cargaEnCaja([])).toBeNull();
+  });
+
+  it("suma la compra y la visita del mismo escaneo", () => {
+    expect(cargaEnCaja([visita, compra])).toEqual({
+      numero: 8,
+      tucus: 22,
+      compra: { tucus: 12, importeCentavos: 1_250_000 },
+      visita: { tucus: 10 },
+      saldoEnLocal: 52,
+    });
+  });
+
+  it("sólo la visita", () => {
+    expect(cargaEnCaja([{ ...visita, numero: 3, saldoEnLocal: 10 }])).toEqual({
+      numero: 3,
+      tucus: 10,
+      compra: null,
+      visita: { tucus: 10 },
+      saldoEnLocal: 10,
+    });
+  });
+
+  it("no cuenta lo que no es una carga de la caja", () => {
+    const anulacion = { numero: 9, cantidad: -12, motivo: "ANULACION_DE_COMPRA", saldoEnLocal: 40, importeCentavos: null } as const;
+    expect(cargaEnCaja([compra, anulacion])).toMatchObject({ numero: 7, tucus: 12, saldoEnLocal: 42 });
   });
 });

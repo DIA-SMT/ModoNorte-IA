@@ -15,6 +15,12 @@ interface Props {
   clave: string;
   /** El importe con que volver, en pesos, si la carga anterior no salió. */
   pesosIniciales?: string;
+  /** La visita de hoy, si todavía se le puede sumar: va junto con la compra. */
+  visita: { tucus: number } | null;
+  /** Si la visita no va, por qué, en una línea (por ejemplo, «ya la sumó hoy»). */
+  sinVisita?: string | null;
+  /** Volver con la visita apagada, si así estaba en el intento anterior. */
+  visitaInicial?: boolean;
 }
 
 /** Hasta $9.999.999: el servidor acepta hasta $5.000.000 y avisa si se pasa. */
@@ -43,14 +49,28 @@ function soloCifras(texto: string): string {
  *
  * Los importes van en pesos enteros: con una regla de pesos, los centavos no
  * cambian los Tucus de nadie.
+ *
+ * La visita del día va en la misma carga, prendida de entrada: quien compra
+ * también vino. Se apaga con el interruptor.
  */
-export function CargaDeCompra({ cliente, centavosPorTucu, clave, pesosIniciales = "" }: Props) {
+export function CargaDeCompra({
+  cliente,
+  centavosPorTucu,
+  clave,
+  pesosIniciales = "",
+  visita,
+  sinVisita = null,
+  visitaInicial = true,
+}: Props) {
   const [cifras, setCifras] = useState(() => soloCifras(pesosIniciales));
   const [revisando, setRevisando] = useState(false);
   const [ticket, setTicket] = useState("");
+  const [conVisita, setConVisita] = useState(visita !== null && visitaInicial);
 
   const pesos = cifras === "" ? 0 : Number(cifras);
   const cantidad = Math.floor((pesos * 100) / centavosPorTucu);
+  const deLaVisita = conVisita && visita ? visita.tucus : 0;
+  const total = cantidad + deLaVisita;
   const pesosPorTucu = centavosPorTucu / 100;
   const falta = Math.max(0, pesosPorTucu - pesos);
 
@@ -69,6 +89,7 @@ export function CargaDeCompra({ cliente, centavosPorTucu, clave, pesosIniciales 
         <input type="hidden" name="importe" value={cifras} />
         <input type="hidden" name="clave" value={clave} />
         <input type="hidden" name="regla" value={centavosPorTucu} />
+        <input type="hidden" name="visita" value={deLaVisita > 0 ? "1" : "0"} />
 
         <h2 className="titulo text-2xl text-tinta-900">Revisá antes de confirmar</h2>
         <dl className="divide-y divide-tinta-900/10 rounded-2xl bg-papel-50 ring-1 ring-tinta-900/10">
@@ -76,6 +97,12 @@ export function CargaDeCompra({ cliente, centavosPorTucu, clave, pesosIniciales 
             ["Cliente", cliente.nombre],
             ["Importe de la compra", `$${PESOS.format(pesos)}`],
             ["Regla del local", `1 Tucu cada $${PESOS.format(pesosPorTucu)}`],
+            ...(deLaVisita > 0
+              ? [
+                  ["Por la compra", `+${tucus(cantidad)}`],
+                  ["Por la visita de hoy", `+${tucus(deLaVisita)}`],
+                ]
+              : []),
           ].map(([rotulo, valor]) => (
             <div key={rotulo} className="flex items-baseline justify-between gap-4 px-4 py-3">
               <dt className="text-sm text-slate-600">{rotulo}</dt>
@@ -84,7 +111,7 @@ export function CargaDeCompra({ cliente, centavosPorTucu, clave, pesosIniciales 
           ))}
           <div className="flex items-baseline justify-between gap-4 px-4 py-3">
             <dt className="text-sm text-slate-600">Va a sumar</dt>
-            <dd className="text-right text-2xl font-bold text-emerald-700">+{tucus(cantidad)}</dd>
+            <dd className="text-right text-2xl font-bold text-emerald-700">+{tucus(total)}</dd>
           </div>
         </dl>
 
@@ -109,7 +136,7 @@ export function CargaDeCompra({ cliente, centavosPorTucu, clave, pesosIniciales 
         </div>
 
         <BotonEnvio ancho textoEnviando="Cargando…" className="h-16 rounded-2xl text-xl font-semibold">
-          Confirmar · +{tucus(cantidad)}
+          Confirmar · +{tucus(total)}
         </BotonEnvio>
         <button
           type="button"
@@ -150,7 +177,12 @@ export function CargaDeCompra({ cliente, centavosPorTucu, clave, pesosIniciales 
           {pesos === 0 ? (
             <span className="text-slate-500">1 Tucu cada ${PESOS.format(pesosPorTucu)}</span>
           ) : cantidad > 0 ? (
-            <span className="font-semibold text-emerald-700">Suma +{tucus(cantidad)}</span>
+            <span className="font-semibold text-emerald-700">
+              Suma +{tucus(total)}
+              {deLaVisita > 0 && (
+                <span className="font-normal text-slate-600"> ({NUMERO.format(cantidad)} + {NUMERO.format(deLaVisita)} de la visita)</span>
+              )}
+            </span>
           ) : (
             <span className="text-slate-600">
               Faltan ${PESOS.format(falta)} para el primer Tucu
@@ -158,6 +190,28 @@ export function CargaDeCompra({ cliente, centavosPorTucu, clave, pesosIniciales 
           )}
         </p>
       </div>
+
+      {visita ? (
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-emerald-50 px-4 py-3 ring-1 ring-emerald-700/20">
+          <span className="min-w-0">
+            <span className="block font-semibold text-tinta-900">Sumar la visita de hoy</span>
+            <span className="block text-sm text-slate-600">+{tucus(visita.tucus)}, una vez por día</span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={conVisita}
+            onChange={(evento) => setConVisita(evento.target.checked)}
+            className="peer sr-only"
+          />
+          <span
+            aria-hidden="true"
+            className="relative h-7 w-12 shrink-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-emerald-600 peer-focus-visible:ring-2 peer-focus-visible:ring-municipal-500 peer-focus-visible:ring-offset-2 after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5"
+          />
+        </label>
+      ) : (
+        sinVisita && <p className="rounded-2xl bg-slate-100 px-4 py-2.5 text-sm text-slate-600">{sinVisita}</p>
+      )}
 
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Teclado numérico">
         {TECLAS.map((tecla) => (

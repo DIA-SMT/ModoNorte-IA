@@ -176,8 +176,8 @@ async function Recientes({ comercioId, ahora }: { comercioId: string; ahora: Dat
  *
  * El cliente escanea el QR fijo del local con su celular y aparece en la
  * lista «En caja» durante 15 minutos. El vendedor lo elige, escribe el importe
- * de la compra —los Tucus salen de la regla del local—, revisa y confirma. Si
- * no compró, le carga la visita.
+ * de la compra —los Tucus salen de la regla del local—, revisa y confirma. La
+ * visita del día va en la misma carga; si no compró, se carga sola.
  *
  * Tres pantallas en la misma dirección: la lista (sin parámetros), la carga
  * (`?cliente=`) y el comprobante (`?listo=`).
@@ -223,12 +223,23 @@ export default async function Caja({ searchParams }: { searchParams: Promise<Par
         <>
           <AlTope clave={`listo:${listo}`} />
           <h1 className="sr-only">Compra cargada</h1>
-          <Resultado tono="exito" titulo={`+${formatearTucus(comprobante.tucus)} para ${comprobante.nombre}`}>
+          <Resultado
+            tono="exito"
+            titulo={`+${formatearTucus(comprobante.tucus + (comprobante.visita?.tucus ?? 0))} para ${comprobante.nombre}`}
+          >
             <dl className="mt-2 space-y-1 text-sm text-slate-700">
               {comprobante.importeCentavos !== null && (
                 <div>
                   <dt className="inline">Compra: </dt>
-                  <dd className="inline font-semibold">{formatearPesos(comprobante.importeCentavos)}</dd>
+                  <dd className="inline font-semibold">
+                    {formatearPesos(comprobante.importeCentavos)} · +{formatearTucus(comprobante.tucus)}
+                  </dd>
+                </div>
+              )}
+              {comprobante.visita && (
+                <div>
+                  <dt className="inline">Visita de hoy: </dt>
+                  <dd className="inline font-semibold">+{formatearTucus(comprobante.visita.tucus)}</dd>
                 </div>
               )}
               {comprobante.numeroDeTicket && (
@@ -254,7 +265,7 @@ export default async function Caja({ searchParams }: { searchParams: Promise<Par
             Nueva venta
           </Link>
           <p className="mt-4 text-center text-sm leading-relaxed text-slate-600">
-            ¿Te equivocaste? Podés anularla abajo durante 24 horas.
+            ¿Te equivocaste? Podés anular la compra o la visita abajo durante 24 horas.
           </p>
           <Recientes comercioId={comercio.id} ahora={ahora} />
         </>
@@ -367,6 +378,13 @@ export default async function Caja({ searchParams }: { searchParams: Promise<Par
               centavosPorTucu={datos.regla.centavosPorTucu}
               clave={randomUUID()}
               pesosIniciales={pesosIniciales}
+              visita={datos.visita.ok ? { tucus: datos.regla.tucusPorVisita } : null}
+              sinVisita={
+                !datos.visita.ok && datos.visita.motivo === "ya-sumada"
+                  ? "Ya sumó la visita de hoy: esta vez va sólo la compra."
+                  : null
+              }
+              visitaInicial={primero(parametros.visita) !== "0"}
             />
           ) : (
             <Alerta
@@ -379,29 +397,25 @@ export default async function Caja({ searchParams }: { searchParams: Promise<Par
           )}
         </Tarjeta>
 
-        <Tarjeta className="mt-4">
-          <h2 className="font-semibold text-tinta-900">¿No compró nada?</h2>
-          {datos.visita.ok ? (
-            <form action={cargarVisitaEnCaja} className="mt-3">
+        {datos.visita.ok && (
+          <Tarjeta className="mt-4">
+            <form action={cargarVisitaEnCaja} className="space-y-3">
               <input type="hidden" name="cliente" value={datos.usuarioId} />
-              <p className="mb-3 text-sm text-slate-600">
-                Cargale la visita: {formatearTucus(datos.regla.tucusPorVisita)}, una vez por día.
-              </p>
+              <div>
+                <h2 className="font-semibold text-tinta-900">¿No compró nada?</h2>
+                <p className="text-sm text-slate-600">Cargale sólo la visita de hoy.</p>
+              </div>
               <BotonEnvio
                 variante="secundario"
                 ancho
                 textoEnviando="Cargando…"
-                className="h-14 rounded-2xl text-lg font-semibold"
+                className="h-12 rounded-2xl font-semibold"
               >
-                Cargar visita · +{formatearTucus(datos.regla.tucusPorVisita)}
+                Visita · +{formatearTucus(datos.regla.tucusPorVisita)}
               </BotonEnvio>
             </form>
-          ) : (
-            <p className="mt-2 text-sm text-slate-600">
-              {textoDeNoCargar(datos.visita.motivo).texto}
-            </p>
-          )}
-        </Tarjeta>
+          </Tarjeta>
+        )}
       </>
     );
   }

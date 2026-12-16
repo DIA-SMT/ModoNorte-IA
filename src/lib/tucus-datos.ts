@@ -10,6 +10,8 @@ import { claveDeLibreta, HUELLA_INICIAL, huellaDeRenglon } from "@/lib/tucus-hue
 import {
   diaEnTucuman,
   DURACION_EN_CAJA,
+  cargaEnCaja,
+  type CargaEnCaja,
   enCaja,
   puedeAnularCarga,
   puedeCargar,
@@ -332,15 +334,7 @@ export async function registrarLlegada({
 export type EstadoEnCaja =
   | { estado: "esperando"; venceEn: Date }
   | { estado: "vencida" }
-  | {
-      estado: "cargada";
-      /** El número del renglón, para darlo por visto. */
-      numero: number;
-      tucus: number;
-      motivo: MotivoDeTucus;
-      importeCentavos: number | null;
-      saldoEnLocal: number;
-    };
+  | ({ estado: "cargada" } & CargaEnCaja);
 
 /**
  * Lo que ve el cliente mientras espera en la caja: si ya le cargaron algo
@@ -362,14 +356,16 @@ export async function estadoEnCaja({
   if (!presencia) return { estado: "vencida" };
 
   if (presencia.atendidaEn) {
-    const renglon = await prisma.movimientoDeTucus.findFirst({
+    // La compra y la visita de una misma confirmación son dos renglones.
+    const renglones = await prisma.movimientoDeTucus.findMany({
       where: {
         usuarioId,
         comercioId,
         motivo: { in: ["COMPRA", "VISITA"] },
         creadoEn: { gte: presencia.llegadaEn },
       },
-      orderBy: { numero: "desc" },
+      orderBy: { numero: "asc" },
+      take: 10,
       select: {
         numero: true,
         cantidad: true,
@@ -378,16 +374,13 @@ export async function estadoEnCaja({
         compra: { select: { importeCentavos: true } },
       },
     });
-    if (renglon) {
-      return {
-        estado: "cargada",
-        numero: renglon.numero,
-        tucus: renglon.cantidad,
-        motivo: renglon.motivo,
-        importeCentavos: renglon.compra?.importeCentavos ?? null,
-        saldoEnLocal: renglon.saldoEnLocal ?? 0,
-      };
-    }
+    const carga = cargaEnCaja(
+      renglones.map(({ compra, ...renglon }) => ({
+        ...renglon,
+        importeCentavos: compra?.importeCentavos ?? null,
+      })),
+    );
+    if (carga) return { estado: "cargada", ...carga };
   }
   if (!enCaja(presencia, ahora)) return { estado: "vencida" };
   return {
@@ -669,6 +662,8 @@ export interface Comprobante {
   saldoAnterior: number;
   saldoNuevo: number;
   creadoEn: Date;
+  /** La visita que se cargó junto con la compra, si se cargó. */
+  visita: { id: string; tucus: number } | null;
 }
 
 export type ResultadoDeCarga =
@@ -707,6 +702,7 @@ async function comprobanteDeCompra(
       centavosPorTucu: true,
       numeroDeTicket: true,
       creadoEn: true,
+      usuarioId: true,
       usuario: { select: { nombre: true } },
       movimientos: {
         where: { motivo: "COMPRA" },
@@ -717,7 +713,17 @@ async function comprobanteDeCompra(
   });
   if (!compra) return null;
   const renglon = compra.movimientos[0];
-  const saldoNuevo = renglon?.saldoEnLocal ?? 0;
+  // La visita que fue con la compra: misma persona, mismo local, mismo instante.
+  const visita = await cliente.visita.findFirst({
+    where: { usuarioId: compra.usuarioId, comercioId, creadoEn: compra.creadoEn },
+    select: {
+      id: true,
+      tucus: true,
+      movimientos: { where: { motivo: "VISITA" }, select: { saldoEnLocal: true }, take: 1 },
+    },
+  });
+  const saldoTrasLaCompra = renglon?.saldoEnLocal ?? 0;
+  const saldoNuevo = visita?.movimientos[0]?.saldoEnLocal ?? saldoTrasLaCompra;
   return {
     id: compra.id,
     tipo: "compra",
@@ -726,9 +732,10 @@ async function comprobanteDeCompra(
     importeCentavos: compra.importeCentavos,
     centavosPorTucu: compra.centavosPorTucu,
     numeroDeTicket: compra.numeroDeTicket,
-    saldoAnterior: saldoNuevo - (renglon?.cantidad ?? 0),
+    saldoAnterior: saldoTrasLaCompra - (renglon?.cantidad ?? 0),
     saldoNuevo,
     creadoEn: compra.creadoEn,
+    visita: visita && { id: visita.id, tucus: visita.tucus },
   };
 }
 
@@ -755,6 +762,10 @@ export async function comprobanteDelLocal(
  *  3. Si la regla cambió desde que el vendedor vio la revisión, no se carga:
  *     tiene que volver a confirmar con la nueva.
  *  4. La compra, el renglón, los saldos y la presencia atendida, juntos.
+ *  5. Con `conVisita`, también la visita del día, en la misma transacción:
+ *     la compra y la visita son una sola carga para ese escaneo. Si la visita
+ *     ya no corresponde (otra caja la sumó recién), va sólo la compra y el
+ *     comprobante sale sin visita.
  */
 export async function cargarCompra({
   comercio,
@@ -764,6 +775,7 @@ export async function cargarCompra({
   numeroDeTicket,
   clave,
   centavosPorTucuEsperados,
+  conVisita = false,
   ahora,
 }: {
   comercio: ComercioParaCargar;
@@ -775,6 +787,8 @@ export async function cargarCompra({
   clave: string;
   /** La regla que el vendedor vio en la revisión. */
   centavosPorTucuEsperados: number;
+  /** Sumarle también la visita de hoy. */
+  conVisita?: boolean;
   ahora: Date;
 }): Promise<ResultadoDeCarga> {
   if (!esUuid(usuarioId)) return { ok: false, motivo: "no-encontrado" };
@@ -845,6 +859,33 @@ export async function cargarCompra({
         compraId,
         ahora,
       });
+
+      let visita: Comprobante["visita"] = null;
+      let saldoNuevo = despues;
+      if (conVisita && datos.visita.ok) {
+        visita = { id: randomUUID(), tucus: datos.regla.tucusPorVisita };
+        await tx.visita.create({
+          data: {
+            id: visita.id,
+            usuarioId: clienteId,
+            comercioId: comercio.id,
+            dia: diaEnTucuman(ahora),
+            tucus: visita.tucus,
+            confirmadaPorId: vendedorId,
+            creadoEn: ahora,
+          },
+          select: { id: true },
+        });
+        ({ despues: saldoNuevo } = await anotarMovimiento(tx, {
+          usuarioId: clienteId,
+          comercioId: comercio.id,
+          cantidad: visita.tucus,
+          motivo: "VISITA",
+          visitaId: visita.id,
+          ahora,
+        }));
+      }
+
       await tx.presenciaEnCaja.update({
         where: { usuarioId_comercioId: { usuarioId: clienteId, comercioId: comercio.id } },
         data: { atendidaEn: ahora },
@@ -863,8 +904,9 @@ export async function cargarCompra({
           centavosPorTucu: datos.regla.centavosPorTucu,
           numeroDeTicket,
           saldoAnterior: antes,
-          saldoNuevo: despues,
+          saldoNuevo,
           creadoEn: ahora,
+          visita,
         },
       } as const;
     }, OPCIONES_DE_TRANSACCION);
@@ -950,6 +992,7 @@ export async function cargarVisita({
           saldoAnterior: antes,
           saldoNuevo: despues,
           creadoEn: ahora,
+          visita: null,
         },
       } as const;
     }, OPCIONES_DE_TRANSACCION);

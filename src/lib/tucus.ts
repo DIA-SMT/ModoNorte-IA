@@ -19,8 +19,9 @@ import { ZONA_HORARIA } from "@/lib/fechas";
  *  2. El vendedor lo elige y carga la **compra**: escribe el importe y los
  *     Tucus salen de la regla del local («1 Tucu cada $1.000»). Nunca se
  *     escriben puntos a mano.
- *  3. O, si no compró, le carga la **visita**: los Tucus por visita de la
- *     regla, una vez por día y por local.
+ *  3. Y la **visita**: los Tucus por visita de la regla, una vez por día y
+ *     por local. Va junto con la compra, en la misma confirmación, o sola si
+ *     no compró nada.
  *
  * El orden —primero escanea el cliente, después carga el vendedor— es a
  * propósito: el vendedor siempre ve a quién le carga, y un QR fotografiado no
@@ -171,6 +172,58 @@ export function enCaja(
   return ahora.getTime() - presencia.llegadaEn.getTime() <= DURACION_EN_CAJA;
 }
 
+/** Un renglón que la caja le cargó a alguien, tal como sale de la libreta. */
+export interface RenglonDeCaja {
+  numero: number;
+  cantidad: number;
+  motivo: MotivoDeTucus;
+  saldoEnLocal: number | null;
+  /** El importe, si el renglón es de una compra. */
+  importeCentavos: number | null;
+}
+
+/** Lo que le cargaron a alguien con un mismo escaneo: la compra, la visita o las dos. */
+export interface CargaEnCaja {
+  /** El último renglón, para darlo por visto. */
+  numero: number;
+  /** Todo lo que sumó con este escaneo. */
+  tucus: number;
+  compra: { tucus: number; importeCentavos: number } | null;
+  visita: { tucus: number } | null;
+  /** Lo que tiene en el local después de la carga. */
+  saldoEnLocal: number;
+}
+
+/**
+ * Junta lo que la caja cargó desde que la persona escaneó. Una compra con
+ * visita son dos renglones de la libreta, y el cliente tiene que ver la suma,
+ * no sólo el último. `null` si no le cargaron nada.
+ */
+export function cargaEnCaja(renglones: readonly RenglonDeCaja[]): CargaEnCaja | null {
+  const cargas = renglones
+    .filter((r) => (r.motivo === "COMPRA" || r.motivo === "VISITA") && r.cantidad > 0)
+    .sort((a, b) => a.numero - b.numero);
+  const ultimo = cargas.at(-1);
+  if (!ultimo) return null;
+
+  const compras = cargas.filter((r) => r.motivo === "COMPRA");
+  const visitas = cargas.filter((r) => r.motivo === "VISITA");
+  const suma = (lista: readonly RenglonDeCaja[]) => lista.reduce((total, r) => total + r.cantidad, 0);
+  return {
+    numero: ultimo.numero,
+    tucus: suma(cargas),
+    compra:
+      compras.length > 0
+        ? {
+            tucus: suma(compras),
+            importeCentavos: compras.reduce((total, r) => total + (r.importeCentavos ?? 0), 0),
+          }
+        : null,
+    visita: visitas.length > 0 ? { tucus: suma(visitas) } : null,
+    saldoEnLocal: ultimo.saldoEnLocal ?? 0,
+  };
+}
+
 // --------------------------------------------------------------------------
 // El día
 // --------------------------------------------------------------------------
@@ -208,7 +261,8 @@ export function diaEnTucuman(instante: Date): Date {
  *                              suspendieron.
  *  · `cargas-bloqueadas`    → la Municipalidad pausó las cargas del local.
  *  · `no-esta-en-caja`      → no escaneó el QR, ya pasaron 15 minutos o ya
- *                              le cargaron algo con ese escaneo.
+ *                              le cargaron algo con ese escaneo (la compra y
+ *                              la visita, si van juntas, son una sola carga).
  *  · `propio`               → el dueño del local escaneó su propia caja.
  *  · `es-admin`             → una cuenta municipal.
  *  · `en-revision`          → la Municipalidad congeló sus Tucus.
