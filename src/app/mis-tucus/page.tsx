@@ -3,7 +3,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { AvisoDeInstalacion } from "@/components/tucus/app/instalar-app";
 import { SaldoALaVista } from "@/components/tucus/app/saldo-a-la-vista";
 import { TucusEnElCelular } from "@/components/tucus/app/tucus-en-el-celular";
 import {
@@ -215,8 +214,6 @@ export default async function InicioDeTucus() {
             </li>
           ))}
         </ul>
-
-        <AvisoDeInstalacion />
 
         {congelada && (
           <p className="mx-5 rounded-[18px] bg-amber-50 lg:mx-0 px-5 py-4 text-sm leading-relaxed text-amber-900">

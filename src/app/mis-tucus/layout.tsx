@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 import { BarraDeLaApp, BarraLateral } from "@/components/tucus/app/barra-de-la-app";
-import { CapturaDeInstalacion } from "@/components/tucus/app/instalar-app";
+import { AlertaDeInstalacion, CapturaDeInstalacion } from "@/components/tucus/app/instalar-app";
 
 /*
   «Mis Tucus» es una app dentro del sitio: sin el encabezado del Mercado, a lo
@@ -37,6 +37,7 @@ export default function AppDeTucus({ children }: { children: ReactNode }) {
       </main>
       <BarraDeLaApp />
       <CapturaDeInstalacion />
+      <AlertaDeInstalacion />
     </div>
   );
 }
