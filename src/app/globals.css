@@ -287,6 +287,17 @@
     translate: 0 0;
   }
 }
+/* La alerta para instalar Tucus: el velo aparece y la hoja sube desde abajo. */
+@keyframes velo-aparece {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hoja-sube {
+  from {
+    translate: 0 100%;
+  }
+}
 @keyframes llenar {
   from {
     transform: scaleY(0);
