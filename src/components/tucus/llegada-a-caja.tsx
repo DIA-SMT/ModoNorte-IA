@@ -13,8 +13,9 @@ type Estado =
       tipo: "cargada";
       local: { id: string; nombre: string };
       tucus: number;
-      esCompra: boolean;
+      /** El importe de la compra, si hubo compra. */
       importeCentavos: number | null;
+      conVisita: boolean;
       saldoEnLocal: number;
     }
   | { tipo: "vencida"; local: { id: string; nombre: string } }
@@ -26,6 +27,13 @@ const PESOS = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
 
 function tucus(cantidad: number): string {
   return `${NUMERO.format(cantidad)} ${cantidad === 1 ? "TUCU" : "TUCUS"}`;
+}
+
+/** «por tu compra de $12.500 y tu visita», «por tu visita»… */
+function porQue(importeCentavos: number | null, conVisita: boolean): string {
+  if (importeCentavos === null) return "por tu visita";
+  const compra = `por tu compra de $${PESOS.format(importeCentavos / 100)}`;
+  return conVisita ? `${compra} y tu visita` : compra;
 }
 
 function minutosYSegundos(ms: number): string {
@@ -111,8 +119,8 @@ export function LlegadaACaja({ codigo }: { codigo: string }) {
           tipo: "cargada",
           local,
           tucus: respuesta.tucus,
-          esCompra: respuesta.motivo === "COMPRA",
-          importeCentavos: respuesta.importeCentavos,
+          importeCentavos: respuesta.compra?.importeCentavos ?? null,
+          conVisita: respuesta.visita !== null,
           saldoEnLocal: respuesta.saldoEnLocal,
         });
       } else if (respuesta.estado === "vencida") {
@@ -167,9 +175,7 @@ export function LlegadaACaja({ codigo }: { codigo: string }) {
           Sumaste {tucus(estado.tucus)}
         </h1>
         <p className="mt-3 text-lg text-[#0b3d2e]/80">
-          {estado.esCompra && estado.importeCentavos !== null
-            ? `por tu compra de $${PESOS.format(estado.importeCentavos / 100)}`
-            : "por tu visita"}
+          {porQue(estado.importeCentavos, estado.conVisita)}
         </p>
         <p className="mt-6 text-sm text-[#0b3d2e]/80">
           Ahora tenés {NUMERO.format(estado.saldoEnLocal)} en {estado.local.nombre}.

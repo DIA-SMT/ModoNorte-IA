@@ -111,7 +111,8 @@ function campo(datos: FormData, nombre: string): string {
 /**
  * Carga una compra. El formulario trae el cliente, el importe, el ticket, la
  * clave del intento y la regla que el vendedor vio en la revisión; los Tucus
- * no viajan: los calcula el servidor.
+ * no viajan: los calcula el servidor. Con `visita=1`, suma también la visita
+ * de hoy en la misma carga.
  */
 export async function cargarCompraEnCaja(datos: FormData): Promise<void> {
   const contexto = await contextoDeAccion();
@@ -142,11 +143,12 @@ export async function cargarCompraEnCaja(datos: FormData): Promise<void> {
       numeroDeTicket: ticket,
       clave: clave.toLowerCase(),
       centavosPorTucuEsperados: regla,
+      conVisita: campo(datos, "visita") === "1",
       ahora: new Date(),
     });
     destino = resultado.ok
       ? `${RUTA_CAJA}?listo=${resultado.comprobante.id}`
-      : `${volver}&aviso=${resultado.motivo}&importe=${importe}`;
+      : `${volver}&aviso=${resultado.motivo}&importe=${importe}${campo(datos, "visita") === "1" ? "" : "&visita=0"}`;
   } catch (error) {
     console.error("[tucus] no se pudo cargar la compra:", nombreDelError(error));
     destino = `${volver}&aviso=error&importe=${importe}`;

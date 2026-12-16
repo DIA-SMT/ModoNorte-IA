@@ -72,6 +72,12 @@ interface PropsCascaron {
    */
   soloContenidoAlImprimir?: boolean;
   /**
+   * El encabezado, la barra y el pie, sólo desde 1024 px. Más angosto, la
+   * página trae su propio marco de app: lo pide el mostrador del comerciante,
+   * que en el celular se usa de pie, con un cliente enfrente.
+   */
+  marcoSoloEnEscritorio?: boolean;
+  /**
    * El estado de sesión, para la derecha de la barra: un `<SesionEnBarra>`.
    *
    * Llega armado desde la página y no se lee acá a propósito. Leer la sesión
@@ -92,12 +98,16 @@ export function CascaronPlataforma({
   seccion,
   sesion,
   soloContenidoAlImprimir = false,
+  marcoSoloEnEscritorio = false,
   children,
 }: PropsCascaron) {
   // Los envoltorios no cambian nada en pantalla: `contents` los saca de la
   // caja, y sólo al imprimir pasan a `hidden`. Así no hace falta tocar el
   // encabezado ni el pie, que son del sitio.
-  const fuera = soloContenidoAlImprimir ? "contents print:hidden" : "contents";
+  const fuera = cn(
+    marcoSoloEnEscritorio ? "hidden lg:contents" : "contents",
+    soloContenidoAlImprimir && "print:hidden",
+  );
 
   return (
     <>
@@ -107,7 +117,7 @@ export function CascaronPlataforma({
       {/* El encabezado es fijo y flota encima: este relleno es su alto. */}
       <main
         className={cn(
-          "bg-papel-50 pt-16 sm:pt-[4.5rem]",
+          marcoSoloEnEscritorio ? "lg:bg-papel-50 lg:pt-[4.5rem]" : "bg-papel-50 pt-16 sm:pt-[4.5rem]",
           soloContenidoAlImprimir && "print:bg-white print:pt-0",
         )}
       >
