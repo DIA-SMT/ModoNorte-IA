@@ -4,117 +4,171 @@ import { PLAZO_DE_ANULACION } from "@/lib/canjes";
 import { ZONA_HORARIA } from "@/lib/fechas";
 
 /**
- * Las reglas de los Tucus, la moneda del Mercado: cuántos se ganan, cuándo y
- * quién puede darlos.
+ * Las reglas de los Tucus: los puntos de cada local.
  *
- * Etapa 1: se ganan de dos maneras.
+ * **Son de cada local.** Los Tucus que alguien junta en la carnicería son de la
+ * carnicería: no se mezclan con los de la librería, no son dinero, no se
+ * compran ni se pasan a otra persona. El total que ve el cliente es sólo la
+ * suma de lo que tiene en cada local.
  *
- *  · **Bienvenida**, una sola vez por cuenta, para que valga la pena crearla.
- *  · **Visitas**: el vecino muestra «Mi QR» en un local, el comercio lo escanea
- *    y toca «Sumar visita». Una por local y por día.
+ * Cómo se juntan:
  *
- * Todavía no se gastan; en la etapa siguiente compran cupones. Para entonces
- * ya está lo que cuida que no se puedan fabricar: los Tucus de una visita
- * maduran 48 horas antes de poder gastarse, la Municipalidad puede congelar
- * una cuenta, revertir visitas y quitarle a un local la posibilidad de sumar,
- * y la libreta va encadenada con huellas (`src/lib/tucus-huella.ts`).
+ *  1. El cliente escanea con su celular el **QR fijo de la caja** del local
+ *     (impreso una vez y pegado en el mostrador). Queda «en caja» unos
+ *     minutos, y el vendedor lo ve en su pantalla.
+ *  2. El vendedor lo elige y carga la **compra**: escribe el importe y los
+ *     Tucus salen de la regla del local («1 Tucu cada $1.000»). Nunca se
+ *     escriben puntos a mano.
+ *  3. O, si no compró, le carga la **visita**: los Tucus por visita de la
+ *     regla, una vez por día y por local.
+ *
+ * El orden —primero escanea el cliente, después carga el vendedor— es a
+ * propósito: el vendedor siempre ve a quién le carga, y un QR fotografiado no
+ * le sirve a nadie que no esté en el mostrador.
  *
  * Igual que `src/lib/canjes.ts`, esto es lógica pura —entran datos y un
  * instante, sale un veredicto— y es **la** regla: las pantallas la usan para
  * decidir qué mostrar y las escrituras (`src/lib/tucus-datos.ts`) la vuelven a
- * aplicar adentro de una transacción. Lo que impide las carreras está allá.
+ * aplicar adentro de una transacción.
  */
 
 // --------------------------------------------------------------------------
-// Cuántos
+// La regla del local
 // --------------------------------------------------------------------------
 
-/** Los Tucus de regalo por crear la cuenta. */
-export const TUCUS_DE_BIENVENIDA = 100;
-
-/** Los Tucus de una visita confirmada. */
-export const TUCUS_POR_VISITA = 10;
-
-/**
- * Cuántas visitas con Tucus puede sumar una persona en un día, entre todos los
- * locales.
- *
- * Una visita por local y por día ya lo dice la base. Esto es lo otro: que un
- * grupo de locales amigos no le pueda regalar Tucus sin techo a una misma
- * cuenta. Cinco locales en una mañana es una buena vuelta por el Mercado; más
- * que eso, en un solo día, es raro.
- */
-export const VISITAS_POR_DIA = 5;
+export interface ReglaDelLocal {
+  /** Cuántos centavos de compra hacen un Tucu. */
+  centavosPorTucu: number;
+  /** Los Tucus de una visita sin compra. Cero: el local no da por visitas. */
+  tucusPorVisita: number;
+}
 
 /**
- * Cuánto vale un «Mi QR» desde que se genera: diez minutos.
- *
- * Lo mismo que el código de un canje, y por lo mismo: es el tiempo de estar
- * frente al mostrador. Una captura que se reenvía deja de servir enseguida, y
- * el código corto tiene pocos minutos para que alguien lo adivine. Al vencer,
- * la pantalla del vecino pide otro sola.
+ * La regla de un local que todavía no eligió la suya: 1 Tucu cada $1.000 y
+ * 10 por visita. El dueño la cambia en «Tucus del local».
  */
-export const DURACION_DEL_PASE = 10 * 60 * 1000;
+export const REGLA_INICIAL: ReglaDelLocal = {
+  centavosPorTucu: 100_000,
+  tucusPorVisita: 10,
+};
 
-/**
- * Hasta cuándo el local puede deshacer una visita que confirmó: lo mismo que un
- * canje, 24 horas. Alcanza para corregir «le sumé al que no era».
- */
-export const PLAZO_DE_ANULACION_DE_VISITA = PLAZO_DE_ANULACION;
+/** Lo mínimo y lo máximo que puede pedir un local por cada Tucu: de $1 a $100.000. */
+export const CENTAVOS_POR_TUCU_MINIMO = 100;
+export const CENTAVOS_POR_TUCU_MAXIMO = 10_000_000;
 
-/**
- * Cuánto tardan en poder gastarse los Tucus de una visita: 48 horas.
- *
- * Es el tiempo para auditar. Sin él, un local que regala visitas a amigos
- * convierte esos Tucus en cupones de otro local en el mismo día, y cuando
- * alguien lo ve ya no hay qué revertir. La bienvenida se puede gastar en el
- * acto: la cuenta viene de CiDiTuc, con documento verificado.
- */
-export const MADURACION_DE_VISITA = 48 * 60 * 60 * 1000;
+/** El tope de Tucus por visita: más que esto ya no es «pasar a saludar». */
+export const TUCUS_POR_VISITA_MAXIMO = 50;
 
-/**
- * Desde cuándo se puede gastar un renglón nuevo de la libreta.
- *
- * Una anulación o una reversión hereda la fecha de la visita que deshace si
- * es más tarde que `ahora`: así, mientras la visita no maduró, los dos renglones
- * quedan fuera de lo disponible y se compensan entre sí, en lugar de que el
- * descuento le reste al vecino Tucus que sí tenía disponibles.
- */
-export function disponibleDesde(
-  motivo: MotivoDeTucus,
-  ahora: Date,
-  visita?: { disponibleDesde: Date } | null,
-): Date {
-  if (motivo === "VISITA") return new Date(ahora.getTime() + MADURACION_DE_VISITA);
-  if (visita && visita.disponibleDesde.getTime() > ahora.getTime()) {
-    return visita.disponibleDesde;
+export type ProblemaDeRegla =
+  | "pesos-invalido"
+  | "pesos-fuera-de-rango"
+  | "visita-invalida"
+  | "visita-fuera-de-rango";
+
+/** ¿Es una regla que se puede guardar? */
+export function validarRegla(regla: ReglaDelLocal): ProblemaDeRegla | null {
+  if (!Number.isSafeInteger(regla.centavosPorTucu)) return "pesos-invalido";
+  if (
+    regla.centavosPorTucu < CENTAVOS_POR_TUCU_MINIMO ||
+    regla.centavosPorTucu > CENTAVOS_POR_TUCU_MAXIMO
+  ) {
+    return "pesos-fuera-de-rango";
   }
-  return ahora;
+  if (!Number.isSafeInteger(regla.tucusPorVisita)) return "visita-invalida";
+  if (regla.tucusPorVisita < 0 || regla.tucusPorVisita > TUCUS_POR_VISITA_MAXIMO) {
+    return "visita-fuera-de-rango";
+  }
+  return null;
+}
+
+// --------------------------------------------------------------------------
+// Importes y cálculo
+// --------------------------------------------------------------------------
+
+/** La compra más grande que se carga de una vez: $5.000.000. Más es un error de tipeo. */
+export const IMPORTE_MAXIMO_CENTAVOS = 500_000_000;
+
+/**
+ * Un importe escrito como lo escribe alguien en Argentina, en centavos; `null`
+ * si no se entiende.
+ *
+ * Acepta «12500», «12.500», «$ 12.500», «12.500,50» y «12500,5». El punto es
+ * separador de miles y la coma, de decimales (dos como máximo). No acepta
+ * signos ni letras: un importe negativo no es un importe.
+ */
+export function leerImporte(valor: unknown): number | null {
+  if (typeof valor !== "string") return null;
+  const limpio = valor.replace(/[\s$]/g, "");
+  if (!/^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+(,\d{1,2})?$/.test(limpio)) return null;
+  const [enteros = "", decimales = ""] = limpio.split(",");
+  const pesos = Number(enteros.replaceAll(".", ""));
+  const centavos = Number(decimales.padEnd(2, "0"));
+  const total = pesos * 100 + centavos;
+  return Number.isSafeInteger(total) ? total : null;
 }
 
 /**
- * Los Tucus que una cuenta puede gastar ahora: la suma de los renglones ya
- * maduros. Nunca es más que el saldo (lo que falta madurar suma cero o más).
+ * Los Tucus de una compra: la parte entera del importe dividido lo que cuesta
+ * un Tucu, con enteros (centavos). Lo que sobra no se guarda para la próxima:
+ * en esta primera versión, el resto de cada compra se descarta.
  */
-export function tucusDisponibles(
-  renglones: ReadonlyArray<{ cantidad: number; disponibleDesde: Date }>,
+export function tucusPorCompra(importeCentavos: number, regla: ReglaDelLocal): number {
+  if (importeCentavos <= 0 || regla.centavosPorTucu <= 0) return 0;
+  return Math.floor(importeCentavos / regla.centavosPorTucu);
+}
+
+/** Cuánto le falta a un importe para llegar al primer Tucu, en centavos. */
+export function faltaParaUnTucu(importeCentavos: number, regla: ReglaDelLocal): number {
+  return Math.max(0, regla.centavosPorTucu - importeCentavos);
+}
+
+export type ProblemaDeImporte = "invalido" | "cero" | "excesivo" | "no-alcanza";
+
+/** ¿Se puede cargar una compra por este importe? */
+export function validarImporte(
+  importeCentavos: number | null,
+  regla: ReglaDelLocal,
+): ProblemaDeImporte | null {
+  if (importeCentavos === null || !Number.isSafeInteger(importeCentavos)) return "invalido";
+  if (importeCentavos <= 0) return "cero";
+  if (importeCentavos > IMPORTE_MAXIMO_CENTAVOS) return "excesivo";
+  if (tucusPorCompra(importeCentavos, regla) === 0) return "no-alcanza";
+  return null;
+}
+
+/** El número de ticket, si vino: hasta 30 letras, números y guiones. */
+export function leerNumeroDeTicket(valor: unknown): string | null | "invalido" {
+  if (typeof valor !== "string") return null;
+  const limpio = valor.trim().toUpperCase();
+  if (limpio === "") return null;
+  return /^[A-Z0-9][A-Z0-9-]{0,29}$/.test(limpio) ? limpio : "invalido";
+}
+
+// --------------------------------------------------------------------------
+// En caja
+// --------------------------------------------------------------------------
+
+/**
+ * Cuánto tiempo aparece alguien en la caja después de escanear el QR: quince
+ * minutos. Alcanza para hacer la fila y pagar; quien escaneó y se fue deja de
+ * aparecerle al vendedor.
+ */
+export const DURACION_EN_CAJA = 15 * 60 * 1000;
+
+/**
+ * Hasta cuándo el local puede deshacer una compra o una visita que cargó: lo
+ * mismo que un canje, 24 horas. Alcanza para corregir «le cargué al que no
+ * era» o «puse un cero de más».
+ */
+export const PLAZO_DE_ANULACION_DE_CARGA = PLAZO_DE_ANULACION;
+
+/** ¿Esta persona sigue en caja? Escaneó hace poco y no la atendieron. */
+export function enCaja(
+  presencia: { llegadaEn: Date; atendidaEn: Date | null } | null,
   ahora: Date,
-): number {
-  let suma = 0;
-  for (const renglon of renglones) {
-    if (renglon.disponibleDesde.getTime() <= ahora.getTime()) suma += renglon.cantidad;
-  }
-  return suma;
-}
-
-/** Cuándo vence un pase generado en `ahora`. */
-export function vencimientoDelPase(ahora: Date): Date {
-  return new Date(ahora.getTime() + DURACION_DEL_PASE);
-}
-
-/** ¿El pase sirve todavía? El borde es del lado de «vencido». */
-export function paseVigente(pase: { expiraEn: Date }, ahora: Date): boolean {
-  return pase.expiraEn.getTime() > ahora.getTime();
+): boolean {
+  if (!presencia || presencia.atendidaEn) return false;
+  return ahora.getTime() - presencia.llegadaEn.getTime() <= DURACION_EN_CAJA;
 }
 
 // --------------------------------------------------------------------------
@@ -144,180 +198,152 @@ export function diaEnTucuman(instante: Date): Date {
 }
 
 // --------------------------------------------------------------------------
-// Bienvenida
+// Cargar Tucus: compra o visita
 // --------------------------------------------------------------------------
 
 /**
- * ¿A esta cuenta le corresponde la bienvenida?
+ * Por qué la caja no le puede cargar Tucus a alguien.
  *
- * A todos menos al personal municipal, que no junta ni gasta Tucus. Un
- * comerciante sí: tener un local no le quita lo de vecino.
- */
-export function correspondeBienvenida(rol: Rol): boolean {
-  return rol !== "ADMIN";
-}
-
-// --------------------------------------------------------------------------
-// Sumar una visita
-// --------------------------------------------------------------------------
-
-/**
- * Por qué un local no puede sumarle una visita a alguien.
- *
- *  · `pase-vencido`         → el QR pasó sus diez minutos.
- *  · `propio`               → el comerciante escaneó su propio QR.
  *  · `comercio-no-aprobado` → el local todavía no está aprobado, o lo
  *                              suspendieron.
- *  · `visitas-bloqueadas`   → la Municipalidad le quitó al local la
- *                              posibilidad de sumar visitas.
- *  · `es-admin`             → el QR es de una cuenta municipal.
- *  · `en-revision`          → la Municipalidad congeló los Tucus del vecino.
+ *  · `cargas-bloqueadas`    → la Municipalidad pausó las cargas del local.
+ *  · `no-esta-en-caja`      → no escaneó el QR, ya pasaron 15 minutos o ya
+ *                              le cargaron algo con ese escaneo.
+ *  · `propio`               → el dueño del local escaneó su propia caja.
+ *  · `es-admin`             → una cuenta municipal.
+ *  · `en-revision`          → la Municipalidad congeló sus Tucus.
  *  · `no-corresponde`       → una cuenta de demostración en un local real, o
  *                              una real en uno de ejemplo: no se mezclan.
- *  · `ya-sumada`            → ese vecino ya sumó hoy en este local.
- *  · `tope-diario`          → ese vecino ya sumó hoy en `VISITAS_POR_DIA`
- *                              locales.
+ *  · `visitas-apagadas`     → (visita) el local da 0 Tucus por visita.
+ *  · `ya-sumada`            → (visita) ya sumó la visita de hoy acá.
  */
-export type MotivoDeNoSumar =
-  | "pase-vencido"
-  | "propio"
+export type MotivoDeNoCargar =
   | "comercio-no-aprobado"
-  | "visitas-bloqueadas"
+  | "cargas-bloqueadas"
+  | "no-esta-en-caja"
+  | "propio"
   | "es-admin"
   | "en-revision"
   | "no-corresponde"
-  | "ya-sumada"
-  | "tope-diario";
+  | "visitas-apagadas"
+  | "ya-sumada";
 
-export type VeredictoDeVisita =
-  | { ok: true }
-  | { ok: false; motivo: MotivoDeNoSumar };
+export type VeredictoDeCarga = { ok: true } | { ok: false; motivo: MotivoDeNoCargar };
 
-export interface DatosParaSumar {
-  /** Quién está en el mostrador. */
-  comerciante: { usuarioId: string };
-  comercio: {
-    estado: EstadoComercio;
-    esEjemplo: boolean;
-    visitasBloqueadas: boolean;
-  };
-  /** De quién es el QR. */
-  vecino: { id: string; rol: Rol; esDemo: boolean; congelado: boolean };
-  pase: { expiraEn: Date };
-  /** ¿Ya hay una visita de este vecino hoy en este local (anulada o no)? */
-  yaSumadaHoy: boolean;
-  /** Visitas de este vecino hoy en cualquier local, sin contar las anuladas. */
-  visitasDeHoy: number;
+export interface DatosParaCargar {
+  /** Quién está en la caja. */
+  vendedor: { usuarioId: string };
+  comercio: { estado: EstadoComercio; esEjemplo: boolean; cargasBloqueadas: boolean };
+  /** A quién se le carga. */
+  cliente: { id: string; rol: Rol; esDemo: boolean; congelado: boolean };
+  /** Su escaneo del QR de esta caja, si lo hay. */
+  presencia: { llegadaEn: Date; atendidaEn: Date | null } | null;
 }
 
 /**
- * ¿Se le puede sumar la visita?
+ * ¿Se le pueden cargar Tucus? Para una visita, además `visita` con lo que
+ * hace falta saber del día y de la regla.
  *
- * El orden importa para lo que se le dice al comerciante: primero lo que es
- * del QR o del local (no tiene arreglo hoy), después lo que es del vecino.
+ * El orden importa para lo que se le dice al vendedor: primero lo que es del
+ * local (no tiene arreglo hoy), después lo que es del cliente.
  */
-export function puedeSumarVisita(
-  datos: DatosParaSumar,
+export function puedeCargar(
+  datos: DatosParaCargar,
   ahora: Date,
-): VeredictoDeVisita {
-  if (!paseVigente(datos.pase, ahora)) return { ok: false, motivo: "pase-vencido" };
+  visita?: { tucusPorVisita: number; yaSumadaHoy: boolean },
+): VeredictoDeCarga {
   if (datos.comercio.estado !== "APROBADO") {
     return { ok: false, motivo: "comercio-no-aprobado" };
   }
-  if (datos.comercio.visitasBloqueadas) {
-    return { ok: false, motivo: "visitas-bloqueadas" };
-  }
-  if (datos.vecino.id === datos.comerciante.usuarioId) {
-    return { ok: false, motivo: "propio" };
-  }
-  if (datos.vecino.rol === "ADMIN") return { ok: false, motivo: "es-admin" };
-  if (datos.vecino.congelado) return { ok: false, motivo: "en-revision" };
-  if (datos.vecino.esDemo !== datos.comercio.esEjemplo) {
+  if (datos.comercio.cargasBloqueadas) return { ok: false, motivo: "cargas-bloqueadas" };
+  if (datos.cliente.id === datos.vendedor.usuarioId) return { ok: false, motivo: "propio" };
+  if (datos.cliente.rol === "ADMIN") return { ok: false, motivo: "es-admin" };
+  if (datos.cliente.esDemo !== datos.comercio.esEjemplo) {
     return { ok: false, motivo: "no-corresponde" };
   }
-  if (datos.yaSumadaHoy) return { ok: false, motivo: "ya-sumada" };
-  if (datos.visitasDeHoy >= VISITAS_POR_DIA) {
-    return { ok: false, motivo: "tope-diario" };
+  if (!enCaja(datos.presencia, ahora)) return { ok: false, motivo: "no-esta-en-caja" };
+  if (datos.cliente.congelado) return { ok: false, motivo: "en-revision" };
+  if (visita) {
+    if (visita.tucusPorVisita <= 0) return { ok: false, motivo: "visitas-apagadas" };
+    if (visita.yaSumadaHoy) return { ok: false, motivo: "ya-sumada" };
   }
   return { ok: true };
 }
 
-/** Lo que se le dice al comerciante cuando no se puede, en sus palabras. */
-export function textoDeNoSumar(motivo: MotivoDeNoSumar): {
+/** Lo que se le dice al vendedor cuando no se puede, en sus palabras. */
+export function textoDeNoCargar(motivo: MotivoDeNoCargar): {
   titulo: string;
   texto: string;
 } {
   switch (motivo) {
-    case "pase-vencido":
+    case "comercio-no-aprobado":
       return {
-        titulo: "Ese QR venció",
+        titulo: "Tu local todavía no puede cargar Tucus",
+        texto: "Vas a poder hacerlo cuando la Municipalidad apruebe el alta del local.",
+      };
+    case "cargas-bloqueadas":
+      return {
+        titulo: "Las cargas de Tucus de tu local están en pausa",
         texto:
-          "Dura 10 minutos. Pedile al vecino que abra «Mis Tucus» de nuevo: se genera otro solo.",
+          "La Municipalidad pausó la carga de Tucus en este local. Comunicate con la Municipalidad para saber por qué.",
+      };
+    case "no-esta-en-caja":
+      return {
+        titulo: "Esa persona ya no está en caja",
+        texto:
+          "Pasaron más de 15 minutos desde que escaneó, o ya le cargaste algo. Pedile que escanee el QR de la caja de nuevo.",
       };
     case "propio":
       return {
-        titulo: "Es tu propio QR",
-        texto: "Las visitas se suman a los vecinos que vienen a tu local.",
-      };
-    case "comercio-no-aprobado":
-      return {
-        titulo: "Tu local todavía no puede sumar visitas",
-        texto:
-          "Vas a poder hacerlo cuando la Municipalidad apruebe el alta del local.",
-      };
-    case "visitas-bloqueadas":
-      return {
-        titulo: "Las visitas de tu local están en pausa",
-        texto:
-          "La Municipalidad pausó la posibilidad de sumar visitas en este local. Comunicate con la Municipalidad para saber por qué.",
-      };
-    case "en-revision":
-      return {
-        titulo: "Esa cuenta no puede sumar visitas por ahora",
-        texto:
-          "Sus Tucus están en revisión. No es nada que tengas que resolver vos.",
+        titulo: "Es tu propia cuenta",
+        texto: "Los Tucus del local se les cargan a los clientes, no al dueño.",
       };
     case "es-admin":
       return {
         titulo: "Esa cuenta no junta Tucus",
         texto: "Es una cuenta del personal municipal.",
       };
+    case "en-revision":
+      return {
+        titulo: "Esa cuenta no puede sumar Tucus por ahora",
+        texto: "Sus Tucus están en revisión. No es nada que tengas que resolver vos.",
+      };
     case "no-corresponde":
       return {
-        titulo: "No se puede sumar en este local",
+        titulo: "No se le puede cargar en este local",
         texto:
           "Las cuentas de demostración suman sólo en los locales de ejemplo, y las reales sólo en los reales.",
+      };
+    case "visitas-apagadas":
+      return {
+        titulo: "Tu local no da Tucus por visita",
+        texto: "Lo podés cambiar en «Tucus del local». Las compras se cargan igual.",
       };
     case "ya-sumada":
       return {
         titulo: "Ya sumó la visita de hoy",
-        texto: "Cada vecino suma una visita por local y por día. ¡Mañana de nuevo!",
-      };
-    case "tope-diario":
-      return {
-        titulo: "Llegó al máximo de hoy",
-        texto: `Se pueden sumar visitas en hasta ${VISITAS_POR_DIA} locales por día. Mañana puede seguir juntando.`,
+        texto: "Una visita por día en cada local. Si compra algo, cargale la compra.",
       };
   }
 }
 
 // --------------------------------------------------------------------------
-// Anular una visita
+// Anular una carga
 // --------------------------------------------------------------------------
 
-export type MotivoDeNoAnularVisita = "ya-anulada" | "fuera-de-plazo";
+export type MotivoDeNoAnularCarga = "ya-anulada" | "fuera-de-plazo";
 
-export type VeredictoDeAnulacionDeVisita =
+export type VeredictoDeAnulacionDeCarga =
   | { ok: true }
-  | { ok: false; motivo: MotivoDeNoAnularVisita };
+  | { ok: false; motivo: MotivoDeNoAnularCarga };
 
-/** ¿El local puede deshacer esta visita? */
-export function puedeAnularVisita(
-  visita: { creadoEn: Date; anuladaEn: Date | null },
+/** ¿El local puede deshacer esta compra o visita? */
+export function puedeAnularCarga(
+  carga: { creadoEn: Date; anuladaEn: Date | null },
   ahora: Date,
-): VeredictoDeAnulacionDeVisita {
-  if (visita.anuladaEn) return { ok: false, motivo: "ya-anulada" };
-  if (ahora.getTime() - visita.creadoEn.getTime() > PLAZO_DE_ANULACION_DE_VISITA) {
+): VeredictoDeAnulacionDeCarga {
+  if (carga.anuladaEn) return { ok: false, motivo: "ya-anulada" };
+  if (ahora.getTime() - carga.creadoEn.getTime() > PLAZO_DE_ANULACION_DE_CARGA) {
     return { ok: false, motivo: "fuera-de-plazo" };
   }
   return { ok: true };
@@ -328,6 +354,12 @@ export function puedeAnularVisita(
 // --------------------------------------------------------------------------
 
 const NUMERO = new Intl.NumberFormat("es-AR");
+const PESOS = new Intl.NumberFormat("es-AR", {
+  style: "currency",
+  currency: "ARS",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
 
 /** «1 Tucu», «10 Tucus», «1.250 Tucus». */
 export function formatearTucus(cantidad: number): string {
@@ -342,23 +374,44 @@ export function conSigno(cantidad: number): string {
   return "0";
 }
 
-/** Qué fue un renglón de la libreta, dicho para el vecino. */
+/** «$12.500», «$12.500,50»: un importe en centavos, en pesos. */
+export function formatearPesos(centavos: number): string {
+  return PESOS.format(centavos / 100).replace(/ /g, "");
+}
+
+/** «1 Tucu cada $1.000», para la caja, la billetera y la regla. */
+export function textoDeRegla(regla: ReglaDelLocal): string {
+  return `1 Tucu cada ${formatearPesos(regla.centavosPorTucu)}`;
+}
+
+/** «10 Tucus por visita» o «No da Tucus por visita». */
+export function textoDeVisita(regla: ReglaDelLocal): string {
+  return regla.tucusPorVisita > 0
+    ? `${formatearTucus(regla.tucusPorVisita)} por visita`
+    : "No da Tucus por visita";
+}
+
+/** Qué fue un renglón de la libreta, dicho para el cliente. */
 export function textoDelMovimiento(
   motivo: MotivoDeTucus,
   local: string | null,
+  importeCentavos: number | null = null,
 ): string {
+  const compra = importeCentavos !== null ? `compra de ${formatearPesos(importeCentavos)}` : "compra";
   switch (motivo) {
+    case "COMPRA":
+      return importeCentavos !== null ? `Compra de ${formatearPesos(importeCentavos)}` : "Compra";
+    case "ANULACION_DE_COMPRA":
+      return `${local ?? "El local"} anuló una ${compra}`;
     case "BIENVENIDA":
       return "Bienvenida a MODO NORTE+";
     case "VISITA":
-      return local ? `Visita a ${local}` : "Visita a un local";
+      return "Visita al local";
     case "ANULACION_DE_VISITA":
-      return local
-        ? `${local} anuló una visita`
-        : "Un local anuló una visita";
+      return `${local ?? "El local"} anuló una visita`;
     case "REVERSION_MUNICIPAL":
-      return local
-        ? `La Municipalidad revirtió una visita a ${local}`
-        : "La Municipalidad revirtió una visita";
+      return importeCentavos !== null
+        ? `La Municipalidad revirtió una ${compra}`
+        : "La Municipalidad revirtió una carga";
   }
 }

@@ -147,8 +147,9 @@ export const ACCIONES_DE_ADMIN: Record<AccionDeAdmin, string> = {
   CONGELAR_TUCUS: "Congeló los Tucus de una cuenta",
   DESCONGELAR_TUCUS: "Descongeló los Tucus de una cuenta",
   REVERTIR_VISITA: "Revirtió una visita",
-  BLOQUEAR_VISITAS: "Bloqueó las visitas de un local",
-  DESBLOQUEAR_VISITAS: "Desbloqueó las visitas de un local",
+  REVERTIR_COMPRA: "Revirtió una compra",
+  BLOQUEAR_VISITAS: "Pausó las cargas de Tucus de un local",
+  DESBLOQUEAR_VISITAS: "Reanudó las cargas de Tucus de un local",
 };
 
 export const TONO_ACCION_DE_ADMIN: Record<AccionDeAdmin, TonoBadge> = {
@@ -163,6 +164,7 @@ export const TONO_ACCION_DE_ADMIN: Record<AccionDeAdmin, TonoBadge> = {
   CONGELAR_TUCUS: "rojo",
   DESCONGELAR_TUCUS: "verde",
   REVERTIR_VISITA: "rojo",
+  REVERTIR_COMPRA: "rojo",
   BLOQUEAR_VISITAS: "rojo",
   DESBLOQUEAR_VISITAS: "verde",
 };

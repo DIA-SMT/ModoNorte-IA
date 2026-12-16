@@ -20,7 +20,8 @@ const PESTANIAS: ReadonlyArray<{
 }> = [
   { href: BASE, texto: "Resumen" },
   { href: `${BASE}/canjear`, texto: "Canjear", destacada: true },
-  { href: `${BASE}/visita`, texto: "Sumar visita" },
+  { href: `${BASE}/caja`, texto: "Caja · Tucus" },
+  { href: `${BASE}/tucus`, texto: "Regla y QR" },
   { href: `${BASE}/cupones`, texto: "Cupones" },
   { href: `${BASE}/canjes`, texto: "Canjes" },
   { href: `${BASE}/local`, texto: "Mi local" },

@@ -7,6 +7,7 @@ import { Manifiesto } from "@/components/sitio/manifiesto";
 import { NuevoMercado } from "@/components/sitio/nuevo-mercado";
 import { Pie } from "@/components/sitio/pie";
 import { Sistema } from "@/components/sitio/sistema";
+import { Tucus } from "@/components/sitio/tucus";
 
 export default function Inicio() {
   return (
@@ -19,6 +20,7 @@ export default function Inicio() {
         <NuevoMercado />
         <Ecosistema />
         <Ciclo />
+        <Tucus />
         <Sistema />
       </main>
       <Pie />

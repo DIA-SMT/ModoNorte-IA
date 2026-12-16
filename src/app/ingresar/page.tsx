@@ -121,6 +121,7 @@ export default async function PaginaIngresar({
                 hasta={fechaYHora(demo.vence, new Date())}
                 aviso={primero(parametros.demo)}
                 publica={demo.publica}
+                volverA={destino}
               />
             )}
 

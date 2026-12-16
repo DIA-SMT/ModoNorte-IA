@@ -16,13 +16,13 @@ import { requerirAdmin } from "@/lib/session";
 import {
   cambiarBloqueoDeVisitas,
   cambiarCongelamiento,
-  revertirVisitaMunicipal,
+  revertirCargaMunicipal,
 } from "@/lib/tucus-datos";
 import { texto, uuid } from "@/lib/validations/comunes";
 
 /**
  * Las acciones del panel municipal sobre los Tucus: congelar una cuenta,
- * revertir una visita y bloquear las visitas de un local.
+ * revertir una compra o una visita y pausar las cargas de un local.
  *
  * Mismas reglas que las de `src/actions/admin.ts`: `requerirAdmin()` antes que
  * nada, el formulario sólo manda ids y un motivo, el alcance del
@@ -137,16 +137,19 @@ export async function revertirVisita(
 ): Promise<EstadoFormulario> {
   return accionDeTucus(async () => {
     const admin = await requerirAdmin();
-    const campos = camposDeTexto(datos, ["id", "motivo", "volver"]);
+    const campos = camposDeTexto(datos, ["id", "tipo", "motivo", "volver"]);
+    const tipo = campos.tipo === "compra" ? "compra" : "visita";
+    const cosa = tipo === "compra" ? "esa compra" : "esa visita";
 
     const id = uuid.safeParse(campos.id);
-    if (!id.success) return estadoDeError("No encontramos esa visita.");
+    if (!id.success) return estadoDeError(`No encontramos ${cosa}.`);
 
     const leido = leerMotivo(campos.motivo);
     if (!leido.ok) return leido.estado;
 
-    const resultado = await revertirVisitaMunicipal({
-      visitaId: id.data,
+    const resultado = await revertirCargaMunicipal({
+      tipo,
+      id: id.data,
       adminId: admin.id,
       motivo: leido.motivo,
       soloDeEjemplo: admin.esDemo,
@@ -155,9 +158,9 @@ export async function revertirVisita(
     if (!resultado.ok) {
       switch (resultado.motivo) {
         case "no-encontrada":
-          return estadoDeError("No encontramos esa visita.");
+          return estadoDeError(`No encontramos ${cosa}.`);
         case "ya-anulada":
-          return estadoDeError("Esa visita ya estaba anulada o revertida.");
+          return estadoDeError(`${cosa === "esa compra" ? "Esa compra" : "Esa visita"} ya estaba anulada o revertida.`);
         case "no-permitido":
           return estadoDeError(MENSAJE_NO_EN_DEMO);
       }
@@ -216,7 +219,7 @@ async function bloqueo(bloquear: boolean, datos: FormData): Promise<EstadoFormul
   });
 }
 
-/** El local deja de poder sumar visitas, con motivo. */
+/** El local deja de poder cargar Tucus (compras y visitas), con motivo. */
 export async function bloquearVisitas(
   _estado: EstadoFormulario,
   datos: FormData,
@@ -224,7 +227,7 @@ export async function bloquearVisitas(
   return bloqueo(true, datos);
 }
 
-/** El local vuelve a poder sumar visitas. */
+/** El local vuelve a poder cargar Tucus. */
 export async function desbloquearVisitas(
   _estado: EstadoFormulario,
   datos: FormData,

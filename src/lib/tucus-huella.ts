@@ -24,9 +24,19 @@ import type { MotivoDeTucus } from "@prisma/client";
  * Es lógica pura: la clave entra como argumento, salvo en `claveDeLibreta`.
  */
 
-/** La versión del formato. Si alguna vez cambia, los renglones viejos siguen
- *  verificándose con la suya. */
-const VERSION = "v1";
+/**
+ * Las versiones del formato. Los renglones viejos se siguen verificando con la
+ * suya:
+ *
+ *  · `v1`: los de cuando los Tucus eran del Mercado, sin local.
+ *  · `v2`: los de ahora, que suman el local y la compra.
+ *
+ * Cuál se usa lo decide el renglón mismo: con local es `v2`. Ponerle a mano un
+ * local nulo a un renglón `v2` no sirve para esconder nada: se lo verifica
+ * como `v1`, con otro texto, y la huella no coincide.
+ */
+const V1 = "v1";
+const V2 = "v2";
 
 /** La huella «anterior» del primer renglón de cada cuenta. */
 export const HUELLA_INICIAL = "";
@@ -38,6 +48,11 @@ export interface RenglonParaHuella {
   cantidad: number;
   motivo: MotivoDeTucus;
   visitaId: string | null;
+  /** El local. Nulo sólo en los renglones `v1`. */
+  comercioId: string | null;
+  compraId: string | null;
+  /** El saldo en el local después del renglón. Nulo sólo en los `v1`. */
+  saldoEnLocal: number | null;
   creadoEn: Date;
   disponibleDesde: Date;
 }
@@ -54,17 +69,34 @@ export function huellaDeRenglon(
   anterior: string,
   clave: string,
 ): string {
-  const contenido = [
-    VERSION,
-    renglon.usuarioId,
-    renglon.numero,
-    renglon.cantidad,
-    renglon.motivo,
-    renglon.visitaId ?? "-",
-    renglon.creadoEn.toISOString(),
-    renglon.disponibleDesde.toISOString(),
-    anterior,
-  ].join("|");
+  const contenido = (
+    renglon.comercioId === null
+      ? [
+          V1,
+          renglon.usuarioId,
+          renglon.numero,
+          renglon.cantidad,
+          renglon.motivo,
+          renglon.visitaId ?? "-",
+          renglon.creadoEn.toISOString(),
+          renglon.disponibleDesde.toISOString(),
+          anterior,
+        ]
+      : [
+          V2,
+          renglon.usuarioId,
+          renglon.numero,
+          renglon.comercioId,
+          renglon.cantidad,
+          renglon.motivo,
+          renglon.visitaId ?? "-",
+          renglon.compraId ?? "-",
+          renglon.saldoEnLocal ?? "-",
+          renglon.creadoEn.toISOString(),
+          renglon.disponibleDesde.toISOString(),
+          anterior,
+        ]
+  ).join("|");
   return createHmac("sha256", clave).update(contenido).digest("hex");
 }
 
@@ -109,9 +141,12 @@ export type ResultadoDeVerificacion =
   | { ok: true; renglones: number; suma: number }
   | {
       ok: false;
-      problema: "numeracion" | "huella" | "saldo";
-      /** El primer renglón donde se rompe; en `saldo`, ninguno. */
+      problema: "numeracion" | "huella" | "saldo" | "saldo-local";
+      /** El primer renglón donde se rompe; en `saldo` y `saldo-local`, ninguno. */
       numero: number | null;
+      /** En `saldo-local`: el local que no cierra, y lo guardado ahí. */
+      comercioId?: string;
+      guardado?: number;
       renglones: number;
       suma: number;
     };
@@ -121,12 +156,14 @@ export type ResultadoDeVerificacion =
  *
  * `renglones` tiene que venir ordenado por `numero`. Se fija, en este orden:
  * que la numeración empiece en 1 y no salte, que cada huella sea la que
- * corresponde, y que la suma dé el saldo guardado.
+ * corresponde, que la suma dé el saldo guardado y, si se pasan, que la suma
+ * en cada local dé el saldo guardado en ese local.
  */
 export function verificarLibreta(
   renglones: readonly RenglonGuardado[],
   saldo: number,
   clave: string,
+  saldosPorLocal?: ReadonlyMap<string, number>,
 ): ResultadoDeVerificacion {
   let anterior = HUELLA_INICIAL;
   let suma = 0;
@@ -145,6 +182,29 @@ export function verificarLibreta(
   if (suma !== saldo) {
     return { ok: false, problema: "saldo", numero: null, renglones: renglones.length, suma };
   }
+
+  if (saldosPorLocal) {
+    const sumas = new Map<string, number>();
+    for (const renglon of renglones) {
+      if (renglon.comercioId === null) continue;
+      sumas.set(renglon.comercioId, (sumas.get(renglon.comercioId) ?? 0) + renglon.cantidad);
+    }
+    for (const comercioId of new Set([...sumas.keys(), ...saldosPorLocal.keys()])) {
+      const enLibreta = sumas.get(comercioId) ?? 0;
+      const guardado = saldosPorLocal.get(comercioId) ?? 0;
+      if (enLibreta !== guardado) {
+        return {
+          ok: false,
+          problema: "saldo-local",
+          numero: null,
+          comercioId,
+          guardado,
+          renglones: renglones.length,
+          suma: enLibreta,
+        };
+      }
+    }
+  }
   return { ok: true, renglones: renglones.length, suma };
 }
 
@@ -160,5 +220,7 @@ export function textoDeVerificacion(resultado: ResultadoDeVerificacion, saldo: n
       return `El movimiento número ${resultado.numero} no coincide con su huella: fue modificado por fuera de la aplicación.`;
     case "saldo":
       return `Los movimientos suman ${resultado.suma} pero el saldo guardado es ${saldo}: el saldo fue modificado por fuera de la aplicación.`;
+    case "saldo-local":
+      return `En un local, los movimientos suman ${resultado.suma} pero el saldo guardado ahí es ${resultado.guardado ?? 0}: el saldo de ese local fue modificado por fuera de la aplicación.`;
   }
 }

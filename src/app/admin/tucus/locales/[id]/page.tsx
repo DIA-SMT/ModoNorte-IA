@@ -24,6 +24,7 @@ import {
 import { bloquearVisitas, desbloquearVisitas, revertirVisita } from "@/actions/tucus-admin";
 import { adminActual } from "@/lib/admin-datos";
 import { fechaYHora } from "@/lib/fechas";
+import { formatearPesos } from "@/lib/tucus";
 import { primero } from "@/lib/filtros-publicos";
 import {
   DIAS_DE_AUDITORIA,
@@ -31,22 +32,22 @@ import {
   visitasDelLocal,
 } from "@/lib/tucus-auditoria";
 
-export const metadata: Metadata = { title: "Visitas de un local" };
+export const metadata: Metadata = { title: "Tucus de un local" };
 
 type Parametros = Record<string, string | string[] | undefined>;
 
 const AVISOS: Record<string, { tipo: TipoAlerta; texto: string }> = {
   bloqueado: {
     tipo: "exito",
-    texto: "El local ya no puede sumar visitas. Su panel se lo dice cuando lo intente.",
+    texto: "El local ya no puede cargar Tucus. Su caja se lo dice cuando lo intente.",
   },
   desbloqueado: {
     tipo: "exito",
-    texto: "El local vuelve a poder sumar visitas.",
+    texto: "El local vuelve a poder cargar Tucus.",
   },
   revertida: {
     tipo: "exito",
-    texto: "La visita quedó revertida y sus Tucus se descontaron. Está anotado en Actividad.",
+    texto: "La carga quedó revertida y sus Tucus se descontaron. Está anotado en Actividad.",
   },
 };
 
@@ -91,14 +92,14 @@ export default async function VisitasDeUnLocal({
 
       <EncabezadoDePagina
         titulo={local.nombre}
-        bajada={`Visitas de los últimos ${DIAS_DE_AUDITORIA} días.`}
+        bajada={`Compras y visitas cargadas en los últimos ${DIAS_DE_AUDITORIA} días.`}
       />
 
       {aviso && <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>}
 
       <Seccion titulo="Resumen">
         <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          <Dato rotulo="Visitas vigentes">{vigentes.length}</Dato>
+          <Dato rotulo="Cargas vigentes">{vigentes.length}</Dato>
           <Dato rotulo="Vecinos distintos">{vecinos}</Dato>
           <Dato rotulo="Dueño">
             {local.duenio ? (
@@ -107,10 +108,10 @@ export default async function VisitasDeUnLocal({
               </Link>
             ) : null}
           </Dato>
-          <Dato rotulo="Visitas">
+          <Dato rotulo="Cargas de Tucus">
             <span className="flex flex-wrap items-center gap-2">
               {local.visitasBloqueadas ? (
-                <Badge tono="rojo">Bloqueadas</Badge>
+                <Badge tono="rojo">En pausa</Badge>
               ) : (
                 <Badge tono="verde">Puede sumar</Badge>
               )}
@@ -126,20 +127,20 @@ export default async function VisitasDeUnLocal({
                 accion={desbloquearVisitas}
                 campos={{ id: local.id }}
                 variante="contorno"
-                confirmacion={`¿Devolverle a «${local.nombre}» la posibilidad de sumar visitas?`}
+                confirmacion={`¿Devolverle a «${local.nombre}» la posibilidad de cargar Tucus?`}
               >
-                Desbloquear las visitas
+                Reanudar las cargas
               </AccionDirecta>
             ) : (
               <AccionConMotivo
                 accion={bloquearVisitas}
                 campos={{ id: local.id }}
-                etiqueta="¿Por qué se bloquean sus visitas?"
-                ayuda="Queda en Actividad. El local sigue en el directorio y con sus cupones; sólo deja de poder sumar visitas."
-                textoDeEnvio="Bloquear las visitas"
-                confirmacion={`¿Bloquear las visitas de «${local.nombre}»?`}
+                etiqueta="¿Por qué se pausan sus cargas?"
+                ayuda="Queda en Actividad. El local sigue en el directorio y con sus cupones; sólo deja de poder cargar Tucus (compras y visitas)."
+                textoDeEnvio="Pausar las cargas"
+                confirmacion={`¿Pausar las cargas de Tucus de «${local.nombre}»?`}
               >
-                Bloquear las visitas…
+                Pausar las cargas…
               </AccionConMotivo>
             )}
           </div>
@@ -147,23 +148,24 @@ export default async function VisitasDeUnLocal({
       </Seccion>
 
       <div className="space-y-3">
-        <h2 className="titulo text-xl text-tinta-900">Cada visita</h2>
+        <h2 className="titulo text-xl text-tinta-900">Cada carga</h2>
         <p className="max-w-3xl text-sm leading-relaxed text-slate-600">
           De la más reciente a la más vieja. «Dueño de otro local» marca las
-          visitas de comerciantes: si dos dueños se suman entre ellos, se ve acá.
+          cargas a comerciantes: si dos dueños se cargan entre ellos, se ve acá.
           {datos.recortada && ` Se muestran las últimas ${MAXIMO_DE_VISITAS_DEL_LOCAL}.`}
         </p>
 
         {visitas.length === 0 ? (
-          <p className="text-sm text-slate-500">No sumó visitas en el período.</p>
+          <p className="text-sm text-slate-500">No cargó Tucus en el período.</p>
         ) : (
           <MarcoDeTabla>
             <Tabla>
               <TablaCabecera>
                 <tr>
                   <Th>Cuándo</Th>
-                  <Th>Vecino</Th>
-                  <Th>Confirmó</Th>
+                  <Th>Qué</Th>
+                  <Th>Cliente</Th>
+                  <Th>Cargó</Th>
                   <Th className="text-right">Tucus</Th>
                   <Th>Estado</Th>
                   <Th>
@@ -175,6 +177,11 @@ export default async function VisitasDeUnLocal({
                 {visitas.map((visita) => (
                   <TablaFila key={visita.id}>
                     <Td className="whitespace-nowrap">{fechaYHora(visita.creadoEn, ahora)}</Td>
+                    <Td className="whitespace-nowrap">
+                      {visita.tipo === "compra" && visita.importeCentavos !== null
+                        ? `Compra de ${formatearPesos(visita.importeCentavos)}`
+                        : "Visita"}
+                    </Td>
                     <Td>
                       <span className="flex min-w-[10rem] flex-wrap items-center gap-2">
                         <Link href={`/admin/tucus/cuentas/${visita.vecino.id}`} className={ENLACE}>
@@ -207,11 +214,11 @@ export default async function VisitasDeUnLocal({
                         <div className="[&_form]:w-72">
                         <AccionConMotivo
                           accion={revertirVisita}
-                          campos={{ id: visita.id, volver: "local" }}
-                          etiqueta="¿Por qué se revierte esta visita?"
-                          ayuda="Queda en Actividad. Se le descuentan los Tucus al vecino aunque ya los haya gastado: el saldo puede quedar negativo."
-                          textoDeEnvio="Revertir la visita"
-                          confirmacion="¿Revertir esta visita y descontar sus Tucus?"
+                          campos={{ id: visita.id, tipo: visita.tipo, volver: "local" }}
+                          etiqueta="¿Por qué se revierte esta carga?"
+                          ayuda="Queda en Actividad. Se le descuentan los Tucus al cliente aunque ya los haya usado: su saldo en el local puede quedar negativo."
+                          textoDeEnvio="Revertir la carga"
+                          confirmacion="¿Revertir esta carga y descontar sus Tucus?"
                         >
                           Revertir…
                         </AccionConMotivo>

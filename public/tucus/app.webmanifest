@@ -1,0 +1,21 @@
+{
+  "id": "/mis-tucus",
+  "name": "Tucus · Mercado del Norte",
+  "short_name": "Tucus",
+  "description": "Los puntos que juntás en cada local del Mercado del Norte.",
+  "lang": "es-AR",
+  "start_url": "/mis-tucus",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F3F5F9",
+  "theme_color": "#145ACB",
+  "icons": [
+    { "src": "/tucus/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/tucus/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/tucus/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Escanear", "url": "/mis-tucus/escanear", "icons": [{ "src": "/tucus/icono-192.png", "sizes": "192x192" }] }
+  ]
+}

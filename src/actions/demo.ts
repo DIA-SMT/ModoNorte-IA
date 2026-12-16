@@ -10,7 +10,7 @@ import { demoActual } from "@/lib/demo";
 import { CUENTAS_DE_DEMO, esRolDeDemo } from "@/lib/demo-cuentas";
 import { COOKIE_DEMO } from "@/lib/demo-enlace";
 import { demoEnEsteNavegador } from "@/lib/demo-navegador";
-import { destinoSegunRol, RUTA_INGRESO } from "@/lib/destinos";
+import { destinoTrasIngreso, RUTA_INGRESO } from "@/lib/destinos";
 import { crearLimiteDeRitmo, origenDeRed } from "@/lib/limite-de-ritmo";
 
 /**
@@ -107,7 +107,9 @@ export async function ingresarComoDemo(datos: FormData): Promise<void> {
   if (!cuenta) redirect(AVISO_SIN_CUENTAS);
 
   await abrirSesion(cuenta.id, rol);
-  redirect(destinoSegunRol(rol));
+  // Como el ingreso con contraseña: vuelve a donde iba (por ejemplo, al QR de
+  // una caja que escaneó sin sesión) si es una ruta interna para ese rol.
+  redirect(destinoTrasIngreso(rol, datos.get("volverA")));
 }
 
 /**

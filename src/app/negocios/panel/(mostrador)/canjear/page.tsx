@@ -225,10 +225,10 @@ export default async function Canjear({
           </Link>
           {" · "}
           <Link
-            href="/negocios/panel/visita"
+            href="/negocios/panel/caja"
             className="font-medium text-municipal-600 hover:text-municipal-700"
           >
-            Sumar una visita
+            Cargar Tucus en la caja
           </Link>
         </p>
       </>

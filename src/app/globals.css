@@ -409,3 +409,72 @@
     print-color-adjust: exact;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   La moneda de Tucus (src/components/sitio/moneda-tucus.tsx)
+   --d es el diámetro y --g el grosor. El canto son 72 franjas paradas sobre
+   el borde; cada una recibe su luz en --l desde el componente.
+--------------------------------------------------------------------------- */
+.moneda-escenario {
+  --d: clamp(15rem, 74vw, 27rem);
+  --g: calc(var(--d) * 0.072);
+  width: var(--d);
+  height: var(--d);
+  perspective: calc(var(--d) * 3.2);
+}
+.moneda {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.moneda-franja {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* π·d / 72 de ancho, más un píxel para que no se vean rendijas. */
+  width: calc(var(--d) * 0.04364 + 1px);
+  height: var(--g);
+  margin-top: calc(var(--g) / -2);
+  margin-left: calc(var(--d) * -0.02182 - 0.5px);
+  background-color: hsl(34 10% var(--l, 45%));
+  /* Estrías del canto, como una moneda de verdad. */
+  background-image: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 0.32),
+    rgb(255 255 255 / 0.14) 45%,
+    rgb(0 0 0 / 0.32)
+  );
+  transform: rotateZ(var(--a)) translateY(calc(var(--d) * -0.4965)) rotateX(90deg);
+}
+.moneda-cara {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  backface-visibility: hidden;
+  transform: translateZ(calc(var(--g) / 2));
+}
+.moneda-ceca {
+  transform: rotateY(180deg) translateZ(calc(var(--g) / 2));
+}
+.moneda-cara img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* Sombra según cuánto mira la cara a la luz, y un brillo que se desliza. */
+.moneda-brillo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle at var(--bx, 30%) var(--by, 20%),
+      rgb(255 246 222 / calc(var(--brillo, 0.7) * 0.34)),
+      transparent 48%
+    ),
+    rgb(3 10 26 / var(--sombra, 0.1));
+  box-shadow: inset 0 0 calc(var(--d) * 0.03) rgb(0 0 0 / 0.45);
+}

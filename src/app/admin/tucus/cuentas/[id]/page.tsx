@@ -26,7 +26,7 @@ import { adminActual } from "@/lib/admin-datos";
 import { ROLES } from "@/lib/etiquetas";
 import { fechaYHora } from "@/lib/fechas";
 import { primero } from "@/lib/filtros-publicos";
-import { conSigno, formatearTucus, textoDelMovimiento } from "@/lib/tucus";
+import { conSigno, formatearTucus, textoDelMovimiento, formatearPesos } from "@/lib/tucus";
 import { fichaDeTucus, MAXIMO_DE_RENGLONES_EN_FICHA } from "@/lib/tucus-auditoria";
 import { textoDeVerificacion } from "@/lib/tucus-huella";
 
@@ -37,7 +37,7 @@ type Parametros = Record<string, string | string[] | undefined>;
 const AVISOS: Record<string, { tipo: TipoAlerta; texto: string }> = {
   congelada: {
     tipo: "exito",
-    texto: "Los Tucus de la cuenta quedaron congelados: no suma visitas ni los puede gastar.",
+    texto: "Los Tucus de la cuenta quedaron congelados: no se le cargan Tucus en ningún local.",
   },
   descongelada: {
     tipo: "exito",
@@ -45,24 +45,26 @@ const AVISOS: Record<string, { tipo: TipoAlerta; texto: string }> = {
   },
   revertida: {
     tipo: "exito",
-    texto: "La visita quedó revertida y sus Tucus se descontaron. Está anotado en Actividad.",
+    texto: "La carga quedó revertida y sus Tucus se descontaron en ese local. Está anotado en Actividad.",
   },
 };
 
-/** Cómo empieza el renglón de un movimiento con visita, antes del local. */
-const PREFIJO_DE_VISITA: Record<MotivoDeTucus, string> = {
+/** Cómo empieza el renglón de un movimiento, antes del local. */
+const PREFIJO: Record<MotivoDeTucus, string> = {
   BIENVENIDA: "Bienvenida",
+  COMPRA: "Compra en",
+  ANULACION_DE_COMPRA: "El local anuló una compra en",
   VISITA: "Visita a",
   ANULACION_DE_VISITA: "El local anuló una visita en",
-  REVERSION_MUNICIPAL: "La Municipalidad revirtió una visita en",
+  REVERSION_MUNICIPAL: "La Municipalidad revirtió una carga en",
 };
 
 /**
  * La ficha de Tucus de una cuenta: de dónde salió cada uno, quién confirmó
- * cada visita y si la libreta está entera.
+ * cada carga y si la libreta está entera.
  *
  * Es lo que permite responder «¿estos Tucus se ganaron de verdad?» renglón por
- * renglón. Desde acá se congela la cuenta y se revierten visitas.
+ * renglón. Desde acá se congela la cuenta y se revierten cargas.
  */
 export default async function FichaDeTucusDeAdmin({
   params,
@@ -111,8 +113,19 @@ export default async function FichaDeTucusDeAdmin({
 
       <Seccion titulo="Saldo">
         <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          <Dato rotulo="Saldo">{formatearTucus(cuenta.saldo)}</Dato>
-          <Dato rotulo="Para gastar ya">{formatearTucus(cuenta.disponibles)}</Dato>
+          <Dato rotulo="Total">{formatearTucus(cuenta.saldo)}</Dato>
+          <Dato rotulo="Locales">
+            {cuenta.locales.length === 0
+              ? "Ninguno"
+              : cuenta.locales.map((l) => (
+                  <span key={l.id} className="block">
+                    <Link href={`/admin/tucus/locales/${l.id}`} className={ENLACE}>
+                      {l.nombre}
+                    </Link>
+                    : {formatearTucus(l.saldo)}
+                  </span>
+                ))}
+          </Dato>
           <Dato rotulo="Estado">
             {cuenta.congeladaEn ? (
               <Badge tono="rojo">Congelada desde el {fechaYHora(cuenta.congeladaEn, ahora)}</Badge>
@@ -131,8 +144,8 @@ export default async function FichaDeTucusDeAdmin({
 
         {cuenta.saldo < 0 && (
           <p className="mt-4 text-sm leading-relaxed text-slate-600">
-            El saldo es negativo porque se revirtieron visitas cuyos Tucus ya se
-            habían gastado. Lo que la cuenta gane de acá en adelante va cubriendo
+            El saldo es negativo porque se revirtieron cargas cuyos Tucus ya se
+            habían usado. Lo que la cuenta gane de acá en adelante va cubriendo
             esa deuda.
           </p>
         )}
@@ -144,7 +157,7 @@ export default async function FichaDeTucusDeAdmin({
                 accion={descongelarTucus}
                 campos={{ id: cuenta.id }}
                 variante="contorno"
-                confirmacion="¿Levantar el congelamiento? La cuenta vuelve a sumar visitas."
+                confirmacion="¿Levantar el congelamiento? Se le vuelven a poder cargar Tucus."
               >
                 Descongelar
               </AccionDirecta>
@@ -153,7 +166,7 @@ export default async function FichaDeTucusDeAdmin({
                 accion={congelarTucus}
                 campos={{ id: cuenta.id }}
                 etiqueta="¿Por qué se congelan sus Tucus?"
-                ayuda="Queda en Actividad. Mientras esté congelada no suma visitas y no puede gastar Tucus. El saldo no se toca."
+                ayuda="Queda en Actividad. Mientras esté congelada no se le cargan Tucus en ningún local. Los saldos no se tocan."
                 textoDeEnvio="Congelar los Tucus"
                 confirmacion={`¿Congelar los Tucus de ${cuenta.nombre}?`}
               >
@@ -167,8 +180,8 @@ export default async function FichaDeTucusDeAdmin({
       <div className="space-y-3">
         <h2 className="titulo text-xl text-tinta-900">Libreta</h2>
         <p className="max-w-3xl text-sm leading-relaxed text-slate-600">
-          Cada movimiento, del último al primero, con quién confirmó cada
-          visita. La huella encadena cada renglón con el anterior: si alguien
+          Cada movimiento, del último al primero, con su local y quién lo
+          cargó en la caja. La huella encadena cada renglón con el anterior: si alguien
           cambia uno en la base, deja de coincidir.
           {ficha.recortada &&
             ` Se muestran los últimos ${MAXIMO_DE_RENGLONES_EN_FICHA}; la verificación de arriba los mira todos.`}
@@ -186,7 +199,7 @@ export default async function FichaDeTucusDeAdmin({
                   <Th>Qué</Th>
                   <Th>Confirmó</Th>
                   <Th className="text-right">Tucus</Th>
-                  <Th>Se puede gastar</Th>
+                  <Th className="text-right">Queda en el local</Th>
                   <Th>Huella</Th>
                   <Th>
                     <span className="sr-only">Acciones</span>
@@ -200,20 +213,19 @@ export default async function FichaDeTucusDeAdmin({
                     <Td className="whitespace-nowrap">{fechaYHora(renglon.creadoEn, ahora)}</Td>
                     <Td>
                       <span className="block min-w-[12rem]">
-                        {renglon.visita ? (
+                        {renglon.local ? (
                           <>
-                            {PREFIJO_DE_VISITA[renglon.motivo]}{" "}
-                            <Link
-                              href={`/admin/tucus/locales/${renglon.visita.local.id}`}
-                              className={ENLACE}
-                            >
-                              {renglon.visita.local.nombre}
+                            {PREFIJO[renglon.motivo]}{" "}
+                            <Link href={`/admin/tucus/locales/${renglon.local.id}`} className={ENLACE}>
+                              {renglon.local.nombre}
                             </Link>
+                            {renglon.compra && ` · ${formatearPesos(renglon.compra.importeCentavos)}`}
                           </>
                         ) : (
                           textoDelMovimiento(renglon.motivo, null)
                         )}
-                        {renglon.motivo === "VISITA" && renglon.visita?.anulada && (
+                        {((renglon.motivo === "VISITA" && renglon.visita?.anulada) ||
+                          (renglon.motivo === "COMPRA" && renglon.compra?.anulada)) && (
                           <Badge tono="neutro" tamanio="sm" className="ml-2">
                             Anulada
                           </Badge>
@@ -221,17 +233,19 @@ export default async function FichaDeTucusDeAdmin({
                       </span>
                     </Td>
                     <Td>
-                      {renglon.motivo === "VISITA" ? renglon.visita?.confirmadaPor : null}
+                      {renglon.motivo === "VISITA"
+                        ? renglon.visita?.confirmadaPor
+                        : renglon.motivo === "COMPRA"
+                          ? renglon.compra?.confirmadaPor
+                          : null}
                     </Td>
                     <Td
                       className={`text-right font-semibold tabular-nums ${renglon.cantidad < 0 ? "text-red-700" : "text-emerald-700"}`}
                     >
                       {conSigno(renglon.cantidad)}
                     </Td>
-                    <Td className="whitespace-nowrap">
-                      {renglon.disponibleDesde.getTime() <= ahora.getTime()
-                        ? "Ya"
-                        : `Desde el ${fechaYHora(renglon.disponibleDesde, ahora)}`}
+                    <Td className="text-right tabular-nums">
+                      {renglon.saldoEnLocal ?? "—"}
                     </Td>
                     <Td>
                       <code className="text-xs text-slate-500" title={renglon.huella}>
@@ -240,19 +254,22 @@ export default async function FichaDeTucusDeAdmin({
                     </Td>
                     <Td>
                       {puedeActuar &&
-                        renglon.motivo === "VISITA" &&
-                        renglon.visita &&
-                        !renglon.visita.anulada && (
+                        ((renglon.motivo === "VISITA" && renglon.visita && !renglon.visita.anulada) ||
+                          (renglon.motivo === "COMPRA" && renglon.compra && !renglon.compra.anulada)) && (
                           // Abierto, el formulario del motivo necesita ancho: en una columna
                           // angosta de la tabla quedaba de una palabra por renglón.
                           <div className="[&_form]:w-72">
                           <AccionConMotivo
                             accion={revertirVisita}
-                            campos={{ id: renglon.visita.id, volver: "cuenta" }}
-                            etiqueta="¿Por qué se revierte esta visita?"
-                            ayuda="Queda en Actividad. Se le descuentan los Tucus aunque ya los haya gastado: el saldo puede quedar negativo."
-                            textoDeEnvio="Revertir la visita"
-                            confirmacion="¿Revertir esta visita y descontar sus Tucus?"
+                            campos={{
+                              id: (renglon.motivo === "COMPRA" ? renglon.compra?.id : renglon.visita?.id) ?? "",
+                              tipo: renglon.motivo === "COMPRA" ? "compra" : "visita",
+                              volver: "cuenta",
+                            }}
+                            etiqueta="¿Por qué se revierte esta carga?"
+                            ayuda="Queda en Actividad. Se le descuentan los Tucus en ese local aunque ya los haya usado: el saldo del local puede quedar negativo."
+                            textoDeEnvio="Revertir la carga"
+                            confirmacion="¿Revertir esta carga y descontar sus Tucus?"
                           >
                             Revertir…
                           </AccionConMotivo>

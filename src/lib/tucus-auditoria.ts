@@ -53,35 +53,57 @@ const RENGLON_PARA_VERIFICAR = {
   cantidad: true,
   motivo: true,
   visitaId: true,
+  comercioId: true,
+  compraId: true,
+  saldoEnLocal: true,
   creadoEn: true,
   disponibleDesde: true,
   huella: true,
 } as const;
+
+/** Los saldos de cada cuenta en cada local, para verificar que cierren. */
+async function saldosPorLocal(
+  usuarioIds?: string[],
+): Promise<Map<string, Map<string, number>>> {
+  const filas = await prisma.saldoDeTucus.findMany({
+    where: usuarioIds ? { usuarioId: { in: usuarioIds } } : {},
+    select: { usuarioId: true, comercioId: true, saldo: true },
+  });
+  const porCuenta = new Map<string, Map<string, number>>();
+  for (const fila of filas) {
+    const mapa = porCuenta.get(fila.usuarioId) ?? new Map<string, number>();
+    mapa.set(fila.comercioId, fila.saldo);
+    porCuenta.set(fila.usuarioId, mapa);
+  }
+  return porCuenta;
+}
 
 // --------------------------------------------------------------------------
 // Las cifras
 // --------------------------------------------------------------------------
 
 export interface CifrasDeTucus {
-  /** La suma de los saldos de todas las cuentas. */
+  /** La suma de los saldos de todas las cuentas en todos los locales. */
   enCirculacion: number;
-  /** Lo que todavía madura (visitas de las últimas 48 horas). */
-  madurando: number;
   cuentasConTucus: number;
   visitasDelPeriodo: number;
+  comprasDelPeriodo: number;
+  /** Los Tucus que dieron las compras del período. */
+  tucusPorCompras: number;
   cuentasCongeladas: number;
   localesBloqueados: number;
 }
 
 export async function cifrasDeTucus(ahora: Date): Promise<CifrasDeTucus> {
-  const [saldos, madurando, cuentasConTucus, visitas, congeladas, bloqueados] =
+  const [saldos, compras, cuentasConTucus, visitas, congeladas, bloqueados] =
     await Promise.all([
-      prisma.usuario.aggregate({ _sum: { saldoTucus: true } }),
-      prisma.movimientoDeTucus.aggregate({
-        where: { disponibleDesde: { gt: ahora } },
-        _sum: { cantidad: true },
+      prisma.saldoDeTucus.aggregate({ _sum: { saldo: true } }),
+      prisma.compraConTucus.aggregate({
+        where: { creadoEn: { gte: desdeElPeriodo(ahora) }, anuladaEn: null },
+        _count: { _all: true },
+        _sum: { tucus: true },
       }),
-      prisma.usuario.count({ where: { saldoTucus: { not: 0 } } }),
+      prisma.usuario.count({ where: { saldosDeTucus: { some: { saldo: { not: 0 } } } } }),
       prisma.visita.count({
         where: { creadoEn: { gte: desdeElPeriodo(ahora) }, anuladaEn: null },
       }),
@@ -90,10 +112,11 @@ export async function cifrasDeTucus(ahora: Date): Promise<CifrasDeTucus> {
     ]);
 
   return {
-    enCirculacion: saldos._sum.saldoTucus ?? 0,
-    madurando: madurando._sum.cantidad ?? 0,
+    enCirculacion: saldos._sum.saldo ?? 0,
     cuentasConTucus,
     visitasDelPeriodo: visitas,
+    comprasDelPeriodo: compras._count._all,
+    tucusPorCompras: compras._sum.tucus ?? 0,
     cuentasCongeladas: congeladas,
     localesBloqueados: bloqueados,
   };
@@ -127,7 +150,7 @@ export interface IntegridadDelRegistro {
 export async function integridadDelRegistro(
   quienMira: QuienMira,
 ): Promise<IntegridadDelRegistro> {
-  const [renglones, cuentas] = await Promise.all([
+  const [renglones, cuentas, saldos] = await Promise.all([
     prisma.movimientoDeTucus.findMany({
       select: RENGLON_PARA_VERIFICAR,
       orderBy: [{ usuarioId: "asc" }, { numero: "asc" }],
@@ -137,6 +160,7 @@ export async function integridadDelRegistro(
       where: { OR: [{ saldoTucus: { not: 0 } }, { movimientosDeTucus: { some: {} } }] },
       select: { id: true, nombre: true, email: true, saldoTucus: true },
     }),
+    saldosPorLocal(),
   ]);
 
   const parcial = renglones.length > MAXIMO_DE_RENGLONES;
@@ -156,7 +180,12 @@ export async function integridadDelRegistro(
     if (parcial && lista.length > 0 && lista.at(-1) === renglones[MAXIMO_DE_RENGLONES - 1]) {
       continue;
     }
-    const resultado = verificarLibreta(lista, cuenta.saldoTucus, clave);
+    const resultado = verificarLibreta(
+      lista,
+      cuenta.saldoTucus,
+      clave,
+      saldos.get(cuenta.id) ?? new Map(),
+    );
     if (!resultado.ok) {
       problemas.push({
         usuarioId: cuenta.id,
@@ -213,12 +242,20 @@ export async function senalesDeTucus(
   ahora: Date,
   quienMira: QuienMira,
 ): Promise<SenalesDeTucus> {
-  const filas = await prisma.visita.findMany({
+  // Las señales miran las cargas: visitas y compras, juntas.
+  const consulta = {
     where: { creadoEn: { gte: desdeElPeriodo(ahora) } },
     select: { usuarioId: true, comercioId: true, creadoEn: true, anuladaEn: true },
-    orderBy: { creadoEn: "desc" },
+    orderBy: { creadoEn: "desc" as const },
     take: MAXIMO_DE_VISITAS + 1,
-  });
+  };
+  const [deVisitas, deCompras] = await Promise.all([
+    prisma.visita.findMany(consulta),
+    prisma.compraConTucus.findMany(consulta),
+  ]);
+  const filas = [...deVisitas, ...deCompras].sort(
+    (a, b) => b.creadoEn.getTime() - a.creadoEn.getTime(),
+  );
   const parcial = filas.length > MAXIMO_DE_VISITAS;
   const visitas: VisitaParaSenales[] = filas.slice(0, MAXIMO_DE_VISITAS).map((fila) => ({
     usuarioId: fila.usuarioId,
@@ -339,8 +376,17 @@ export interface RenglonEnFicha {
   cantidad: number;
   motivo: MotivoDeTucus;
   creadoEn: Date;
-  disponibleDesde: Date;
   huella: string;
+  /** El local del renglón. Nulo en los viejos de bienvenida. */
+  local: { id: string; nombre: string } | null;
+  saldoEnLocal: number | null;
+  compra: {
+    id: string;
+    importeCentavos: number;
+    /** Quién la cargó en la caja. */
+    confirmadaPor: string | null;
+    anulada: boolean;
+  } | null;
   visita: {
     id: string;
     local: { id: string; nombre: string };
@@ -358,7 +404,8 @@ export interface FichaDeTucus {
     rol: Rol;
     creadoEn: Date;
     saldo: number;
-    disponibles: number;
+    /** Lo que tiene en cada local. */
+    locales: Array<{ id: string; nombre: string; saldo: number }>;
     congeladaEn: Date | null;
     esFicticia: boolean;
     /** El local del que es dueña, si lo es. */
@@ -396,7 +443,7 @@ export async function fichaDeTucus(
   // El de demostración no abre la ficha de una persona real.
   if (!veDatosDeLaPersona(quienMira, cuenta)) return null;
 
-  const [paraVerificar, filas] = await Promise.all([
+  const [paraVerificar, filas, saldos, locales] = await Promise.all([
     prisma.movimientoDeTucus.findMany({
       where: { usuarioId: id },
       select: RENGLON_PARA_VERIFICAR,
@@ -411,8 +458,17 @@ export async function fichaDeTucus(
         cantidad: true,
         motivo: true,
         creadoEn: true,
-        disponibleDesde: true,
         huella: true,
+        saldoEnLocal: true,
+        comercio: { select: { id: true, nombre: true } },
+        compra: {
+          select: {
+            id: true,
+            importeCentavos: true,
+            anuladaEn: true,
+            confirmadaPor: { select: { nombre: true, email: true } },
+          },
+        },
         visita: {
           select: {
             id: true,
@@ -423,12 +479,13 @@ export async function fichaDeTucus(
         },
       },
     }),
+    saldosPorLocal([id]),
+    prisma.saldoDeTucus.findMany({
+      where: { usuarioId: id },
+      orderBy: { saldo: "desc" },
+      select: { saldo: true, comercio: { select: { id: true, nombre: true } } },
+    }),
   ]);
-
-  let disponibles = 0;
-  for (const r of paraVerificar) {
-    if (r.disponibleDesde.getTime() <= ahora.getTime()) disponibles += r.cantidad;
-  }
 
   return {
     cuenta: {
@@ -438,14 +495,30 @@ export async function fichaDeTucus(
       rol: cuenta.rol,
       creadoEn: cuenta.creadoEn,
       saldo: cuenta.saldoTucus,
-      disponibles,
+      locales: locales.map((l) => ({ ...l.comercio, saldo: l.saldo })),
       congeladaEn: cuenta.tucusCongeladosEn,
       esFicticia: cuenta.email.trim().toLowerCase().endsWith(".invalid"),
       local: cuenta.comercio,
     },
-    verificacion: verificarLibreta(paraVerificar, cuenta.saldoTucus, claveDeLibreta()),
-    renglones: filas.map(({ visita, ...fila }) => ({
+    verificacion: verificarLibreta(
+      paraVerificar,
+      cuenta.saldoTucus,
+      claveDeLibreta(),
+      saldos.get(id) ?? new Map(),
+    ),
+    renglones: filas.map(({ visita, compra, comercio, ...fila }) => ({
       ...fila,
+      local: comercio,
+      compra: compra
+        ? {
+            id: compra.id,
+            importeCentavos: compra.importeCentavos,
+            confirmadaPor: compra.confirmadaPor
+              ? nombreParaQuienMira(quienMira, compra.confirmadaPor)
+              : null,
+            anulada: compra.anuladaEn !== null,
+          }
+        : null,
       visita: visita
         ? {
             id: visita.id,
@@ -470,11 +543,14 @@ export const MAXIMO_DE_VISITAS_DEL_LOCAL = 300;
 
 export interface VisitasDelLocal {
   local: Local & { duenio: Persona | null };
+  /** Visitas y compras, juntas, lo último primero. */
   visitas: Array<{
     id: string;
+    tipo: "visita" | "compra";
     vecino: Persona & { esDuenioDeOtroLocal: boolean };
     confirmadaPor: string | null;
     tucus: number;
+    importeCentavos: number | null;
     creadoEn: Date;
     anuladaEn: Date | null;
   }>;
@@ -502,9 +578,9 @@ export async function visitasDelLocal(
   });
   if (!comercio) return null;
 
-  const filas = await prisma.visita.findMany({
+  const consulta = {
     where: { comercioId: id, creadoEn: { gte: desdeElPeriodo(ahora) } },
-    orderBy: [{ creadoEn: "desc" }, { id: "asc" }],
+    orderBy: [{ creadoEn: "desc" as const }, { id: "asc" as const }],
     take: MAXIMO_DE_VISITAS_DEL_LOCAL + 1,
     select: {
       id: true,
@@ -516,7 +592,18 @@ export async function visitasDelLocal(
         select: { id: true, nombre: true, email: true, comercio: { select: { id: true } } },
       },
     },
-  });
+  };
+  const [visitas, compras] = await Promise.all([
+    prisma.visita.findMany(consulta),
+    prisma.compraConTucus.findMany({
+      ...consulta,
+      select: { ...consulta.select, importeCentavos: true },
+    }),
+  ]);
+  const filas = [
+    ...visitas.map((v) => ({ ...v, tipo: "visita" as const, importeCentavos: null })),
+    ...compras.map((c) => ({ ...c, tipo: "compra" as const })),
+  ].sort((a, b) => b.creadoEn.getTime() - a.creadoEn.getTime());
 
   return {
     local: {
@@ -530,6 +617,8 @@ export async function visitasDelLocal(
     },
     visitas: filas.slice(0, MAXIMO_DE_VISITAS_DEL_LOCAL).map((fila) => ({
       id: fila.id,
+      tipo: fila.tipo,
+      importeCentavos: fila.importeCentavos,
       vecino: {
         id: fila.usuario.id,
         nombre: nombreParaQuienMira(quienMira, fila.usuario),
