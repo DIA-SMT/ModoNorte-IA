@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
       { pathname: "/archivos/**" },
       { pathname: "/mercado/**" },
       { pathname: "/logo.png" },
+      { pathname: "/tucus/**" },
     ],
   },
 };

@@ -2,160 +2,260 @@
 
 import { redirect } from "next/navigation";
 
-import { esCodigo, normalizarCodigoCorto } from "@/lib/canjes";
 import { crearLimiteDeRitmo } from "@/lib/limite-de-ritmo";
 import { contextoDeAccion } from "@/lib/panel";
-import { requerirSesion } from "@/lib/session";
+import { obtenerSesion } from "@/lib/session";
+import { leerImporte, leerNumeroDeTicket, type ReglaDelLocal } from "@/lib/tucus";
 import {
-  buscarPasePorCodigoCorto,
-  paseDelUsuario,
-  registrarAnulacionDeVisita,
-  registrarVisita,
+  anularCompra,
+  anularVisita,
+  cambiarCodigoDeCaja,
+  cargarCompra,
+  cargarVisita,
+  estadoEnCaja,
+  guardarRegla,
+  marcarMovimientosVistos,
+  registrarLlegada,
+  type EstadoEnCaja,
+  type ResultadoDeLlegada,
 } from "@/lib/tucus-datos";
 
 /**
- * Los Tucus desde los formularios: el vecino renueva su QR, el comercio lo
- * busca, suma la visita y, si se equivocó, la anula.
+ * Los Tucus desde los formularios.
  *
- * La misma forma que las acciones de los canjes (src/actions/canjes.ts):
- * quién es sale de la sesión, lo de afuera se valida, hay tope de ritmo, la
- * escritura vuelve a aplicar las reglas en una transacción, y todo termina en
- * una redirección con una palabra clave que la página traduce. Los códigos no
- * se escriben en los logs.
+ *  · El cliente escanea el QR de la caja: `avisarEnCaja` lo deja «en caja» y
+ *    `consultarCaja` le dice, mientras espera, si ya le cargaron.
+ *  · La caja carga la compra o la visita, y si se equivocó, la anula.
+ *  · El dueño cambia la regla del local o el QR de la caja.
+ *
+ * La misma forma que las acciones de los canjes (src/actions/canjes.ts): quién
+ * es sale de la sesión —el local, del dueño de la sesión, nunca del
+ * formulario—, lo de afuera se valida, hay tope de ritmo, la escritura vuelve
+ * a aplicar las reglas en una transacción, y las de la caja terminan en una
+ * redirección con una palabra clave que la página traduce. Los códigos no se
+ * escriben en los logs.
  */
 
-const RUTA_MIS_TUCUS = "/mis-tucus";
-const RUTA_VISITA = "/negocios/panel/visita";
+const RUTA_CAJA = "/negocios/panel/caja";
+const RUTA_TUCUS_DEL_LOCAL = "/negocios/panel/tucus";
 
 const DIEZ_MINUTOS = 10 * 60 * 1000;
 
-/** QR nuevos pedidos a mano: diez cada diez minutos por persona. */
-const superaTopeDePases = crearLimiteDeRitmo({ ventanaMs: DIEZ_MINUTOS, maximo: 10 });
+/** Escaneos por persona: treinta cada diez minutos. */
+const superaTopeDeLlegadas = crearLimiteDeRitmo({ ventanaMs: DIEZ_MINUTOS, maximo: 30 });
+
+/** Consultas mientras se espera en caja: una cada tres segundos da 200. */
+const superaTopeDeConsultas = crearLimiteDeRitmo({ ventanaMs: DIEZ_MINUTOS, maximo: 300 });
+
+/** Cargas y anulaciones por vendedor: noventa cada diez minutos. */
+const superaTopeDeCargas = crearLimiteDeRitmo({ ventanaMs: DIEZ_MINUTOS, maximo: 90 });
+
+// --------------------------------------------------------------------------
+// Cliente
+// --------------------------------------------------------------------------
 
 /**
- * Búsquedas de código corto por comerciante: treinta cada diez minutos.
- *
- * El código de un pase tiene seis caracteres y se busca entre **todos** los
- * pases vivos del Mercado, no sólo los de un local como en los canjes: el
- * tope es lo que vuelve inútil probar al azar. Treinta intentos contra unos
- * cientos de pases vivos en un universo de 387 millones es una lotería. El QR
- * no pasa por acá.
+ * El cliente escaneó el QR de una caja. La llama la página al abrirse (y el
+ * botón «Avisar de nuevo»): por eso no redirige, devuelve el resultado.
  */
-const superaTopeDeBusquedas = crearLimiteDeRitmo({ ventanaMs: DIEZ_MINUTOS, maximo: 30 });
-
-/** Visitas sumadas o anuladas por comerciante: sesenta cada diez minutos. */
-const superaTopeDeVisitas = crearLimiteDeRitmo({ ventanaMs: DIEZ_MINUTOS, maximo: 60 });
-
-// --------------------------------------------------------------------------
-// Vecino
-// --------------------------------------------------------------------------
-
-/** «Generar otro QR»: pisa el pase actual con uno nuevo. */
-export async function renovarMiQr(): Promise<void> {
-  const sesion = await requerirSesion();
-
-  if (superaTopeDePases(sesion.id)) redirect(`${RUTA_MIS_TUCUS}?aviso=ritmo`);
-
+export async function avisarEnCaja(
+  codigo: string,
+): Promise<ResultadoDeLlegada | { ok: false; motivo: "sin-sesion" | "ritmo" | "error" }> {
+  const sesion = await obtenerSesion();
+  if (!sesion) return { ok: false, motivo: "sin-sesion" };
+  if (superaTopeDeLlegadas(sesion.id)) return { ok: false, motivo: "ritmo" };
   try {
-    await paseDelUsuario(sesion.id, new Date(), { nuevo: true });
+    return await registrarLlegada({
+      codigo: typeof codigo === "string" ? codigo : "",
+      usuario: { id: sesion.id, rol: sesion.rol },
+      ahora: new Date(),
+    });
   } catch (error) {
-    console.error("[tucus] no se pudo renovar el QR:", nombreDelError(error));
-    redirect(`${RUTA_MIS_TUCUS}?aviso=error`);
+    console.error("[tucus] no se pudo avisar en caja:", nombreDelError(error));
+    return { ok: false, motivo: "error" };
   }
-  redirect(`${RUTA_MIS_TUCUS}?aviso=nuevo`);
+}
+
+/** Mientras espera: ¿ya le cargaron? Si sí, ya lo vio: no se le anuncia de nuevo. */
+export async function consultarCaja(
+  comercioId: string,
+): Promise<EstadoEnCaja | { estado: "error" }> {
+  const sesion = await obtenerSesion();
+  if (!sesion || superaTopeDeConsultas(sesion.id)) return { estado: "error" };
+  try {
+    const estado = await estadoEnCaja({
+      usuarioId: sesion.id,
+      comercioId: typeof comercioId === "string" ? comercioId : "",
+      ahora: new Date(),
+    });
+    if (estado.estado === "cargada") {
+      await marcarMovimientosVistos(sesion.id, estado.numero);
+    }
+    return estado;
+  } catch (error) {
+    console.error("[tucus] no se pudo consultar la caja:", nombreDelError(error));
+    return { estado: "error" };
+  }
 }
 
 // --------------------------------------------------------------------------
-// Comercio
+// Caja
 // --------------------------------------------------------------------------
 
-/**
- * Busca el código corto que el comerciante tipeó y lo lleva a la pantalla de
- * esa visita. Lo que viaja en la URL es el código largo del pase, igual que si
- * hubiera escaneado el QR.
- */
-export async function buscarVecino(datos: FormData): Promise<void> {
-  const contexto = await contextoDeAccion();
-  if (!contexto || contexto.comercio.estado !== "APROBADO") redirect(RUTA_VISITA);
-  const { sesion } = contexto;
-
-  if (superaTopeDeBusquedas(sesion.id)) redirect(`${RUTA_VISITA}?aviso=ritmo`);
-
-  const codigoCorto = normalizarCodigoCorto(datos.get("codigo"));
-  if (!codigoCorto) redirect(`${RUTA_VISITA}?aviso=no-encontrado`);
-
-  let codigo: string | null;
-  try {
-    codigo = await buscarPasePorCodigoCorto(codigoCorto, new Date());
-  } catch (error) {
-    console.error("[tucus] no se pudo buscar:", nombreDelError(error));
-    redirect(`${RUTA_VISITA}?aviso=error`);
-  }
-
-  redirect(codigo ? `${RUTA_VISITA}?p=${codigo}` : `${RUTA_VISITA}?aviso=no-encontrado`);
+/** Lo que la caja manda en cada carga, leído y sin confiar en nada. */
+function campo(datos: FormData, nombre: string): string {
+  const valor = datos.get(nombre);
+  return typeof valor === "string" ? valor : "";
 }
 
 /**
- * Suma la visita del dueño del pase. Se usa con `.bind(null, codigo)`: el
- * código viaja en un campo oculto, así que se valida su forma; lo demás lo
- * decide `registrarVisita` con el `comercioId` de la sesión.
+ * Carga una compra. El formulario trae el cliente, el importe, el ticket, la
+ * clave del intento y la regla que el vendedor vio en la revisión; los Tucus
+ * no viajan: los calcula el servidor.
  */
-export async function sumarVisita(codigo: string): Promise<void> {
+export async function cargarCompraEnCaja(datos: FormData): Promise<void> {
   const contexto = await contextoDeAccion();
-  if (!contexto) redirect(RUTA_VISITA);
+  if (!contexto) redirect(RUTA_CAJA);
   const { sesion, comercio } = contexto;
 
-  if (!esCodigo(codigo)) redirect(`${RUTA_VISITA}?aviso=no-encontrado`);
-  if (superaTopeDeVisitas(sesion.id)) redirect(`${RUTA_VISITA}?aviso=ritmo`);
+  const cliente = campo(datos, "cliente");
+  const volver = `${RUTA_CAJA}?cliente=${encodeURIComponent(cliente)}`;
+  if (superaTopeDeCargas(sesion.id)) redirect(`${volver}&aviso=ritmo`);
+
+  const importe = leerImporte(campo(datos, "importe"));
+  const ticket = leerNumeroDeTicket(campo(datos, "ticket"));
+  const clave = campo(datos, "clave");
+  const regla = Number(campo(datos, "regla"));
+  if (importe === null) redirect(`${volver}&aviso=invalido`);
+  if (ticket === "invalido") redirect(`${volver}&aviso=ticket-invalido`);
+  if (!/^[0-9a-f-]{36}$/i.test(clave) || !Number.isSafeInteger(regla)) {
+    redirect(`${volver}&aviso=error`);
+  }
 
   let destino: string;
   try {
-    const resultado = await registrarVisita({
-      codigo,
-      comercioId: comercio.id,
-      comercianteId: sesion.id,
+    const resultado = await cargarCompra({
+      comercio,
+      vendedorId: sesion.id,
+      usuarioId: cliente,
+      importeCentavos: importe,
+      numeroDeTicket: ticket,
+      clave: clave.toLowerCase(),
+      centavosPorTucuEsperados: regla,
       ahora: new Date(),
     });
-    if (resultado.ok) {
-      destino = `${RUTA_VISITA}?listo=${encodeURIComponent(resultado.nombre)}`;
-    } else if (resultado.motivo === "no-encontrado") {
-      destino = `${RUTA_VISITA}?aviso=no-encontrado`;
-    } else {
-      // De vuelta a la pantalla del pase, que lee todo de nuevo y dice por qué.
-      destino = `${RUTA_VISITA}?p=${codigo}`;
-    }
+    destino = resultado.ok
+      ? `${RUTA_CAJA}?listo=${resultado.comprobante.id}`
+      : `${volver}&aviso=${resultado.motivo}&importe=${importe}`;
   } catch (error) {
-    console.error("[tucus] no se pudo sumar la visita:", nombreDelError(error));
-    destino = `${RUTA_VISITA}?p=${codigo}&aviso=error`;
+    console.error("[tucus] no se pudo cargar la compra:", nombreDelError(error));
+    destino = `${volver}&aviso=error&importe=${importe}`;
   }
-
   redirect(destino);
 }
 
-/** Anula una visita de este local, dentro de las 24 horas. */
-export async function anularVisita(datos: FormData): Promise<void> {
+/** Carga la visita de alguien que está en caja y no compró. */
+export async function cargarVisitaEnCaja(datos: FormData): Promise<void> {
   const contexto = await contextoDeAccion();
-  if (!contexto) redirect(RUTA_VISITA);
+  if (!contexto) redirect(RUTA_CAJA);
   const { sesion, comercio } = contexto;
 
-  if (superaTopeDeVisitas(sesion.id)) redirect(`${RUTA_VISITA}?aviso=ritmo`);
+  const cliente = campo(datos, "cliente");
+  const volver = `${RUTA_CAJA}?cliente=${encodeURIComponent(cliente)}`;
+  if (superaTopeDeCargas(sesion.id)) redirect(`${volver}&aviso=ritmo`);
 
-  const id = datos.get("id");
-  let aviso: string;
+  let destino: string;
   try {
-    const resultado = await registrarAnulacionDeVisita({
-      visitaId: typeof id === "string" ? id : "",
-      comercioId: comercio.id,
-      usuarioId: sesion.id,
+    const resultado = await cargarVisita({
+      comercio,
+      vendedorId: sesion.id,
+      usuarioId: cliente,
       ahora: new Date(),
     });
+    destino = resultado.ok
+      ? `${RUTA_CAJA}?aviso=visita&nombre=${encodeURIComponent(resultado.comprobante.nombre)}&tucus=${resultado.comprobante.tucus}`
+      : `${volver}&aviso=${resultado.motivo}`;
+  } catch (error) {
+    console.error("[tucus] no se pudo cargar la visita:", nombreDelError(error));
+    destino = `${volver}&aviso=error`;
+  }
+  redirect(destino);
+}
+
+/** Anula una compra o una visita de este local, dentro de las 24 horas. */
+export async function anularCarga(datos: FormData): Promise<void> {
+  const contexto = await contextoDeAccion();
+  if (!contexto) redirect(RUTA_CAJA);
+  const { sesion, comercio } = contexto;
+
+  if (superaTopeDeCargas(sesion.id)) redirect(`${RUTA_CAJA}?aviso=ritmo`);
+
+  const id = campo(datos, "id");
+  const tipo = campo(datos, "tipo");
+  let aviso: string;
+  try {
+    const argumentos = { comercioId: comercio.id, usuarioId: sesion.id, ahora: new Date() };
+    const resultado =
+      tipo === "compra"
+        ? await anularCompra({ compraId: id, ...argumentos })
+        : await anularVisita({ visitaId: id, ...argumentos });
     aviso = resultado.ok ? "anulada" : resultado.motivo;
   } catch (error) {
-    console.error("[tucus] no se pudo anular la visita:", nombreDelError(error));
+    console.error("[tucus] no se pudo anular la carga:", nombreDelError(error));
     aviso = "error";
   }
+  redirect(`${RUTA_CAJA}?aviso=${aviso}`);
+}
 
-  redirect(`${RUTA_VISITA}?aviso=${aviso}`);
+// --------------------------------------------------------------------------
+// Dueño: la regla y el QR
+// --------------------------------------------------------------------------
+
+/**
+ * Guarda la regla del local. Los pesos por Tucu llegan como importe
+ * («1.000»); los Tucus por visita, como número entero.
+ */
+export async function guardarReglaDelLocal(datos: FormData): Promise<void> {
+  const contexto = await contextoDeAccion();
+  if (!contexto) redirect(RUTA_TUCUS_DEL_LOCAL);
+  const { sesion, comercio } = contexto;
+
+  const centavos = leerImporte(campo(datos, "pesos"));
+  const visita = campo(datos, "visita").trim();
+  const regla: ReglaDelLocal = {
+    centavosPorTucu: centavos ?? Number.NaN,
+    tucusPorVisita: /^\d{1,3}$/.test(visita) ? Number(visita) : Number.NaN,
+  };
+
+  let aviso: string;
+  try {
+    const resultado = await guardarRegla({
+      comercioId: comercio.id,
+      usuarioId: sesion.id,
+      regla,
+      ahora: new Date(),
+    });
+    aviso = resultado.ok ? "regla-guardada" : resultado.motivo;
+  } catch (error) {
+    console.error("[tucus] no se pudo guardar la regla:", nombreDelError(error));
+    aviso = "error";
+  }
+  redirect(`${RUTA_TUCUS_DEL_LOCAL}?aviso=${aviso}`);
+}
+
+/** Un QR nuevo para la caja: el impreso deja de servir. */
+export async function cambiarQrDeCaja(): Promise<void> {
+  const contexto = await contextoDeAccion();
+  if (!contexto) redirect(RUTA_TUCUS_DEL_LOCAL);
+
+  let aviso = "qr-nuevo";
+  try {
+    await cambiarCodigoDeCaja(contexto.comercio.id);
+  } catch (error) {
+    console.error("[tucus] no se pudo cambiar el QR:", nombreDelError(error));
+    aviso = "error";
+  }
+  redirect(`${RUTA_TUCUS_DEL_LOCAL}?aviso=${aviso}`);
 }
 
 /** Lo mismo que en los canjes: de un error de Prisma, sólo clase y código. */

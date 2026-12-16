@@ -168,13 +168,13 @@ export default async function ResumenDelPanel() {
               Canjear un cupón
             </BotonLink>
             <BotonLink
-              href="/negocios/panel/visita"
+              href="/negocios/panel/caja"
               tamanio="lg"
               variante="acento"
               className="w-full sm:w-auto"
             >
               <IconoQr className="size-5" />
-              Sumar una visita
+              Cargar Tucus
             </BotonLink>
           </div>
           <div className="flex flex-wrap gap-3">

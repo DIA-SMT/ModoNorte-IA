@@ -104,22 +104,31 @@ enum EstadoCanje {
   ANULADO
 }
 
-/// Por qué cambió el saldo de Tucus de una cuenta. Cada `MovimientoDeTucus`
-/// lleva uno. Los textos que ve la gente están en `src/lib/tucus.ts`.
+/// Por qué cambió el saldo de Tucus de una cuenta en un local. Cada
+/// `MovimientoDeTucus` lleva uno. Los textos que ve la gente están en
+/// `src/lib/tucus.ts`.
 enum MotivoDeTucus {
-  /// Los de regalo por crear la cuenta. Una sola vez por cuenta: lo garantiza
-  /// `Usuario.bienvenidaTucusEn`.
+  /// **Ya no se da.** Los de regalo por crear la cuenta, cuando los Tucus eran
+  /// del Mercado y no de cada local. Queda por los renglones viejos, que no
+  /// tienen local.
   BIENVENIDA
   /// Una visita a un local, confirmada en el mostrador. Lleva `visitaId`.
   VISITA
   /// El local deshizo una visita que había confirmado (dentro de las 24 h).
   /// Cantidad negativa; lleva el mismo `visitaId`.
   ANULACION_DE_VISITA
-  /// La Municipalidad revirtió una visita al auditar, sin plazo y con motivo
-  /// (queda en `RegistroDeAdmin`). Cantidad negativa; lleva el `visitaId`.
-  /// Puede dejar el saldo en negativo: si los Tucus ya se gastaron, es una
-  /// deuda que se descuenta de lo que la cuenta gane después.
+  /// La Municipalidad revirtió una visita o una compra al auditar, sin plazo y
+  /// con motivo (queda en `RegistroDeAdmin`). Cantidad negativa; lleva el
+  /// `visitaId` o el `compraId`. Puede dejar el saldo del local en negativo:
+  /// si los Tucus ya se usaron, es una deuda que se descuenta de lo que la
+  /// cuenta gane después en ese local.
   REVERSION_MUNICIPAL
+  /// Una compra en el local, cargada en la caja por el importe y la regla del
+  /// local. Lleva `compraId`.
+  COMPRA
+  /// El local deshizo una compra que había cargado (dentro de las 24 h).
+  /// Cantidad negativa; lleva el mismo `compraId`.
+  ANULACION_DE_COMPRA
 }
 
 /// Lo que el personal municipal hace desde `/admin` y queda en
@@ -152,6 +161,8 @@ enum AccionDeAdmin {
   /// Se revierte una visita y sus Tucus. Con motivo; lleva `usuarioId` (el
   /// vecino), `comercioId` y `visitaId`.
   REVERTIR_VISITA
+  /// La Municipalidad deshizo la carga de una compra al auditar.
+  REVERTIR_COMPRA
   /// El local deja de poder sumar visitas. Con motivo; lleva `comercioId`.
   BLOQUEAR_VISITAS
   /// El local vuelve a poder sumar visitas. Lleva `comercioId`.
@@ -212,17 +223,19 @@ model Usuario {
   /// que un `UNIQUE` sobre el texto no garantizaría «una persona, una cuenta».
   documento String?
 
-  /// Tucus disponibles. Desnormalizado: la verdad es la suma de
-  /// `movimientosDeTucus`, y este número se mueve **en la misma transacción**
-  /// que escribe cada movimiento, nunca por separado. Es lo que permite, más
-  /// adelante, descontar con un `UPDATE … WHERE "saldoTucus" >= precio` sin que
-  /// dos compras simultáneas gasten el mismo Tucu.
+  /// La suma de toda su libreta, de todos los locales. Desnormalizado: se
+  /// mueve **en la misma transacción** que escribe cada movimiento, y la
+  /// auditoría verifica que coincida. Lo que se puede usar en cada local está
+  /// en `SaldoDeTucus`: los Tucus de un local no sirven en otro.
   saldoTucus Int @default(0)
 
-  /// Cuándo recibió los Tucus de bienvenida. Nulo = todavía no. La bienvenida
-  /// se da con `UPDATE … WHERE "bienvenidaTucusEn" IS NULL`: dos pestañas a la
-  /// vez no la cobran dos veces.
+  /// **Ya no se usa.** Cuándo recibió la bienvenida, cuando los Tucus eran del
+  /// Mercado. Queda para no romper la versión anterior si hubiera que volver.
   bienvenidaTucusEn DateTime?
+
+  /// El último renglón de su libreta que ya vio en «Mis Tucus». Lo que sea más
+  /// nuevo se le anuncia una sola vez («Sumaste 12 Tucus en …»).
+  ultimoMovimientoVisto Int @default(0)
 
   /// Desde cuándo sus Tucus están en revisión municipal, si lo están. Una
   /// cuenta congelada no suma visitas y, cuando los Tucus se puedan gastar,
@@ -269,8 +282,26 @@ model Usuario {
   /// Las visitas que anuló después de confirmarlas, como comerciante.
   visitasAnuladas Visita[] @relation("VisitasAnuladas")
 
-  /// Su «Mi QR» del momento, si lo abrió alguna vez.
+  /// **Ya no se usa**: el QR ahora es del local. Ver `PaseDeVisita`.
   paseDeVisita PaseDeVisita?
+
+  /// Sus Tucus en cada local donde tiene.
+  saldosDeTucus SaldoDeTucus[]
+
+  /// Sus compras con Tucus, como cliente.
+  comprasConTucus CompraConTucus[]
+
+  /// Las compras que cargó en la caja, como comerciante.
+  comprasConfirmadas CompraConTucus[] @relation("ComprasConfirmadas")
+
+  /// Las compras que anuló después de cargarlas, como comerciante.
+  comprasAnuladas CompraConTucus[] @relation("ComprasAnuladas")
+
+  /// Los locales donde escaneó el QR de la caja.
+  presenciasEnCaja PresenciaEnCaja[]
+
+  /// Las reglas de Tucus que guardó, como dueño de un local.
+  reglasDeTucus ReglaDeTucus[]
 
   @@index([documento])
   @@map("usuarios")
@@ -330,10 +361,15 @@ model Comercio {
   /// haya locales de verdad.
   esEjemplo Boolean @default(false)
 
-  /// La Municipalidad le quitó la posibilidad de sumar visitas (por ejemplo,
-  /// mientras revisa visitas sospechosas). El resto del local sigue igual. El
-  /// motivo está en `RegistroDeAdmin`.
+  /// La Municipalidad le quitó la posibilidad de cargar Tucus —compras y
+  /// visitas— (por ejemplo, mientras revisa cargas sospechosas). El resto del
+  /// local sigue igual. El motivo está en `RegistroDeAdmin`.
   visitasBloqueadas Boolean @default(false)
+
+  /// Lo que va adentro del QR fijo de la caja: un token al azar, sin datos.
+  /// Se genera la primera vez que el dueño abre «QR de la caja», y se puede
+  /// cambiar (el cartel impreso deja de servir). Nulo = todavía no tiene.
+  codigoDeCaja String? @unique
 
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
@@ -342,6 +378,21 @@ model Comercio {
 
   /// Las visitas de vecinos que el local confirmó.
   visitas Visita[]
+
+  /// Sus reglas de Tucus, la vigente y las anteriores.
+  reglasDeTucus ReglaDeTucus[]
+
+  /// Los Tucus de cada cliente en este local.
+  saldosDeTucus SaldoDeTucus[]
+
+  /// Los renglones de libreta de este local.
+  movimientosDeTucus MovimientoDeTucus[]
+
+  /// Las compras cargadas en su caja.
+  comprasConTucus CompraConTucus[]
+
+  /// Quién escaneó el QR de la caja hace poco.
+  presenciasEnCaja PresenciaEnCaja[]
 
   /// Las decisiones municipales sobre este local y sobre sus cupones.
   registrosDeAdmin RegistroDeAdmin[]
@@ -493,6 +544,10 @@ model RegistroDeAdmin {
   visitaId String? @db.Uuid
   visita   Visita? @relation(fields: [visitaId], references: [id], onDelete: SetNull)
 
+  /// La compra revertida, en REVERTIR_COMPRA. `SetNull`, como las demás.
+  compraId String?         @db.Uuid
+  compra   CompraConTucus? @relation(fields: [compraId], references: [id], onDelete: SetNull)
+
   /// Obligatorio al rechazar, suspender y pausar; nulo en el resto.
   motivo String?
 
@@ -507,15 +562,17 @@ model RegistroDeAdmin {
 
 // --------------------------------- Tucus -----------------------------------
 //
-// La moneda del Mercado. Etapa 1: se ganan con la bienvenida y con visitas
-// confirmadas en el mostrador; todavía no se gastan. Las reglas están en
+// Los puntos de cada local. El cliente escanea el QR fijo de la caja; el
+// vendedor le carga la compra (por importe, con la regla del local) o la
+// visita. Los Tucus de un local son de ese local. Las reglas están en
 // `src/lib/tucus.ts` y las escrituras en `src/lib/tucus-datos.ts`.
 
 /// Un renglón de la libreta de Tucus de una cuenta.
 ///
 /// Se agrega, nunca se edita ni se borra desde la aplicación: corregir algo es
-/// escribir otro renglón con el signo contrario (ver ANULACION_DE_VISITA). La
-/// suma de `cantidad` de una cuenta es su `saldoTucus`.
+/// escribir otro renglón con el signo contrario (ver ANULACION_DE_COMPRA). La
+/// suma de `cantidad` de una cuenta es su `saldoTucus`, y la de una cuenta en
+/// un local, su `SaldoDeTucus` ahí.
 ///
 /// **Cadena de huellas.** Los renglones de cada cuenta van numerados (1, 2,
 /// 3…) y cada uno lleva una huella (HMAC-SHA256 con `TUCUS_SECRETO`) de su
@@ -533,27 +590,175 @@ model MovimientoDeTucus {
   /// HMAC del contenido y de la huella del renglón anterior, en hexadecimal.
   huella String
 
+  /// El local de estos Tucus. Nulo sólo en los renglones viejos de
+  /// bienvenida, de cuando eran del Mercado. `Restrict`: un local con Tucus
+  /// cargados no se borra, porque se llevaría renglones de la libreta.
+  comercioId String?   @db.Uuid
+  comercio   Comercio? @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+
   /// Positiva si suma, negativa si resta. Nunca cero.
   cantidad Int
   motivo   MotivoDeTucus
+
+  /// El saldo de la cuenta en ese local después de este renglón: lo que dice
+  /// el comprobante. Nulo en los renglones viejos, sin local.
+  saldoEnLocal Int?
+
+  /// La compra que lo originó, en COMPRA y ANULACION_DE_COMPRA (y en una
+  /// reversión municipal de una compra).
+  compraId String?         @db.Uuid
+  compra   CompraConTucus? @relation(fields: [compraId], references: [id], onDelete: SetNull)
 
   /// La visita que lo originó, en VISITA y ANULACION_DE_VISITA. `SetNull`: el
   /// renglón sobrevive aunque la visita se borre con su local.
   visitaId String? @db.Uuid
   visita   Visita? @relation(fields: [visitaId], references: [id], onDelete: SetNull)
 
-  /// Desde cuándo se pueden gastar. Los de una visita maduran 48 horas: da
-  /// tiempo a auditar antes de que se conviertan en un cupón de otro local.
+  /// Desde cuándo se pueden usar. Hoy, desde que se cargan: como los Tucus de
+  /// un local sólo sirven en ese local, ya no hace falta la espera de 48 horas
+  /// que tenían las visitas cuando eran del Mercado.
   disponibleDesde DateTime
 
   creadoEn DateTime @default(now())
 
   /// Un número por renglón y por cuenta. Además ordena la libreta.
   @@unique([usuarioId, numero])
+  /// Para la libreta de una cuenta en un local.
+  @@index([usuarioId, comercioId])
+  @@index([comercioId])
   @@map("movimientos_de_tucus")
 }
 
-/// Un vecino estuvo en un local, y el local lo confirmó escaneando su QR.
+/// Los Tucus de una persona en un local. La clave es el par: dos locales de
+/// nombre parecido son dos saldos.
+///
+/// Desnormalizado, como `Usuario.saldoTucus`: la verdad es la suma de sus
+/// renglones de libreta, y se mueve en la misma transacción.
+model SaldoDeTucus {
+  usuarioId String  @db.Uuid
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  comercioId String   @db.Uuid
+  comercio   Comercio @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+
+  saldo Int @default(0)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@id([usuarioId, comercioId])
+  @@index([comercioId])
+  @@map("saldos_de_tucus")
+}
+
+/// Cuántos Tucus da un local: por compra y por visita.
+///
+/// Se agrega una regla nueva en cada cambio y no se edita la anterior: cada
+/// compra guarda cuál se le aplicó, y la regla nueva vale para las compras que
+/// vienen. La vigente es la de `vigenteDesde` más reciente. Un local sin
+/// ninguna usa `REGLA_INICIAL` (`src/lib/tucus.ts`).
+model ReglaDeTucus {
+  id String @id @db.Uuid
+
+  comercioId String   @db.Uuid
+  comercio   Comercio @relation(fields: [comercioId], references: [id], onDelete: Cascade)
+
+  /// Cuántos centavos de compra hacen un Tucu. Siempre positivo. Se guarda en
+  /// centavos para calcular con enteros.
+  centavosPorTucu Int
+
+  /// Los Tucus de una visita sin compra. Cero: el local no da por visitas.
+  tucusPorVisita Int
+
+  vigenteDesde DateTime @default(now())
+
+  /// Quién la guardó. `SetNull`: la regla sobrevive a la cuenta.
+  creadaPorId String?  @db.Uuid
+  creadaPor   Usuario? @relation(fields: [creadaPorId], references: [id], onDelete: SetNull)
+
+  compras CompraConTucus[]
+
+  @@index([comercioId, vigenteDesde])
+  @@map("reglas_de_tucus")
+}
+
+/// Alguien escaneó el QR de la caja de un local: está en el mostrador. El
+/// vendedor lo ve en «Clientes en caja» y le carga la compra o la visita.
+///
+/// Una por persona y por local: escanear de nuevo la renueva. Dura poco
+/// (`DURACION_EN_CAJA`): el QR está pegado en el mostrador, y quien no está
+/// ahí no tiene por qué aparecerle al vendedor.
+model PresenciaEnCaja {
+  usuarioId String  @db.Uuid
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  comercioId String   @db.Uuid
+  comercio   Comercio @relation(fields: [comercioId], references: [id], onDelete: Cascade)
+
+  llegadaEn  DateTime
+  /// Cuándo le cargaron algo. Atendida, deja de aparecer en la caja.
+  atendidaEn DateTime?
+
+  @@id([usuarioId, comercioId])
+  @@index([comercioId, llegadaEn])
+  @@map("presencias_en_caja")
+}
+
+/// Una compra cargada en la caja, con los Tucus que dio.
+///
+/// Los Tucus los calcula el servidor con la regla vigente: el vendedor pone el
+/// importe, no los puntos. Una por intento: `claveDeIdempotencia` la genera la
+/// pantalla de la caja, así que un doble toque o un reintento después de un
+/// corte no cargan dos veces.
+model CompraConTucus {
+  id String @id @db.Uuid
+
+  /// El cliente.
+  usuarioId String  @db.Uuid
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  comercioId String   @db.Uuid
+  comercio   Comercio @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+
+  /// El importe de la compra, en centavos.
+  importeCentavos Int
+  /// Los Tucus que dio: la parte entera de importe / centavosPorTucu.
+  tucus           Int
+
+  /// La regla que se aplicó. Nula si el local todavía usaba la inicial.
+  reglaId         String?       @db.Uuid
+  regla           ReglaDeTucus? @relation(fields: [reglaId], references: [id], onDelete: SetNull)
+  /// Lo que decía esa regla, copiado: el comprobante no depende de que exista.
+  centavosPorTucu Int
+
+  /// El número de ticket, si el vendedor lo cargó. Único por local: el mismo
+  /// ticket no suma dos veces.
+  numeroDeTicket String?
+
+  /// Una por intento lógico de la caja. Un reintento con la misma clave
+  /// devuelve la compra ya cargada en lugar de cargar otra.
+  claveDeIdempotencia String @unique
+
+  confirmadaPorId String?  @db.Uuid
+  confirmadaPor   Usuario? @relation("ComprasConfirmadas", fields: [confirmadaPorId], references: [id], onDelete: SetNull)
+
+  anuladaEn    DateTime?
+  anuladaPorId String?   @db.Uuid
+  anuladaPor   Usuario?  @relation("ComprasAnuladas", fields: [anuladaPorId], references: [id], onDelete: SetNull)
+
+  creadoEn DateTime @default(now())
+
+  movimientos      MovimientoDeTucus[]
+  registrosDeAdmin RegistroDeAdmin[]
+
+  @@unique([comercioId, numeroDeTicket])
+  @@index([comercioId, creadoEn])
+  @@index([usuarioId, creadoEn])
+  @@map("compras_con_tucus")
+}
+
+/// Un vecino estuvo en un local sin comprar, y el local se la cargó desde la
+/// caja (después de que el vecino escaneara el QR del mostrador).
 ///
 /// Una por vecino, por local y por día de Tucumán: la unicidad la hace la base,
 /// así que dos mostradores tocando a la vez no suman dos veces.
@@ -600,6 +805,11 @@ model Visita {
   @@map("visitas")
 }
 
+/// **Ya no se usa**: era el «Mi QR» del vecino, que el local escaneaba. Ahora
+/// el QR es del local (`Comercio.codigoDeCaja`). La tabla queda para no romper
+/// la versión anterior si hubiera que volver; se borra en una próxima
+/// migración.
+///
 /// El «Mi QR» de un vecino: lo que el local escanea para sumarle una visita.
 ///
 /// Uno por cuenta (la clave es el usuario) y de vida corta, como el código de

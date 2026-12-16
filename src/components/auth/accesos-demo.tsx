@@ -37,6 +37,7 @@ export function AccesosDemo({
   hasta,
   aviso,
   publica = false,
+  volverA = "",
 }: {
   /** Hasta cuándo vale, ya redactado: «28 de diciembre, 23:59 h». */
   hasta: string;
@@ -44,6 +45,8 @@ export function AccesosDemo({
   aviso?: string | undefined;
   /** Abierta a cualquiera (DEMO_PUBLICA): no depende de este navegador. */
   publica?: boolean;
+  /** A dónde volver después de entrar (ya validado por la página). */
+  volverA?: string;
 }) {
   const mensaje = aviso ? AVISOS[aviso] : undefined;
 
@@ -77,6 +80,7 @@ export function AccesosDemo({
           return (
             <form key={rol} action={ingresarComoDemo}>
               <input type="hidden" name="rol" value={rol} />
+              {volverA && <input type="hidden" name="volverA" value={volverA} />}
               <BotonEnvio variante="acento" ancho textoEnviando="Entrando…">
                 {cuenta.etiqueta}
               </BotonEnvio>

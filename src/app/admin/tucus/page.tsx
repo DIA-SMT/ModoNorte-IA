@@ -25,7 +25,7 @@ import {
 import { adminActual } from "@/lib/admin-datos";
 import { fechaYHora } from "@/lib/fechas";
 import { primero } from "@/lib/filtros-publicos";
-import { formatearTucus, MADURACION_DE_VISITA } from "@/lib/tucus";
+import { formatearTucus } from "@/lib/tucus";
 import {
   buscarCuentasDeTucus,
   cifrasDeTucus,
@@ -74,7 +74,6 @@ export default async function TucusDeAdmin({
 
   const haySenales =
     senales.frecuentes.length + senales.cruzadas.length + senales.rafagas.length > 0;
-  const horasDeMaduracion = MADURACION_DE_VISITA / (60 * 60 * 1000);
 
   return (
     <div className="space-y-6">
@@ -90,14 +89,14 @@ export default async function TucusDeAdmin({
           nota={`${cifras.cuentasConTucus.toLocaleString("es-AR")} cuentas con saldo`}
         />
         <Cifra
-          rotulo="Madurando"
-          valor={cifras.madurando}
-          nota={`Visitas de las últimas ${horasDeMaduracion} horas: todavía no se pueden gastar.`}
+          rotulo={`Compras en ${DIAS_DE_AUDITORIA} días`}
+          valor={cifras.comprasDelPeriodo}
+          nota={`${formatearTucus(cifras.tucusPorCompras)} cargados por compras`}
         />
         <Cifra
           rotulo={`Visitas en ${DIAS_DE_AUDITORIA} días`}
           valor={cifras.visitasDelPeriodo}
-          nota={`${cifras.cuentasCongeladas} cuentas congeladas · ${cifras.localesBloqueados} locales bloqueados`}
+          nota={`${cifras.cuentasCongeladas} cuentas congeladas · ${cifras.localesBloqueados} locales con las cargas en pausa`}
         />
       </GrillaDeCifras>
 
@@ -144,17 +143,17 @@ export default async function TucusDeAdmin({
           {haySenales ? "Casos que conviene mirar" : "Nada llama la atención"}
         </h2>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
-          Tres reglas fijas sobre las visitas de los últimos {DIAS_DE_AUDITORIA}{" "}
-          días: un vecino con {MINIMO_DE_VISITAS_FRECUENTES} o más visitas en un
-          mismo local, dueños de locales que se sumaron visitas entre ellos (
+          Tres reglas fijas sobre las cargas de los últimos {DIAS_DE_AUDITORIA}{" "}
+          días: un vecino con {MINIMO_DE_VISITAS_FRECUENTES} o más cargas en un
+          mismo local, dueños de locales que se sumaron cargas entre ellos (
           {MINIMO_DE_VISITAS_CRUZADAS} o más en cada sentido) y locales con{" "}
-          {MINIMO_DE_RAFAGA} o más visitas en {VENTANA_DE_RAFAGA / 60_000}{" "}
+          {MINIMO_DE_RAFAGA} o más cargas en {VENTANA_DE_RAFAGA / 60_000}{" "}
           minutos. Que un caso aparezca no quiere decir que haya algo mal: es por
-          dónde empezar a mirar. Los Tucus de una visita tardan{" "}
-          {horasDeMaduracion} horas en poder gastarse, para que haya tiempo de
-          revertirla.
+          dónde empezar a mirar. Como los Tucus de un local sólo sirven en ese
+          local, lo que se carga de más lo paga el propio local; igual conviene
+          revisar quién le carga a quién.
           {senales.parcial &&
-            " Hubo más visitas de las que se analizan de una vez: se miraron las más recientes."}
+            " Hubo más cargas de las que se analizan de una vez: se miraron las más recientes."}
         </p>
 
         {haySenales && (
@@ -177,7 +176,7 @@ export default async function TucusDeAdmin({
                       <Link href={`${RUTA}/locales/${caso.local.id}`} className={ENLACE}>
                         {caso.local.nombre}
                       </Link>
-                      : {caso.cantidad} visitas ({Math.round(caso.proporcion * 100)} %
+                      : {caso.cantidad} cargas ({Math.round(caso.proporcion * 100)} %
                       de las suyas).
                     </li>
                   ))}
@@ -214,7 +213,7 @@ export default async function TucusDeAdmin({
             {senales.rafagas.length > 0 && (
               <div>
                 <h3 className="text-sm font-semibold text-tinta-900">
-                  Muchas visitas en pocos minutos
+                  Muchas cargas en pocos minutos
                 </h3>
                 <ul className="mt-2 divide-y divide-tinta-900/10">
                   {senales.rafagas.map((caso) => (
@@ -222,7 +221,7 @@ export default async function TucusDeAdmin({
                       <Link href={`${RUTA}/locales/${caso.local.id}`} className={ENLACE}>
                         {caso.local.nombre}
                       </Link>
-                      : {caso.cantidad} visitas entre el {fechaYHora(caso.desde, ahora)} y
+                      : {caso.cantidad} cargas entre el {fechaYHora(caso.desde, ahora)} y
                       el {fechaYHora(caso.hasta, ahora)}.
                     </li>
                   ))}
@@ -286,22 +285,22 @@ export default async function TucusDeAdmin({
 
       <div className="space-y-3">
         <h2 className="titulo text-xl text-tinta-900">
-          Visitas por local, últimos {DIAS_DE_AUDITORIA} días
+          Cargas por local, últimos {DIAS_DE_AUDITORIA} días
         </h2>
         <p className="max-w-3xl text-sm leading-relaxed text-slate-600">
-          Muchas visitas con pocos vecinos distintos es el patrón de «siempre los
+          Muchas cargas con pocos vecinos distintos es el patrón de «siempre los
           mismos». Repetidores son los vecinos con {VISITAS_PARA_REPETIDOR} o más
-          visitas en ese local.
+          cargas en ese local.
         </p>
         {senales.locales.length === 0 ? (
-          <p className="text-sm text-slate-500">Todavía no hay visitas en el período.</p>
+          <p className="text-sm text-slate-500">Todavía no hay cargas en el período.</p>
         ) : (
           <MarcoDeTabla>
             <Tabla>
               <TablaCabecera>
                 <tr>
                   <Th>Local</Th>
-                  <Th className="text-right">Visitas</Th>
+                  <Th className="text-right">Cargas</Th>
                   <Th className="text-right">Vecinos distintos</Th>
                   <Th className="text-right">Repetidores</Th>
                   <Th className="text-right">Anuladas</Th>
@@ -318,7 +317,7 @@ export default async function TucusDeAdmin({
                         {fila.local.esEjemplo && <MarcaDeEjemplo />}
                         {fila.local.visitasBloqueadas && (
                           <Badge tono="rojo" tamanio="sm">
-                            Bloqueado
+                            En pausa
                           </Badge>
                         )}
                       </span>

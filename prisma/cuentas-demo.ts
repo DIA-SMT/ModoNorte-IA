@@ -224,24 +224,53 @@ async function borrarCanjes(tx: Tx, existente: Existente): Promise<number> {
 }
 
 /**
- * Deja a las cuentas de demostración sin Tucus, como recién creadas: borra sus
- * visitas, su libreta y su QR, y les pone el saldo en cero y la bienvenida sin
- * dar (la reciben de nuevo al abrir «Mis Tucus»).
+ * Borra los Tucus de unas cuentas y de unos locales: libreta, compras,
+ * visitas, saldos por local y presencias en caja. Va antes de borrar un local,
+ * porque los renglones, las compras y los saldos lo referencian con
+ * `Restrict`.
  *
- * Sólo toca lo de esas cuentas. Una cuenta real no puede sumar visitas en el
- * local de demostración (`puedeSumarVisita`, src/lib/tucus.ts), así que no hay
- * visitas ajenas que borrar ahí.
+ * Una cuenta real no puede recibir Tucus en el local de demostración
+ * (`no-corresponde` en `puedeCargar`, src/lib/tucus.ts), así que lo que hay
+ * en ese local es todo de las cuentas de demostración.
+ */
+async function borrarTucusDe(
+  tx: Tx,
+  usuarios: string[],
+  comercios: string[],
+): Promise<number> {
+  const donde = {
+    OR: [{ usuarioId: { in: usuarios } }, { comercioId: { in: comercios } }],
+  };
+  await tx.movimientoDeTucus.deleteMany({ where: donde });
+  const compras = await tx.compraConTucus.deleteMany({ where: donde });
+  const visitas = await tx.visita.deleteMany({ where: donde });
+  await tx.saldoDeTucus.deleteMany({ where: donde });
+  await tx.presenciaEnCaja.deleteMany({ where: donde });
+  await tx.paseDeVisita.deleteMany({ where: { usuarioId: { in: usuarios } } });
+  return compras.count + visitas.count;
+}
+
+/**
+ * Deja a las cuentas de demostración sin Tucus, como recién creadas: borra sus
+ * compras, visitas, libreta y saldos (y lo cargado en el local de
+ * demostración), y les pone el total en cero.
  */
 async function borrarTucus(tx: Tx, existente: Existente): Promise<number> {
-  const deLasCuentas = { usuarioId: { in: existente.ids } };
-  await tx.movimientoDeTucus.deleteMany({ where: deLasCuentas });
-  const { count } = await tx.visita.deleteMany({ where: deLasCuentas });
-  await tx.paseDeVisita.deleteMany({ where: deLasCuentas });
+  const cargas = await borrarTucusDe(
+    tx,
+    existente.ids,
+    existente.comercios.map((comercio) => comercio.id),
+  );
   await tx.usuario.updateMany({
     where: { id: { in: existente.ids } },
-    data: { saldoTucus: 0, bienvenidaTucusEn: null, tucusCongeladosEn: null },
+    data: {
+      saldoTucus: 0,
+      bienvenidaTucusEn: null,
+      tucusCongeladosEn: null,
+      ultimoMovimientoVisto: 0,
+    },
   });
-  return count;
+  return cargas;
 }
 
 // --------------------------------------------------------------------------
@@ -311,6 +340,7 @@ async function crear(): Promise<void> {
         comercios: [],
         cupones: cupones.map((cupon) => cupon.id),
       });
+      await borrarTucusDe(tx, [], idsDeSobrantes);
       await tx.comercio.deleteMany({ where: { id: { in: idsDeSobrantes } } });
     }
 
@@ -477,6 +507,7 @@ function registrosDeDemo(existente: Existente): Prisma.RegistroDeAdminWhereInput
  */
 async function quitar(tx: Tx, existente: Existente): Promise<void> {
   await borrarCanjes(tx, existente);
+  await borrarTucus(tx, existente);
   await tx.registroDeAdmin.deleteMany({ where: registrosDeDemo(existente) });
   await tx.cupon.deleteMany({ where: { id: { in: existente.cupones } } });
   await tx.comercio.deleteMany({
@@ -580,8 +611,8 @@ async function main(): Promise<void> {
       `\n→ Borrar ${plural(canjes, "canje", "canjes")} de demostración (los que pidieron\n` +
         "  las cuentas de demostración y los de los cupones de su local) y\n" +
         "  descontarlos de los contadores. Las cuentas, el local y los cupones quedan.\n" +
-        "→ Dejar a las cuentas de demostración sin Tucus: sin visitas ni\n" +
-        "  movimientos, con el saldo en cero y la bienvenida por recibir.",
+        "→ Dejar a las cuentas de demostración sin Tucus: sin compras, visitas\n" +
+        "  ni movimientos, con todos los saldos en cero.",
     );
     if (!confirmado) return console.log(sinConfirmar);
 
@@ -591,7 +622,7 @@ async function main(): Promise<void> {
     ]);
     console.log(
       `\n✓ ${plural(borrados, "canje borrado", "canjes borrados")} y ` +
-        `${plural(visitas, "visita borrada", "visitas borradas")}.\n`,
+        `${plural(visitas, "carga de Tucus borrada", "cargas de Tucus borradas")}.\n`,
     );
     return;
   }

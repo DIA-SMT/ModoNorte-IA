@@ -38,9 +38,10 @@ export default async function LayoutDelPanel({
   return (
     <CascaronPlataforma
       seccion="negocios"
+      soloContenidoAlImprimir
       sesion={<SesionEnBarra sesion={sesion} volverA="/negocios/panel" />}
     >
-      <div className="mx-auto max-w-7xl px-5 pt-8 sm:px-8 sm:pt-12">
+      <div className="mx-auto max-w-7xl px-5 pt-8 sm:px-8 sm:pt-12 print:hidden">
         <p className="volanta text-municipal-600">Panel de tu local</p>
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
           <p className="titulo min-w-0 text-3xl break-words text-tinta-900 sm:text-4xl">
@@ -55,7 +56,7 @@ export default async function LayoutDelPanel({
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-5 pt-8 pb-28 sm:px-8 sm:pt-10">
+      <div className="mx-auto max-w-7xl px-5 pt-8 pb-28 sm:px-8 sm:pt-10 print:p-0">
         {children}
       </div>
     </CascaronPlataforma>

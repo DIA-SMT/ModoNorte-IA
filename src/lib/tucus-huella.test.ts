@@ -30,10 +30,13 @@ function renglon(numero: number, cantidad: number, cambios: Partial<RenglonParaH
     cantidad,
     motivo: numero === 1 ? "BIENVENIDA" : "VISITA",
     visitaId: numero === 1 ? null : `visita-${numero}`,
+    comercioId: null,
+    compraId: null,
+    saldoEnLocal: null,
     creadoEn: new Date(AHORA.getTime() + numero * 1000),
     disponibleDesde: AHORA,
     ...cambios,
-  } satisfies RenglonParaHuella;
+  } satisfies RenglonParaHuella as RenglonParaHuella;
 }
 
 const LIBRETA = encadenar([renglon(1, 100), renglon(2, 10), renglon(3, 10)]);
@@ -113,5 +116,104 @@ describe("la cadena de huellas de la libreta", () => {
   it("cada resultado tiene su texto", () => {
     expect(textoDeVerificacion(verificarLibreta(LIBRETA, 120, CLAVE), 120)).toContain("íntegro");
     expect(textoDeVerificacion(verificarLibreta(LIBRETA, 1, CLAVE), 1)).toContain("saldo");
+  });
+});
+
+// --------------------------------------------------------------------------
+// Los renglones de cada local (formato v2)
+// --------------------------------------------------------------------------
+
+const CAFE = "11111111-1111-4111-8111-111111111111";
+const LIBRERIA = "22222222-2222-4222-8222-222222222222";
+
+/** Una compra o una visita en un local, con el saldo que queda ahí. */
+function enLocal(
+  numero: number,
+  comercioId: string,
+  cantidad: number,
+  saldoEnLocal: number,
+  cambios: Partial<RenglonParaHuella> = {},
+): RenglonParaHuella {
+  return {
+    usuarioId: USUARIO,
+    numero,
+    cantidad,
+    motivo: "COMPRA",
+    visitaId: null,
+    comercioId,
+    compraId: `compra-${numero}`,
+    saldoEnLocal,
+    creadoEn: new Date(AHORA.getTime() + numero * 1000),
+    disponibleDesde: AHORA,
+    ...cambios,
+  };
+}
+
+/** La libreta de alguien que viene de la primera versión: bienvenida y después compras. */
+const MIXTA = encadenar([
+  renglon(1, 100),
+  enLocal(2, CAFE, 12, 12),
+  enLocal(3, LIBRERIA, 6, 6),
+  enLocal(4, CAFE, 10, 22, { motivo: "VISITA", compraId: null, visitaId: "visita-4" }),
+]);
+const SALDOS = new Map([
+  [CAFE, 22],
+  [LIBRERIA, 6],
+]);
+
+describe("la libreta con Tucus de cada local", () => {
+  it("verifica renglones viejos y nuevos en la misma cadena", () => {
+    expect(verificarLibreta(MIXTA, 128, CLAVE, SALDOS)).toEqual({
+      ok: true,
+      renglones: 4,
+      suma: 128,
+    });
+  });
+
+  it("la huella de un renglón nuevo cubre el local, la compra y el saldo del local", () => {
+    const base = huellaDeRenglon(enLocal(2, CAFE, 12, 12), "x", CLAVE);
+    expect(huellaDeRenglon(enLocal(2, LIBRERIA, 12, 12), "x", CLAVE)).not.toBe(base);
+    expect(huellaDeRenglon(enLocal(2, CAFE, 12, 12, { compraId: "otra" }), "x", CLAVE)).not.toBe(base);
+    expect(huellaDeRenglon(enLocal(2, CAFE, 12, 99), "x", CLAVE)).not.toBe(base);
+  });
+
+  it("detecta un renglón que pasaron de un local a otro", () => {
+    const movida = MIXTA.map((r) => (r.numero === 3 ? { ...r, comercioId: CAFE } : r));
+    expect(verificarLibreta(movida, 128, CLAVE, SALDOS)).toMatchObject({
+      ok: false,
+      problema: "huella",
+      numero: 3,
+    });
+  });
+
+  it("detecta un saldo de local tocado aunque el total cierre", () => {
+    // Le pasan 5 Tucus de la librería al café en la tabla de saldos: el total
+    // de la cuenta sigue dando 128.
+    const tocados = new Map([
+      [CAFE, 27],
+      [LIBRERIA, 1],
+    ]);
+    expect(verificarLibreta(MIXTA, 128, CLAVE, tocados)).toMatchObject({
+      ok: false,
+      problema: "saldo-local",
+      comercioId: CAFE,
+      guardado: 27,
+      suma: 22,
+    });
+  });
+
+  it("detecta un saldo en un local donde la libreta no tiene nada", () => {
+    const conDeMas = new Map([...SALDOS, ["33333333-3333-4333-8333-333333333333", 50]]);
+    expect(verificarLibreta(MIXTA, 128, CLAVE, conDeMas)).toMatchObject({
+      ok: false,
+      problema: "saldo-local",
+      guardado: 50,
+      suma: 0,
+    });
+  });
+
+  it("el problema de un local tiene su texto", () => {
+    const resultado = verificarLibreta(MIXTA, 128, CLAVE, new Map([[CAFE, 1]]));
+    expect(textoDeVerificacion(resultado, 128)).toContain("local");
   });
 });

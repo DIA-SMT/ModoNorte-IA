@@ -1,269 +1,275 @@
-import type { Metadata } from "next";
-import { headers } from "next/headers";
+import Image from "next/image";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 
-import { renovarMiQr } from "@/actions/tucus";
-import { CodigoQr } from "@/components/canje/codigo-qr";
-import { CuentaRegresiva } from "@/components/canje/cuenta-regresiva";
-import { CascaronPlataforma } from "@/components/plataforma/marco";
-import { SesionEnBarra } from "@/components/plataforma/sesion-en-barra";
-import { Alerta } from "@/components/ui/alerta";
-import { BotonEnvio } from "@/components/ui/boton-envio";
-import { formatearCodigoCorto } from "@/lib/canjes";
+import { AvisoDeInstalacion } from "@/components/tucus/app/instalar-app";
+import { SaldoALaVista } from "@/components/tucus/app/saldo-a-la-vista";
+import { TucusEnElCelular } from "@/components/tucus/app/tucus-en-el-celular";
+import {
+  FilaDeMovimiento,
+  iniciales,
+  Tarjeta,
+  TarjetaDeLocal,
+  TituloDeBloque,
+} from "@/components/tucus/billetera";
+import { nombreDePila } from "@/lib/canjes";
 import { destinoSegunRol } from "@/lib/destinos";
-import { fechaYHora, horaDelDia } from "@/lib/fechas";
-import { primero } from "@/lib/filtros-publicos";
-import { origenPublico } from "@/lib/origen";
 import { requerirSesion } from "@/lib/session";
-import {
-  conSigno,
-  formatearTucus,
-  textoDelMovimiento,
-  TUCUS_DE_BIENVENIDA,
-  TUCUS_POR_VISITA,
-  VISITAS_POR_DIA,
-} from "@/lib/tucus";
-import {
-  libretaDelUsuario,
-  otorgarBienvenida,
-  paseDelUsuario,
-  MAXIMO_DE_MOVIMIENTOS_EN_LISTA,
-  type PaseDelVecino,
-} from "@/lib/tucus-datos";
+import { formatearPesos, formatearTucus } from "@/lib/tucus";
+import { billeteraDelUsuario, marcarMovimientosVistos } from "@/lib/tucus-datos";
 
-export const metadata: Metadata = {
-  title: "Mis Tucus",
-  robots: { index: false, follow: false },
-  // La página lleva el QR del vecino: su dirección no viaja a otro sitio.
-  referrer: "no-referrer",
-};
+export const metadata = { title: { absolute: "Tucus" } };
 
-// Depende de quién mira y de la hora.
+// Depende de quién mira.
 export const dynamic = "force-dynamic";
 
-type Parametros = Record<string, string | string[] | undefined>;
+/** Cuántos movimientos se ven en el inicio; el resto, en «Actividad». */
+const RECIENTES = 4;
 
-const AVISOS: Record<string, { tipo: "exito" | "advertencia"; texto: string }> = {
-  nuevo: { tipo: "exito", texto: "Listo: tenés un QR nuevo. El anterior ya no sirve." },
-  ritmo: {
-    tipo: "advertencia",
-    texto: "Pediste muchos QR seguidos. Esperá unos minutos y volvé a probar.",
-  },
-  error: {
-    tipo: "advertencia",
-    texto: "No pudimos completar la operación. Probá de nuevo en un momento.",
-  },
-};
-
-async function urlDelPase(codigo: string): Promise<string | null> {
-  const origen = origenPublico(process.env.NEXT_PUBLIC_APP_URL, await headers());
-  return origen ? `${origen}/negocios/panel/visita?p=${codigo}` : null;
-}
-
-/** «Mi QR»: lo que el vecino muestra en cada local para sumar la visita. */
-async function MiQr({ pase, ahora }: { pase: PaseDelVecino; ahora: Date }) {
-  const url = await urlDelPase(pase.codigo);
-  const corto = formatearCodigoCorto(pase.codigoCorto);
-
+function Trazo({ children }: { children: ReactNode }) {
   return (
-    <section
-      aria-labelledby="mi-qr"
-      className="rounded-3xl border border-tinta-900/10 bg-white px-4 py-5 text-center shadow-[0_10px_30px_-20px_rgb(5_23_55/0.35)] sm:px-8 sm:py-7"
-    >
-      <h2 id="mi-qr" className="volanta text-municipal-600">
-        Mi QR
-      </h2>
-      <p className="mt-1.5 text-sm font-semibold text-tinta-900">
-        Mostralo en cada local que visites y sumá {formatearTucus(TUCUS_POR_VISITA)}
-      </p>
-
-      {url ? (
-        <div className="mx-auto mt-3 w-full max-w-[14rem] overflow-hidden rounded-2xl ring-1 ring-tinta-900/15">
-          <CodigoQr contenido={url} alt="Tu código QR de visitas" className="h-auto w-full" />
-        </div>
-      ) : (
-        <p className="mt-4 rounded-2xl bg-acento-50 px-4 py-3 text-sm text-acento-900">
-          No pudimos dibujar el QR. Dictale al comercio el código de abajo.
-        </p>
-      )}
-
-      <p className="mt-2.5 text-xs text-slate-500">O dictale este código</p>
-      <p
-        className="mt-0.5 font-mono text-4xl font-bold tracking-[0.18em] text-tinta-950 select-all"
-        aria-label={`Código: ${pase.codigoCorto.split("").join(" ")}`}
-      >
-        {corto}
-      </p>
-
-      <p className="mt-2 text-xs text-slate-500">
-        {/* Al llegar a cero la página se vuelve a pedir y trae un QR nuevo. */}
-        Se renueva en{" "}
-        <CuentaRegresiva
-          key={pase.codigo}
-          restanteMs={pase.expiraEn.getTime() - ahora.getTime()}
-        />{" "}
-        · vale hasta las {horaDelDia(pase.expiraEn)} h
-      </p>
-
-      <form action={renovarMiQr} className="mt-4">
-        <BotonEnvio variante="fantasma" tamanio="sm" textoEnviando="Generando…">
-          Generar otro QR
-        </BotonEnvio>
-      </form>
-    </section>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-6">
+      {children}
+    </svg>
   );
 }
 
-export default async function MisTucus({
-  searchParams,
-}: {
-  searchParams: Promise<Parametros>;
-}) {
-  const [sesion, parametros] = await Promise.all([requerirSesion(), searchParams]);
+/** Los cuatro accesos redondos debajo del saldo. */
+const ACCESOS = [
+  {
+    href: "/mis-tucus/escanear",
+    texto: "Escanear",
+    icono: (
+      <Trazo>
+        <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M4 12h16" />
+      </Trazo>
+    ),
+  },
+  {
+    href: "/mis-tucus/locales",
+    texto: "Locales",
+    icono: (
+      <Trazo>
+        <path d="M4 9.5 5.5 4h13L20 9.5M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12.5V20h13v-7.5" />
+      </Trazo>
+    ),
+  },
+  {
+    href: "/mis-tucus/actividad",
+    texto: "Actividad",
+    icono: (
+      <Trazo>
+        <path d="M4 12h3l2.5-6 5 12 2.5-6h3" />
+      </Trazo>
+    ),
+  },
+  {
+    href: "/mis-cupones",
+    texto: "Cupones",
+    icono: (
+      <Trazo>
+        <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z" />
+        <path d="M14 6v12" strokeDasharray="2 2" />
+      </Trazo>
+    ),
+  },
+] as const;
 
+/** Los atajos blancos que se deslizan de costado. */
+const ATAJOS = [
+  {
+    href: "/beneficios",
+    texto: "Beneficios",
+    detalle: "del Mercado",
+    icono: <path d="M4 10h16v10H4zM3 6.5h18V10H3zM12 6.5V20M12 6.5C10.5 3 7 3.5 7.5 5.5c.4 1.2 2.8 1 4.5 1zm0 0c1.5-3.5 5-3 4.5-1-.4 1.2-2.8 1-4.5 1z" />,
+  },
+  {
+    href: "/locales",
+    texto: "Locales",
+    detalle: "del Mercado",
+    icono: <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />,
+  },
+  {
+    href: "/mis-tucus/perfil#como-funcionan",
+    texto: "Cómo se",
+    detalle: "juntan Tucus",
+    icono: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" />,
+  },
+  {
+    href: "/",
+    texto: "Mercado",
+    detalle: "del Norte",
+    icono: <path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6M12 3v2" />,
+  },
+] as const;
+
+/**
+ * El inicio de la app de Tucus, con el dibujo de las billeteras virtuales:
+ * arriba el bloque azul con el saludo, el saldo total y los accesos; abajo,
+ * los atajos, las tarjetas de cada local y lo último que pasó.
+ *
+ * Los Tucus son de cada local: el total es una suma para mirar, no algo que
+ * se pueda usar junto. La última carga que la persona no vio todavía se
+ * anuncia en la píldora de arriba, una sola vez.
+ */
+export default async function InicioDeTucus() {
+  const sesion = await requerirSesion();
   // El personal municipal no junta Tucus.
   if (sesion.rol === "ADMIN") redirect(destinoSegunRol(sesion.rol));
 
   const ahora = new Date();
-  // Las cuentas que nacieron antes de los Tucus, o por otro camino que el de
-  // CiDiTuc, reciben la bienvenida la primera vez que llegan acá.
-  const recienLlegado = await otorgarBienvenida(sesion, ahora);
-  const [{ saldo, disponibles, congelada, movimientos }, pase] = await Promise.all([
-    libretaDelUsuario(sesion.id, ahora),
-    paseDelUsuario(sesion.id, ahora),
-  ]);
-
-  const clave = primero(parametros.aviso) ?? "";
-  const aviso = Object.hasOwn(AVISOS, clave) ? AVISOS[clave] : undefined;
+  const { total, locales, movimientos, novedad, congelada } = await billeteraDelUsuario(sesion.id);
+  if (movimientos[0]) await marcarMovimientosVistos(sesion.id, movimientos[0].numero);
+  const recientes = movimientos.slice(0, RECIENTES);
 
   return (
-    <CascaronPlataforma
-      seccion="beneficios"
-      sesion={<SesionEnBarra sesion={sesion} volverA="/mis-tucus" />}
-    >
-      <div className="mx-auto max-w-4xl px-5 pt-8 pb-28 sm:px-8 sm:pt-12">
-        <p className="volanta text-municipal-600">MODO NORTE+</p>
-        <h1 className="titulo mt-4 text-4xl text-tinta-900 sm:text-5xl">Mis Tucus</h1>
-        <p className="mt-4 max-w-2xl leading-relaxed text-slate-600">
-          La moneda del Mercado del Norte. Se juntan visitando los locales y
-          pronto vas a poder usarlos para comprar cupones.
-        </p>
-
-        {recienLlegado && (
-          <Alerta tipo="exito" titulo="¡Bienvenida, bienvenido!" className="mt-6 rounded-2xl">
-            Te regalamos {formatearTucus(TUCUS_DE_BIENVENIDA)} para que empieces.
-          </Alerta>
-        )}
-        {aviso && (
-          <Alerta tipo={aviso.tipo} className="mt-6 rounded-2xl">
-            {aviso.texto}
-          </Alerta>
-        )}
-
-        {/* En el celular el QR va justo debajo del saldo: es lo que se muestra en
-            el mostrador y no tiene que hacer falta deslizar. En pantallas anchas
-            pasa a la columna de la derecha. */}
-        <div className="mt-8 grid items-start gap-6 md:grid-cols-[1fr_minmax(0,22rem)]">
-          <section
-            aria-labelledby="saldo"
-            className="rounded-3xl bg-tinta-900 px-6 py-7 text-white sm:px-8 md:col-start-1 md:row-start-1"
+    <>
+      {/* El bloque de color de arriba, que en el celular se funde en el fondo
+          y en la computadora es una tarjeta. */}
+      <div className="relative bg-[linear-gradient(to_bottom,#145ACB_0,#145ACB_calc(100%-7rem),#F3F5F9_100%)] px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-28 text-white lg:rounded-[28px] lg:bg-none lg:bg-[#145ACB] lg:px-10 lg:pt-8 lg:pb-10">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/mis-tucus/perfil"
+            aria-label="Mi perfil"
+            className="grid size-12 shrink-0 place-items-center rounded-full bg-white/20 text-base font-semibold"
           >
-            <h2 id="saldo" className="volanta text-acento-300">
-              Tu saldo
-            </h2>
-            <p className="mt-2 flex items-baseline gap-3">
-              <span className="titulo text-6xl tabular-nums sm:text-7xl">
-                {new Intl.NumberFormat("es-AR").format(saldo)}
-              </span>
-              <span className="text-xl font-semibold text-acento-300">
-                {saldo === 1 ? "Tucu" : "Tucus"}
-              </span>
-            </p>
-            {/* Lo que todavía madura se dice aparte: así nadie se sorprende
-                el día que pueda gastar y le alcance menos que el saldo. */}
-            {saldo !== disponibles && (
-              <p className="mt-3 text-sm leading-relaxed text-white/75">
-                {formatearTucus(Math.max(disponibles, 0))} para usar ya. Los de
-                cada visita se pueden usar a las 48 horas.
-              </p>
+            {iniciales(sesion.nombre)}
+          </Link>
+          <p className="min-w-0 flex-1 truncate text-lg font-semibold">
+            Hola, {nombreDePila(sesion.nombre)}
+          </p>
+          <Link
+            href="/mis-tucus/actividad"
+            aria-label={novedad ? "Actividad: hay una carga nueva" : "Actividad"}
+            className="relative grid size-11 place-items-center rounded-full transition-colors hover:bg-white/15"
+          >
+            <Trazo>
+              <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2.2 2.2 0 0 0 4 0" />
+            </Trazo>
+            {novedad && (
+              <span className="absolute top-2 right-2 size-2.5 rounded-full bg-[#FCD34D] ring-2 ring-[#145ACB]" />
             )}
-            {congelada && (
-              <p className="mt-3 rounded-xl bg-white/10 px-3 py-2 text-sm leading-relaxed text-white">
-                Tus Tucus están en revisión de la Municipalidad. Mientras tanto
-                no se suman visitas.
-              </p>
-            )}
-          </section>
-
-          <div className="md:col-start-2 md:row-span-2 md:row-start-1">
-            <MiQr pase={pase} ahora={ahora} />
-          </div>
-
-          <section aria-labelledby="como" className="rounded-3xl border border-tinta-900/10 bg-white p-6 sm:p-7 md:col-start-1 md:row-start-2">
-            <h2 id="como" className="volanta text-slate-500">
-              Cómo se juntan
-            </h2>
-            <ul className="mt-4 space-y-3 text-sm leading-relaxed text-slate-700">
-              <li>
-                <strong className="font-semibold text-tinta-900">
-                  +{TUCUS_POR_VISITA} por visita.
-                </strong>{" "}
-                Mostrá tu QR en el local y el comercio la suma. Una por local
-                por día, en hasta {VISITAS_POR_DIA} locales distintos.
-              </li>
-              <li>
-                <strong className="font-semibold text-tinta-900">
-                  +{TUCUS_DE_BIENVENIDA} de bienvenida,
-                </strong>{" "}
-                una sola vez, al crear tu cuenta.
-              </li>
-              <li>
-                Cada movimiento queda registrado y la Municipalidad lo puede
-                auditar. Los Tucus de visitas que no fueron reales se revierten.
-              </li>
-              <li className="text-slate-500">
-                Muy pronto: cambiá tus Tucus por cupones de los locales.
-              </li>
-            </ul>
-          </section>
+          </Link>
         </div>
 
-        <section aria-labelledby="libreta" className="mt-12">
-          <h2 id="libreta" className="volanta text-slate-500">
-            Movimientos
-          </h2>
-          {movimientos.length === 0 ? (
-            <p className="mt-4 text-sm text-slate-600">Todavía no hay movimientos.</p>
-          ) : (
-            <ul className="mt-4 divide-y divide-tinta-900/10 rounded-3xl border border-tinta-900/10 bg-white">
-              {movimientos.map((movimiento) => (
-                <li key={movimiento.id} className="flex items-center justify-between gap-4 px-5 py-4">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-tinta-900">
-                      {textoDelMovimiento(movimiento.motivo, movimiento.local)}
-                    </p>
-                    <p className="mt-0.5 text-sm text-slate-500">
-                      {fechaYHora(movimiento.creadoEn, ahora)}
-                    </p>
-                  </div>
-                  <span
-                    className={`shrink-0 font-mono text-lg font-bold tabular-nums ${
-                      movimiento.cantidad > 0 ? "text-emerald-700" : "text-rose-700"
-                    }`}
-                  >
-                    {conSigno(movimiento.cantidad)}
+        <div className="mt-8 text-center lg:text-left xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end xl:gap-10">
+          <div>
+          <p className="inline-flex items-center gap-2 text-sm">
+            Tus Tucus en
+            <span className="rounded-full bg-white/20 px-3 py-1 font-semibold">
+              {locales.length} {locales.length === 1 ? "local" : "locales"}
+            </span>
+          </p>
+          <div className="mt-4">
+            <SaldoALaVista total={total} />
+          </div>
+
+          <Link
+            href={novedad?.comercioId ? `/mis-tucus/local/${novedad.comercioId}` : "/mis-tucus/escanear"}
+            className="mt-6 inline-flex max-w-full items-center gap-2 rounded-full bg-[#0D3F94] py-1.5 pr-4 pl-1.5 text-sm"
+          >
+            <span className="rounded-full bg-[#DDF6EC] px-2.5 py-1 text-xs font-bold whitespace-nowrap text-[#087350]">
+              {novedad ? `+${formatearTucus(novedad.cantidad)}` : "Sumá"}
+            </span>
+            <span className="truncate">
+              {novedad
+                ? `${novedad.local ?? ""}${novedad.importeCentavos !== null ? ` · ${formatearPesos(novedad.importeCentavos)}` : " · Visita"}`
+                : "Escaneá el QR de la caja"}
+            </span>
+            <span aria-hidden="true">›</span>
+          </Link>
+          </div>
+
+          <ul className="mt-8 grid grid-cols-4 gap-2 lg:max-w-[26rem] xl:mt-0 xl:w-[26rem]">
+            {ACCESOS.map((a) => (
+              <li key={a.href}>
+                <Link href={a.href} className="flex flex-col items-center gap-2 text-sm">
+                  <span className="grid size-14 place-items-center rounded-full bg-white/20 transition-colors hover:bg-white/30">
+                    {a.icono}
                   </span>
+                  {a.texto}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className="relative -mt-20 space-y-7 lg:mt-8 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] xl:items-start xl:gap-8 xl:space-y-0">
+        <div className="space-y-7">
+        {/* Atajos blancos que se deslizan de costado (en la computadora, en fila). */}
+        <ul className="flex snap-x gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
+          {ATAJOS.map((a) => (
+            <li key={a.href} className="snap-start">
+              <Link
+                href={a.href}
+                className="flex h-28 w-28 flex-col rounded-[18px] lg:w-auto bg-white p-3 text-sm leading-tight shadow-[0_8px_20px_-14px_rgb(16_38_65/0.5)]"
+              >
+                <span className="mb-auto text-[#145ACB]">
+                  <Trazo>{a.icono}</Trazo>
+                </span>
+                <span className="font-semibold text-[#102641]">{a.texto}</span>
+                <span className="text-slate-500">{a.detalle}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+
+        <AvisoDeInstalacion />
+
+        {congelada && (
+          <p className="mx-5 rounded-[18px] bg-amber-50 lg:mx-0 px-5 py-4 text-sm leading-relaxed text-amber-900">
+            Tus Tucus están en revisión de la Municipalidad. Mientras tanto no se te
+            cargan Tucus en ningún local.
+          </p>
+        )}
+
+        <section className="px-5 lg:px-0">
+          <TituloDeBloque enlace={locales.length > 0 ? { href: "/mis-tucus/locales", texto: "Ver todos" } : undefined}>
+            Tus locales
+          </TituloDeBloque>
+          {locales.length === 0 ? (
+            <Tarjeta className="flex items-center gap-4">
+              <Image src="/tucus/tucus-cara.webp" alt="" width={64} height={64} className="size-16 shrink-0 rounded-full" />
+              <p className="text-sm leading-relaxed text-slate-600">
+                <span className="block font-semibold text-[#102641]">Empezá en tu próxima compra</span>
+                Escaneá el QR de la caja de un local y el vendedor te carga los Tucus.
+              </p>
+            </Tarjeta>
+          ) : (
+            <ul className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
+              {locales.map((l) => (
+                <li key={l.comercioId}>
+                  <TarjetaDeLocal id={l.comercioId} nombre={l.nombre} saldo={l.saldo} compacta />
                 </li>
               ))}
             </ul>
           )}
-          {movimientos.length >= MAXIMO_DE_MOVIMIENTOS_EN_LISTA && (
-            <p className="mt-3 text-sm text-slate-500">
-              Se muestran los últimos {MAXIMO_DE_MOVIMIENTOS_EN_LISTA}.
-            </p>
-          )}
         </section>
+        </div>
+
+        <div className="space-y-7">
+        <TucusEnElCelular />
+
+        <section className="px-5 lg:px-0">
+          <TituloDeBloque enlace={movimientos.length > RECIENTES ? { href: "/mis-tucus/actividad", texto: "Ver todo" } : undefined}>
+            Actividad
+          </TituloDeBloque>
+          <Tarjeta className="py-1">
+            {recientes.length === 0 ? (
+              <p className="py-4 text-sm text-slate-600">Todavía no hay movimientos.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {recientes.map((m) => (
+                  <FilaDeMovimiento key={m.id} movimiento={m} ahora={ahora} />
+                ))}
+              </ul>
+            )}
+          </Tarjeta>
+        </section>
+        </div>
       </div>
-    </CascaronPlataforma>
+    </>
   );
 }
