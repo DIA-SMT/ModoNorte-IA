@@ -17,6 +17,7 @@ import {
   puedeConfirmar,
   puedeEmitir,
   textoDeNoConfirmar,
+  tucusQueFaltan,
   textoDeNoEmitir,
   vencimientoDelCodigo,
   CODIGO_NO_ENCONTRADO,
@@ -391,6 +392,7 @@ describe("textoDeNoConfirmar", () => {
       "cupon-vencido",
       "cupo-agotado",
       "limite-alcanzado",
+      "sin-tucus",
     ];
     const titulos = new Set(motivos.map((m) => textoDeNoConfirmar(m).titulo));
     expect(titulos.size).toBe(motivos.length);
@@ -576,5 +578,70 @@ describe("momentoDeAnulacion", () => {
     expect(momentoDeAnulacion({ anuladoEn: null, actualizadoEn })).toBe(
       actualizadoEn,
     );
+  });
+});
+
+describe("cupones con precio en Tucus", () => {
+  const comercio = { estado: "APROBADO" as EstadoComercio, usuarioId: "duenio" };
+  const vecino = { id: "vecino", rol: "VECINO" as Rol };
+
+  function emitir(precio: number | null, saldo: number) {
+    return puedeEmitir({
+      cupon: cupon({ tucusPorCanje: precio }),
+      comercio,
+      usuario: vecino,
+      canjesDelUsuario: [],
+      saldoEnLocal: saldo,
+      ahora: AHORA,
+    });
+  }
+
+  it("un regalo no mira el saldo", () => {
+    expect(emitir(null, 0)).toEqual({ ok: true, reutilizar: null });
+  });
+
+  it("con el saldo justo se puede pedir", () => {
+    expect(emitir(120, 120).ok).toBe(true);
+  });
+
+  it("sin saldo suficiente no se da el código, y dice cuántos faltan", () => {
+    expect(emitir(120, 95)).toEqual({ ok: false, motivo: "sin-tucus", faltan: 25 });
+    expect(textoDeNoEmitir({ ok: false, motivo: "sin-tucus", faltan: 25 }, 1).texto).toContain("25");
+  });
+
+  it("el saldo pesa después del límite por persona: quien ya lo usó lee eso primero", () => {
+    const veredicto = puedeEmitir({
+      cupon: cupon({ tucusPorCanje: 120 }),
+      comercio,
+      usuario: vecino,
+      canjesDelUsuario: [canje("CANJEADO")],
+      saldoEnLocal: 0,
+      ahora: AHORA,
+    });
+    expect(veredicto).toEqual({ ok: false, motivo: "limite-alcanzado" });
+  });
+
+  it("el mostrador avisa antes si al vecino ya no le alcanza", () => {
+    const base = {
+      cupon: cupon(),
+      comercio: { id: "local", estado: "APROBADO" as EstadoComercio },
+      comercioDelQueConfirma: { id: "local" },
+      ahora: AHORA,
+    };
+    const conPrecio = { ...canje("EMITIDO"), tucusPorCanje: 120 };
+    expect(puedeConfirmar({ ...base, canje: conPrecio, saldoDelVecino: 119 })).toEqual({
+      ok: false,
+      motivo: "sin-tucus",
+    });
+    expect(puedeConfirmar({ ...base, canje: conPrecio, saldoDelVecino: 120 })).toEqual({ ok: true });
+    // Sin saldo leído (o de regalo) decide la transacción.
+    expect(puedeConfirmar({ ...base, canje: conPrecio })).toEqual({ ok: true });
+    expect(puedeConfirmar({ ...base, canje: canje("EMITIDO"), saldoDelVecino: 0 })).toEqual({ ok: true });
+  });
+
+  it("tucusQueFaltan no da negativos", () => {
+    expect(tucusQueFaltan(100, 250)).toBe(0);
+    expect(tucusQueFaltan(null, 0)).toBe(0);
+    expect(tucusQueFaltan(100, 40)).toBe(60);
   });
 });

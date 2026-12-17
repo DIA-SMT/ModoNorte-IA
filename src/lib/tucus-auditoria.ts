@@ -55,6 +55,7 @@ const RENGLON_PARA_VERIFICAR = {
   visitaId: true,
   comercioId: true,
   compraId: true,
+  canjeId: true,
   saldoEnLocal: true,
   creadoEn: true,
   disponibleDesde: true,

@@ -6,7 +6,7 @@ import { cerrarSesion } from "@/actions/auth";
 import { InstalarApp } from "@/components/tucus/app/instalar-app";
 import { TucusEnElCelular } from "@/components/tucus/app/tucus-en-el-celular";
 import { iniciales, Tarjeta, TituloDeBloque } from "@/components/tucus/billetera";
-import { destinoSegunRol, RUTA_CAMBIO_DE_CLAVE } from "@/lib/destinos";
+import { destinoParaCambiarClave, destinoSegunRol } from "@/lib/destinos";
 import { requerirSesion } from "@/lib/session";
 
 export const metadata = { title: "Perfil" };
@@ -54,10 +54,10 @@ export default async function Perfil() {
 
         <Tarjeta className="overflow-hidden p-0">
           <ul className="divide-y divide-slate-100">
-            <Fila href="/mis-cupones" detalle="Los que pediste en los locales">
+            <Fila href="/mis-tucus/cupones" detalle="Los que pediste en los locales">
               Mis cupones
             </Fila>
-            <Fila href="/beneficios" detalle="Descuentos del Mercado del Norte">
+            <Fila href="/mis-tucus/beneficios" detalle="Descuentos del Mercado del Norte">
               Beneficios
             </Fila>
             {sesion.rol === "COMERCIANTE" && (
@@ -66,10 +66,12 @@ export default async function Perfil() {
               </Fila>
             )}
             {sesion.tieneClave && (
-              <Fila href={RUTA_CAMBIO_DE_CLAVE}>Cambiar la contraseña</Fila>
+              // Después del cambio vuelve acá, a la app.
+              <Fila href={destinoParaCambiarClave("/mis-tucus/perfil")}>Cambiar la contraseña</Fila>
             )}
-            <Fila href="/" detalle="Historia y novedades">
-              Sitio del Mercado del Norte
+            {/* La única salida al sitio, y dicha como tal. */}
+            <Fila href="/" detalle="Sale de la app: historia y novedades">
+              Ir al sitio del Mercado del Norte
             </Fila>
           </ul>
         </Tarjeta>

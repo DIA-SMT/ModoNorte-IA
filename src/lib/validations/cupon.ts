@@ -30,6 +30,8 @@ export const LARGOS_CUPON = {
 
 export const CUPO_MAXIMO = 100_000;
 export const LIMITE_POR_PERSONA_MAXIMO = 10;
+/** El precio más alto que se le puede poner a un cupón, en Tucus del local. */
+export const TUCUS_POR_CANJE_MAXIMO = 100_000;
 
 /**
  * Fecha y hora de un `<input type="datetime-local">`, leída en hora de
@@ -73,6 +75,12 @@ export const cuponSchema = z
       LIMITE_POR_PERSONA_MAXIMO,
       "El límite por persona",
     ),
+    // Vacío es «de regalo». El formulario lo vacía cuando se elige Regalo.
+    tucusPorCanje: enteroOpcional(
+      1,
+      TUCUS_POR_CANJE_MAXIMO,
+      "El precio en Tucus",
+    ),
   })
   .superRefine((datos, ctx) => {
     const vigencia = validarVigencia(datos.vigenteDesde, datos.vigenteHasta);
@@ -98,4 +106,5 @@ export const CAMPOS_DE_CUPON = [
   "diasYHorarios",
   "cupoTotal",
   "limitePorUsuario",
+  "tucusPorCanje",
 ] as const satisfies ReadonlyArray<keyof DatosDeCupon>;

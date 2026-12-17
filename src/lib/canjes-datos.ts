@@ -18,6 +18,12 @@ import {
 import { prisma } from "@/lib/db";
 import { esUuid } from "@/lib/filtros-publicos";
 import { paginar } from "@/lib/paginacion";
+import {
+  cobrarCanje,
+  devolverCanje,
+  SaldoInsuficiente,
+  saldoDelVecinoEnLocal,
+} from "@/lib/tucus-datos";
 
 /**
  * Lo que los canjes leen y escriben en la base.
@@ -60,6 +66,7 @@ const CUPON_PARA_REGLAS = {
   cupoTotal: true,
   canjesRealizados: true,
   limitePorUsuario: true,
+  tucusPorCanje: true,
 } satisfies Prisma.CuponSelect;
 
 /** Lo que se muestra de un cupón al lado de un código. */
@@ -105,7 +112,20 @@ export async function datosParaEmitir(
     }),
   ]);
 
-  return cupon ? { cupon, canjes } : null;
+  if (!cupon) return null;
+
+  // Los Tucus importan sólo si el cupón cuesta algo. Dentro de la transacción
+  // de `emitirCanje` se leen con el mismo cliente.
+  const saldoEnLocal = cupon.tucusPorCanje
+    ? ((
+        await cliente.saldoDeTucus.findUnique({
+          where: { usuarioId_comercioId: { usuarioId, comercioId: cupon.comercioId } },
+          select: { saldo: true },
+        })
+      )?.saldo ?? 0)
+    : 0;
+
+  return { cupon, canjes, saldoEnLocal };
 }
 
 type CanjeMinimo = { id: string; estado: EstadoCanje; expiraEn: Date };
@@ -121,6 +141,7 @@ export function veredictoDeEmision(
     comercio: datos.cupon.comercio,
     usuario,
     canjesDelUsuario: datos.canjes,
+    saldoEnLocal: datos.saldoEnLocal,
     ahora,
   });
 }
@@ -210,6 +231,7 @@ export async function emitirCanje(
               estado: "EMITIDO",
               emitidoEn: ahora,
               expiraEn: vencimientoDelCodigo(ahora),
+              tucusPorCanje: datos.cupon.tucusPorCanje,
             },
             select: { id: true },
           });
@@ -237,6 +259,7 @@ const CANJE_DEL_VECINO = {
   id: true,
   codigo: true,
   codigoCorto: true,
+  tucusPorCanje: true,
   estado: true,
   emitidoEn: true,
   expiraEn: true,
@@ -346,6 +369,7 @@ const CANJE_EN_MOSTRADOR = {
   expiraEn: true,
   canjeadoEn: true,
   usuarioId: true,
+  tucusPorCanje: true,
   usuario: { select: { nombre: true } },
   cupon: { select: CUPON_EN_CANJE },
 } satisfies Prisma.CanjeSelect;
@@ -451,6 +475,9 @@ export async function veredictoDeConfirmacion(
     comercioDelQueConfirma: quien.comercio,
     usuarioQueConfirmaId: quien.usuarioId,
     canjeadosDelVecino: await contarCanjeados(canje.usuarioId, canje.cupon.id),
+    saldoDelVecino: canje.tucusPorCanje
+      ? await saldoDelVecinoEnLocal(canje.usuarioId, canje.cupon.comercioId)
+      : undefined,
     ahora,
   });
 }
@@ -476,7 +503,7 @@ const OPCIONES_DE_TRANSACCION = {
 
 /** Un paso de la confirmación no se cumplió: se deshace todo. */
 class ConfirmacionRechazada extends Error {
-  constructor(readonly paso: "canje" | "cupon" | "limite") {
+  constructor(readonly paso: "canje" | "cupon" | "limite" | "tucus") {
     super(`Confirmación rechazada en el paso: ${paso}`);
   }
 }
@@ -548,7 +575,7 @@ export async function registrarConfirmacion({
   // leerlos antes no abre ninguna carrera; el estado no se lee acá.
   const canje = await prisma.canje.findFirst({
     where: { id, cupon: { comercioId: comercio.id } },
-    select: { cuponId: true, usuarioId: true },
+    select: { cuponId: true, usuarioId: true, tucusPorCanje: true },
   });
   if (!canje) return { ok: false, motivo: "ajeno" };
 
@@ -601,12 +628,31 @@ export async function registrarConfirmacion({
       });
       const canjeados = await contarCanjeados(canje.usuarioId, canje.cuponId, tx);
       if (canjeados > limitePorUsuario) throw new ConfirmacionRechazada("limite");
+
+      // 4. **Los Tucus**, si el cupón tenía precio cuando se pidió el código.
+      // Va al final: si el saldo no alcanza, se deshace todo lo de arriba y
+      // el código queda como estaba, sin usar.
+      if (canje.tucusPorCanje) {
+        try {
+          await cobrarCanje(tx, {
+            usuarioId: canje.usuarioId,
+            comercioId: comercio.id,
+            canjeId: id,
+            tucus: canje.tucusPorCanje,
+            ahora,
+          });
+        } catch (error) {
+          if (error instanceof SaldoInsuficiente) throw new ConfirmacionRechazada("tucus");
+          throw error;
+        }
+      }
     }, OPCIONES_DE_TRANSACCION);
 
     return { ok: true };
   } catch (error) {
     if (!(error instanceof ConfirmacionRechazada)) throw error;
     if (error.paso === "limite") return { ok: false, motivo: "limite-alcanzado" };
+    if (error.paso === "tucus") return { ok: false, motivo: "sin-tucus" };
 
     const actual = await obtenerCanjeDelComercio(comercio.id, id);
     if (!actual) return { ok: false, motivo: "ajeno" };
@@ -767,6 +813,9 @@ export async function registrarAnulacion({
       where: { id: canje.cuponId, comercioId, canjesRealizados: { gt: 0 } },
       data: { canjesRealizados: { decrement: 1 } },
     });
+
+    // Si se pagó con Tucus, se devuelven en la misma transacción.
+    await devolverCanje(tx, { canjeId: id, ahora });
     return true;
   }, OPCIONES_DE_TRANSACCION);
 

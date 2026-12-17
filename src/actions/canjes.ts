@@ -98,13 +98,18 @@ const superaTopeDeConfirmaciones = crearLimiteDeRitmo({
  * Se usa con `.bind(null, cupon.id)` como `action` de un formulario. El id
  * viaja en un campo oculto, o sea que lo escribe quien quiera: se valida.
  */
-export async function obtenerCupon(cuponId: string): Promise<void> {
+export async function obtenerCupon(cuponId: string, datos?: FormData): Promise<void> {
   const sesion = await requerirSesion();
 
-  const id = uuid.safeParse(cuponId);
-  if (!id.success) redirect("/beneficios");
+  // Desde la app de Tucus (`desde=app`) todo vuelve a la app: el código, el
+  // cupón y la lista. Desde el sitio, al sitio. Las dos rutas son fijas; lo
+  // único que elige el formulario es cuál de los dos juegos.
+  const rutas = datos?.get("desde") === "app" ? RUTAS_EN_LA_APP : RUTAS_EN_EL_SITIO;
 
-  const delCupon = `/beneficios/${id.data}`;
+  const id = uuid.safeParse(cuponId);
+  if (!id.success) redirect(rutas.beneficios);
+
+  const delCupon = `${rutas.beneficios}/${id.data}`;
   let destino: string;
 
   try {
@@ -113,19 +118,19 @@ export async function obtenerCupon(cuponId: string): Promise<void> {
 
       // Primero se mira sin escribir: lo más común es que ya tenga un código
       // o que no pueda pedirlo, y ninguna de las dos cosas gasta del tope.
-      const datos = await datosParaEmitir(sesion.id, id.data);
-      if (!datos) return "/beneficios";
+      const paraEmitir = await datosParaEmitir(sesion.id, id.data);
+      if (!paraEmitir) return rutas.beneficios;
 
-      const previo = veredictoDeEmision(datos, sesion, ahora);
-      if (!previo.ok) return destinoSiNoSePuede(previo.estadoDelCupon, delCupon);
-      if (previo.reutilizar) return `/mis-cupones/${previo.reutilizar.id}`;
+      const previo = veredictoDeEmision(paraEmitir, sesion, ahora);
+      if (!previo.ok) return destinoSiNoSePuede(previo.estadoDelCupon, delCupon, rutas);
+      if (previo.reutilizar) return `${rutas.cupones}/${previo.reutilizar.id}`;
 
       if (superaTopeDeEmisiones(sesion.id)) return `${delCupon}?aviso=ritmo`;
 
       const resultado = await emitirCanje(sesion, id.data, ahora);
-      if (resultado.ok) return `/mis-cupones/${resultado.canjeId}`;
-      if (!resultado.veredicto) return "/beneficios";
-      return destinoSiNoSePuede(resultado.veredicto.estadoDelCupon, delCupon);
+      if (resultado.ok) return `${rutas.cupones}/${resultado.canjeId}`;
+      if (!resultado.veredicto) return rutas.beneficios;
+      return destinoSiNoSePuede(resultado.veredicto.estadoDelCupon, delCupon, rutas);
     })();
   } catch (error) {
     console.error("[canjes] no se pudo emitir:", nombreDelError(error));
@@ -143,11 +148,25 @@ export async function obtenerCupon(cuponId: string): Promise<void> {
 function destinoSiNoSePuede(
   estadoDelCupon: string | undefined,
   delCupon: string,
+  rutas: RutasDeCupones,
 ): string {
   return estadoDelCupon === "no-publicado"
-    ? "/mis-cupones?aviso=no-disponible"
+    ? `${rutas.cupones}?aviso=no-disponible`
     : delCupon;
 }
+
+interface RutasDeCupones {
+  /** La lista de beneficios; el de cada cupón cuelga de acá. */
+  beneficios: string;
+  /** Los cupones pedidos; el código de cada uno cuelga de acá. */
+  cupones: string;
+}
+
+const RUTAS_EN_EL_SITIO: RutasDeCupones = { beneficios: "/beneficios", cupones: "/mis-cupones" };
+const RUTAS_EN_LA_APP: RutasDeCupones = {
+  beneficios: "/mis-tucus/beneficios",
+  cupones: "/mis-tucus/cupones",
+};
 
 // --------------------------------------------------------------------------
 // Comercio

@@ -152,7 +152,8 @@ describe("puedeEditarse", () => {
 });
 
 describe("camposBloqueados", () => {
-  const FIJOS = ["titulo", "detalle", "sello"];
+  // El precio en Tucus también: quien pidió el código lo pidió a ese precio.
+  const FIJOS = ["titulo", "detalle", "sello", "tucusPorCanje"];
 
   it("sin canjes ni códigos vigentes se puede cambiar todo", () => {
     expect(
@@ -160,7 +161,7 @@ describe("camposBloqueados", () => {
     ).toEqual([]);
   });
 
-  it("con un canje ya no cambian el título, el detalle ni el sello", () => {
+  it("con un canje ya no cambian el título, el detalle, el sello ni el precio", () => {
     expect(
       camposBloqueados({ canjesRealizados: 1, codigosVigentes: 0 }),
     ).toEqual(FIJOS);

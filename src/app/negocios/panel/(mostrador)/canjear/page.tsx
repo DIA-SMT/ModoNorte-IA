@@ -5,8 +5,13 @@ import type { ReactNode } from "react";
 import { buscarCodigo, confirmarCanje } from "@/actions/canjes";
 import { AlTope } from "@/components/canje/al-tope";
 import { CuentaRegresiva } from "@/components/canje/cuenta-regresiva";
-import { Resultado } from "@/components/canje/resultado";
-import { Alerta } from "@/components/ui/alerta";
+import {
+  Aviso,
+  BOTON_PRINCIPAL,
+  CONTENIDO,
+  ResultadoEnMostrador,
+} from "@/components/comerciante/mostrador";
+import { EncabezadoDePantalla, Tarjeta } from "@/components/tucus/billetera";
 import { BotonEnvio } from "@/components/ui/boton-envio";
 import { IconoQr } from "@/components/ui/iconos";
 import {
@@ -48,15 +53,17 @@ const AVISOS: Record<string, string> = {
   "no-confirmado": "No se llegó a confirmar. Probá de nuevo.",
 };
 
-const BOTON_GRANDE = "h-16 rounded-2xl text-xl font-semibold";
-const ENLACE_GRANDE =
-  "flex h-16 w-full items-center justify-center rounded-2xl bg-municipal-500 text-xl font-semibold text-white transition-colors hover:bg-municipal-600 active:bg-municipal-700";
+/** El botón grande de los formularios, con el azul de la app de Tucus. */
+const BOTON_GRANDE =
+  "h-14 rounded-2xl bg-[#145ACB] text-lg font-semibold hover:bg-[#0F4BAE] active:bg-[#0D3F94]";
+/** El contenido de cada pantalla: angosto también en la computadora. */
+const COLUMNA = `${CONTENIDO} space-y-4 lg:max-w-lg`;
 
 /** El campo para tipear el código corto. */
 function Buscador({ conFoco }: { conFoco: boolean }) {
   return (
     <form action={buscarCodigo} className="space-y-3">
-      <label htmlFor="codigo" className="titulo block text-2xl text-tinta-900">
+      <label htmlFor="codigo" className="block text-xl font-bold text-[#102641]">
         Código del vecino
       </label>
       <input
@@ -79,12 +86,12 @@ function Buscador({ conFoco }: { conFoco: boolean }) {
         maxLength={16}
         placeholder="ABC-DEF"
         aria-describedby="ayuda-codigo"
-        className="block h-16 w-full rounded-2xl border-2 border-tinta-900/25 bg-white text-center font-mono text-3xl font-bold tracking-[0.18em] text-tinta-950 uppercase placeholder:font-normal placeholder:text-slate-300 focus:border-municipal-500 focus:outline-none"
+        className="block h-16 w-full rounded-2xl bg-[#F3F5F9] text-center font-mono text-3xl font-bold tracking-[0.18em] text-[#102641] uppercase ring-2 ring-transparent placeholder:font-normal placeholder:text-slate-300 focus:ring-[#145ACB] focus:outline-none"
       />
       <BotonEnvio ancho textoEnviando="Buscando…" className={BOTON_GRANDE}>
         Buscar
       </BotonEnvio>
-      <p id="ayuda-codigo" className="text-sm leading-relaxed text-slate-600">
+      <p id="ayuda-codigo" className="text-sm leading-relaxed text-slate-500">
         Son 6 letras y números; va con o sin guion.
       </p>
     </form>
@@ -93,10 +100,10 @@ function Buscador({ conFoco }: { conFoco: boolean }) {
 
 function AyudaDelQr() {
   return (
-    <p className="mt-5 flex items-start gap-3 rounded-2xl border border-tinta-900/10 bg-white p-4 text-sm leading-relaxed text-slate-600">
-      <IconoQr className="mt-0.5 size-6 shrink-0 text-municipal-600" />
+    <p className="flex items-start gap-3 rounded-[22px] bg-white p-5 text-sm leading-relaxed text-slate-600">
+      <IconoQr className="mt-0.5 size-6 shrink-0 text-[#145ACB]" />
       <span>
-        <strong className="font-semibold text-tinta-900">
+        <strong className="font-semibold text-[#102641]">
           También podés escanear el QR
         </strong>{" "}
         del vecino con la cámara de tu celular: se abre esta pantalla con el
@@ -126,7 +133,7 @@ function Cupon({
         >
           {cupon.sello}
         </span>
-        <h2 className="titulo min-w-0 text-2xl break-words text-tinta-900">
+        <h2 className="min-w-0 text-xl font-bold break-words text-[#102641]">
           {cupon.titulo}
         </h2>
       </div>
@@ -135,20 +142,12 @@ function Cupon({
       </p>
       {condiciones && (
         <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed whitespace-pre-line text-slate-600">
-          <strong className="font-semibold text-tinta-900">Condiciones:</strong>{" "}
+          <strong className="font-semibold text-[#102641]">Condiciones:</strong>{" "}
           {condiciones}
         </p>
       )}
       {children}
     </div>
-  );
-}
-
-function Tarjeta({ children }: { children: ReactNode }) {
-  return (
-    <section className="rounded-3xl border border-tinta-900/10 bg-white p-4 shadow-[0_10px_30px_-20px_rgb(5_23_55/0.35)] sm:p-7">
-      {children}
-    </section>
   );
 }
 
@@ -164,15 +163,16 @@ export default async function Canjear({
 
   if (comercio.estado !== "APROBADO") {
     return (
-      <Alerta
-        tipo="advertencia"
-        titulo="Todavía no podés canjear cupones"
-        className="rounded-2xl"
-      >
-        {comercio.estado === "PENDIENTE"
-          ? "Tu local está en revisión. Vas a poder confirmar canjes cuando la Municipalidad apruebe el alta."
-          : "El alta de tu local no fue aprobada. Corregila desde el panel y volvé a enviarla."}
-      </Alerta>
+      <>
+        <EncabezadoDePantalla titulo="Canjear un cupón" volverA="/negocios/panel" />
+        <div className={COLUMNA}>
+          <Aviso tono="advertencia" titulo="Todavía no podés canjear cupones">
+            {comercio.estado === "PENDIENTE"
+              ? "Tu local está en revisión. Vas a poder confirmar canjes cuando la Municipalidad apruebe el alta."
+              : "El alta de tu local no fue aprobada. Corregila desde el panel y volvé a enviarla."}
+          </Aviso>
+        </div>
+      </>
     );
   }
 
@@ -206,31 +206,19 @@ export default async function Canjear({
   if (pedido === undefined && clave !== "no-encontrado") {
     return (
       <>
-        <h1 className="sr-only">Canjear un cupón</h1>
-        {aviso && (
-          <Alerta tipo="advertencia" className="mb-4 rounded-2xl">
-            {aviso}
-          </Alerta>
-        )}
-        <Tarjeta>
-          <Buscador conFoco />
-        </Tarjeta>
-        <AyudaDelQr />
-        <p className="mt-5 text-center text-sm">
-          <Link
-            href="/negocios/panel/canjes"
-            className="font-medium text-municipal-600 hover:text-municipal-700"
-          >
-            Ver el historial de canjes
-          </Link>
-          {" · "}
-          <Link
-            href="/negocios/panel/caja"
-            className="font-medium text-municipal-600 hover:text-municipal-700"
-          >
-            Cargar Tucus en la caja
-          </Link>
-        </p>
+        <EncabezadoDePantalla titulo="Canjear un cupón" volverA="/negocios/panel/caja" />
+        <div className={COLUMNA}>
+          {aviso && <Aviso tono="advertencia">{aviso}</Aviso>}
+          <Tarjeta>
+            <Buscador conFoco />
+          </Tarjeta>
+          <AyudaDelQr />
+          <p className="pt-1 text-center text-sm">
+            <Link href="/negocios/panel/canjes" className="font-semibold text-[#145ACB]">
+              Ver el historial de canjes →
+            </Link>
+          </p>
+        </div>
       </>
     );
   }
@@ -241,11 +229,11 @@ export default async function Canjear({
     return (
       <>
         <AlTope clave="no-encontrado" />
-        <h1 className="sr-only">Canjear un cupón</h1>
-        <Resultado tono="error" titulo={CODIGO_NO_ENCONTRADO.titulo}>
-          <p className="text-sm">{CODIGO_NO_ENCONTRADO.texto}</p>
-        </Resultado>
-        <div className="mt-4">
+        <EncabezadoDePantalla titulo="Canjear un cupón" volverA={RUTA} />
+        <div className={COLUMNA}>
+          <ResultadoEnMostrador tono="error" titulo={CODIGO_NO_ENCONTRADO.titulo}>
+            <p className="text-sm">{CODIGO_NO_ENCONTRADO.texto}</p>
+          </ResultadoEnMostrador>
           <Tarjeta>
             <Buscador conFoco={false} />
           </Tarjeta>
@@ -259,29 +247,34 @@ export default async function Canjear({
     return (
       <>
         <AlTope clave={`listo:${canje.id}`} />
+        <EncabezadoDePantalla titulo="" volverA={RUTA} />
         <h1 className="sr-only">Canje confirmado</h1>
-        <Resultado tono="exito" titulo="Canje confirmado">
-          <p className="font-semibold text-tinta-900">
-            {canje.cupon.sello} · {canje.cupon.titulo}
-          </p>
-          <p className="text-sm">
-            Para {canje.vecino}
-            {canje.canjeadoEn ? ` · ${horaDelDia(canje.canjeadoEn)} h` : ""}
-          </p>
-        </Resultado>
-        <Link href={RUTA} className={`${ENLACE_GRANDE} mt-4`}>
-          Canjear otro
-        </Link>
-        <p className="mt-4 text-center text-sm leading-relaxed text-slate-600">
-          ¿Te equivocaste? Tenés 24 horas para anularlo desde{" "}
-          <Link
-            href="/negocios/panel/canjes"
-            className="font-medium text-municipal-600 underline underline-offset-4 hover:text-municipal-700"
-          >
-            Canjes
+        <div className={COLUMNA}>
+          <ResultadoEnMostrador tono="exito" titulo="Canje confirmado" conTucu={false}>
+            <p className="text-lg font-semibold">
+              {canje.cupon.sello} · {canje.cupon.titulo}
+            </p>
+            <p className="text-sm">
+              Para {canje.vecino}
+              {canje.canjeadoEn ? ` · ${horaDelDia(canje.canjeadoEn)} h` : ""}
+            </p>
+            {canje.tucusPorCanje && (
+              <p className="mt-1 text-sm font-semibold">
+                Se le descontaron {canje.tucusPorCanje.toLocaleString("es-AR")} Tucus de tu local
+              </p>
+            )}
+          </ResultadoEnMostrador>
+          <Link href={RUTA} className={BOTON_PRINCIPAL}>
+            Canjear otro
           </Link>
-          .
-        </p>
+          <p className="text-center text-sm leading-relaxed text-slate-500">
+            ¿Te equivocaste? Tenés 24 horas para anularlo desde{" "}
+            <Link href="/negocios/panel/canjes" className="font-semibold text-[#145ACB]">
+              Canjes
+            </Link>
+            .
+          </p>
+        </div>
       </>
     );
   }
@@ -303,27 +296,26 @@ export default async function Canjear({
     return (
       <>
         <AlTope clave={`no:${canje.id}:${veredicto.motivo}`} />
+        <EncabezadoDePantalla titulo="" volverA={RUTA} />
         <h1 className="sr-only">No se puede canjear</h1>
-        <Resultado tono="error" titulo={motivo.titulo}>
-          <p className="text-sm">{motivo.texto}</p>
-        </Resultado>
-        {mostrarCupon && (
-          <div className="mt-4">
+        <div className={COLUMNA}>
+          <ResultadoEnMostrador tono="error" titulo={motivo.titulo}>
+            <p className="text-sm">{motivo.texto}</p>
+          </ResultadoEnMostrador>
+          {mostrarCupon && (
             <Tarjeta>
               <Cupon canje={canje}>
                 <p className="mt-3 text-sm text-slate-600">
                   Vecino:{" "}
-                  <strong className="font-semibold text-tinta-900">
-                    {canje.vecino}
-                  </strong>
+                  <strong className="font-semibold text-[#102641]">{canje.vecino}</strong>
                 </p>
               </Cupon>
             </Tarjeta>
-          </div>
-        )}
-        <Link href={RUTA} className={`${ENLACE_GRANDE} mt-4`}>
-          Canjear otro
-        </Link>
+          )}
+          <Link href={RUTA} className={BOTON_PRINCIPAL}>
+            Canjear otro
+          </Link>
+        </div>
       </>
     );
   }
@@ -332,52 +324,50 @@ export default async function Canjear({
   return (
     <>
       <AlTope clave={`confirmar:${canje.id}:${clave}`} />
-      <h1 className="volanta mb-2 text-municipal-600">Vas a canjear</h1>
-      {aviso && (
-        <Alerta tipo="advertencia" className="mb-3 rounded-2xl">
-          {aviso}
-        </Alerta>
-      )}
-      <Tarjeta>
-        <Cupon canje={canje}>
-          <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-tinta-900/10 ring-1 ring-tinta-900/10">
-            <div className="bg-papel-50 px-4 py-2.5">
-              <dt className="text-xs text-slate-500">Vecino</dt>
-              <dd className="truncate text-lg font-semibold text-tinta-900">
-                {canje.vecino}
-              </dd>
-            </div>
-            <div className="bg-papel-50 px-4 py-2.5">
-              <dt className="text-xs text-slate-500">El código vence en</dt>
-              <dd className="text-lg font-semibold text-tinta-900">
-                <CuentaRegresiva
-                  key={canje.id}
-                  restanteMs={canje.expiraEn.getTime() - ahora.getTime()}
-                />
-              </dd>
-            </div>
-          </dl>
-        </Cupon>
+      <EncabezadoDePantalla titulo="Vas a canjear" volverA={RUTA} />
+      <div className={COLUMNA}>
+        {aviso && <Aviso tono="advertencia">{aviso}</Aviso>}
+        <Tarjeta>
+          <Cupon canje={canje}>
+            <dl className="mt-4 grid grid-cols-2 divide-x divide-slate-200/70 rounded-2xl bg-[#F3F5F9]">
+              <div className="px-4 py-2.5">
+                <dt className="text-xs text-slate-500">Vecino</dt>
+                <dd className="truncate text-lg font-semibold text-[#102641]">{canje.vecino}</dd>
+              </div>
+              <div className="px-4 py-2.5">
+                <dt className="text-xs text-slate-500">El código vence en</dt>
+                <dd className="text-lg font-semibold text-[#102641]">
+                  <CuentaRegresiva
+                    key={canje.id}
+                    restanteMs={canje.expiraEn.getTime() - ahora.getTime()}
+                  />
+                </dd>
+              </div>
+            </dl>
+            {canje.tucusPorCanje && (
+              <p className="mt-3 rounded-2xl bg-[#FFF8CC] px-4 py-3 text-sm leading-snug text-[#102641]">
+                Este cupón se paga con Tucus: al confirmar se le descuentan{" "}
+                <strong className="font-bold">{canje.tucusPorCanje.toLocaleString("es-AR")} Tucus</strong> de tu local.
+              </p>
+            )}
+          </Cupon>
 
-        <form action={confirmarCanje.bind(null, canje.id)} className="mt-4">
-          <BotonEnvio
-            ancho
-            textoEnviando="Confirmando…"
-            className={BOTON_GRANDE}
+          <form action={confirmarCanje.bind(null, canje.id)} className="mt-4">
+            <BotonEnvio ancho textoEnviando="Confirmando…" className={BOTON_GRANDE}>
+              Confirmar canje
+            </BotonEnvio>
+          </form>
+        </Tarjeta>
+
+        <p className="text-center">
+          <Link
+            href={RUTA}
+            className="inline-block px-4 py-2 text-sm font-medium text-slate-500 hover:text-[#102641]"
           >
-            Confirmar canje
-          </BotonEnvio>
-        </form>
-      </Tarjeta>
-
-      <p className="mt-3 text-center">
-        <Link
-          href={RUTA}
-          className="inline-block px-4 py-2 text-sm font-medium text-slate-600 hover:text-tinta-900"
-        >
-          Cancelar
-        </Link>
-      </p>
+            Cancelar
+          </Link>
+        </p>
+      </div>
     </>
   );
 }

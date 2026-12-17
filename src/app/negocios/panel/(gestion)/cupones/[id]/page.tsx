@@ -20,6 +20,7 @@ import {
 } from "@/lib/cupones-reglas";
 import { ESTADOS_CUPON, TONO_ESTADO_CUPON } from "@/lib/etiquetas";
 import { aFechaHoraLocal } from "@/lib/fechas";
+import { migueEstaConectado } from "@/lib/migue-ia";
 import { primero } from "@/lib/filtros-publicos";
 import {
   contarCodigosVigentes,
@@ -262,7 +263,9 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
           diasYHorarios: cupon.diasYHorarios ?? "",
           cupoTotal: cupon.cupoTotal === null ? "" : String(cupon.cupoTotal),
           limitePorUsuario: String(cupon.limitePorUsuario),
+          tucusPorCanje: cupon.tucusPorCanje === null ? "" : String(cupon.tucusPorCanje),
         }}
+        migueConectado={migueEstaConectado()}
       />
     </div>
   );

@@ -92,7 +92,7 @@ export function puedeEditarse(
  * el registro de lo que se entregó puede reescribirse después. Lo que sí se
  * puede mover es **cuánto y hasta cuándo**: vigencia, cupo, condiciones.
  */
-export const CAMPOS_FIJOS_CON_CANJES = ["titulo", "detalle", "sello"] as const;
+export const CAMPOS_FIJOS_CON_CANJES = ["titulo", "detalle", "sello", "tucusPorCanje"] as const;
 
 export type CampoFijo = (typeof CAMPOS_FIJOS_CON_CANJES)[number];
 

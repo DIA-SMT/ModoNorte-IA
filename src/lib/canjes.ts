@@ -113,9 +113,10 @@ export function estaVigente(canje: CanjeParaReglas, ahora: Date): boolean {
  *  · `no-a-la-vista`    → el cupón no se puede pedir ahora; `estadoDelCupon`
  *                         dice cuál de los motivos de `estadoPublicoDelCupon`.
  *  · `limite-alcanzado` → ya lo canjeó las veces que el cupón permite.
+ *  · `sin-tucus`        → el cupón cuesta Tucus del local y no le alcanzan.
  */
 export type MotivoDeNoEmitir =
-  "es-admin" | "local-propio" | "no-a-la-vista" | "limite-alcanzado";
+  "es-admin" | "local-propio" | "no-a-la-vista" | "limite-alcanzado" | "sin-tucus";
 
 export type VeredictoDeEmision<Canje> =
   | {
@@ -131,12 +132,22 @@ export type VeredictoDeEmision<Canje> =
       motivo: MotivoDeNoEmitir;
       /** Sólo con `no-a-la-vista`. */
       estadoDelCupon?: Exclude<EstadoPublicoCupon, "vigente">;
+      /** Sólo con `sin-tucus`: cuántos le faltan. */
+      faltan?: number;
     };
 
 /** El cupón, con lo que hace falta para emitir. */
 export type CuponParaEmitir = Omit<CuponParaEstado, "estadoDelComercio"> & {
   limitePorUsuario: number;
+  /** El precio en Tucus del local. Nulo o ausente: es un regalo. */
+  tucusPorCanje?: number | null;
 };
+
+/** Cuántos Tucus le faltan para un cupón; 0 si le alcanzan o si es un regalo. */
+export function tucusQueFaltan(precio: number | null | undefined, saldo: number): number {
+  if (!precio) return 0;
+  return Math.max(0, precio - saldo);
+}
 
 /**
  * ¿Puede esta persona pedir un código para este cupón?
@@ -158,6 +169,7 @@ export function puedeEmitir<Canje extends CanjeParaReglas>({
   comercio,
   usuario,
   canjesDelUsuario,
+  saldoEnLocal = 0,
   ahora,
 }: {
   cupon: CuponParaEmitir;
@@ -166,6 +178,8 @@ export function puedeEmitir<Canje extends CanjeParaReglas>({
   usuario: { id: string; rol: Rol };
   /** Los canjes de esa persona **para ese cupón**, en cualquier estado. */
   canjesDelUsuario: readonly Canje[];
+  /** Los Tucus de esa persona en el local del cupón. Sólo importa si tiene precio. */
+  saldoEnLocal?: number;
   ahora: Date;
 }): VeredictoDeEmision<Canje> {
   if (usuario.rol === "ADMIN") return { ok: false, motivo: "es-admin" };
@@ -188,6 +202,11 @@ export function puedeEmitir<Canje extends CanjeParaReglas>({
   if (canjeados >= cupon.limitePorUsuario) {
     return { ok: false, motivo: "limite-alcanzado" };
   }
+
+  // Se mira al pedir para no darle un código que el mostrador va a rechazar;
+  // lo que cobra es la confirmación, que vuelve a mirar el saldo.
+  const faltan = tucusQueFaltan(cupon.tucusPorCanje, saldoEnLocal);
+  if (faltan > 0) return { ok: false, motivo: "sin-tucus", faltan };
 
   // Si hubiera más de uno vigente —no debería—, el que más dura.
   const vigentes = canjesDelUsuario
@@ -214,6 +233,14 @@ export function textoDeNoEmitir(
         titulo: "Este cupón es de tu local",
         texto:
           "No podés pedir un cupón de tu propio local. Para confirmar el de un vecino, andá a «Canjear» en tu panel.",
+      };
+    case "sin-tucus":
+      return {
+        titulo: "Todavía no te alcanzan los Tucus",
+        texto:
+          veredicto.faltan !== undefined
+            ? `Te faltan ${veredicto.faltan} Tucus de este local. Los juntás con tus compras y visitas ahí.`
+            : "Juntá más Tucus de este local con tus compras y visitas ahí.",
       };
     case "limite-alcanzado":
       return {
@@ -278,7 +305,8 @@ export type MotivoDeNoConfirmar =
   | "cupon-todavia-no"
   | "cupon-vencido"
   | "cupo-agotado"
-  | "limite-alcanzado";
+  | "limite-alcanzado"
+  | "sin-tucus";
 
 export type VeredictoDeConfirmacion =
   { ok: true } | { ok: false; motivo: MotivoDeNoConfirmar };
@@ -307,9 +335,10 @@ export function puedeConfirmar({
   comercioDelQueConfirma,
   usuarioQueConfirmaId,
   canjeadosDelVecino,
+  saldoDelVecino,
   ahora,
 }: {
-  canje: CanjeParaReglas & { usuarioId?: string };
+  canje: CanjeParaReglas & { usuarioId?: string; tucusPorCanje?: number | null };
   cupon: CuponParaEmitir;
   /** El comercio del cupón. */
   comercio: { id: string; estado: EstadoComercio };
@@ -317,6 +346,9 @@ export function puedeConfirmar({
   comercioDelQueConfirma: { id: string };
   usuarioQueConfirmaId?: string;
   canjeadosDelVecino?: number;
+  /** Los Tucus del vecino en el local. Si se pasa y el canje tiene precio,
+   *  se avisa de antemano que no le alcanzan; la transacción lo verifica igual. */
+  saldoDelVecino?: number;
   ahora: Date;
 }): VeredictoDeConfirmacion {
   if (comercio.id !== comercioDelQueConfirma.id) return noConfirmar("ajeno");
@@ -345,6 +377,10 @@ export function puedeConfirmar({
     canjeadosDelVecino >= cupon.limitePorUsuario
   ) {
     return noConfirmar("limite-alcanzado");
+  }
+
+  if (saldoDelVecino !== undefined && tucusQueFaltan(canje.tucusPorCanje, saldoDelVecino) > 0) {
+    return noConfirmar("sin-tucus");
   }
 
   return { ok: true };
@@ -435,6 +471,12 @@ export function textoDeNoConfirmar(motivo: MotivoDeNoConfirmar): {
         titulo: "Cupo agotado",
         texto:
           "Ya se canjearon todos los cupos de este cupón. Este código no se usó.",
+      };
+    case "sin-tucus":
+      return {
+        titulo: "Al vecino no le alcanzan los Tucus",
+        texto:
+          "Este cupón se paga con Tucus de tu local y el saldo del vecino ya no llega. Este código no se usó y no se le descontó nada.",
       };
     case "limite-alcanzado":
       return {

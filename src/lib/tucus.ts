@@ -463,6 +463,10 @@ export function textoDelMovimiento(
       return "Visita al local";
     case "ANULACION_DE_VISITA":
       return `${local ?? "El local"} anuló una visita`;
+    case "CANJE_DE_CUPON":
+      return "Cupón canjeado";
+    case "ANULACION_DE_CANJE":
+      return "Canje anulado";
     case "REVERSION_MUNICIPAL":
       return importeCentavos !== null
         ? `La Municipalidad revirtió una ${compra}`

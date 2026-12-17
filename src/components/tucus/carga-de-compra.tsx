@@ -29,6 +29,10 @@ const MAXIMO_DE_CIFRAS = 7;
 const PESOS = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
 const NUMERO = new Intl.NumberFormat("es-AR");
 
+/** El botón grande y azul, como en la app de Tucus. */
+const BOTON =
+  "h-14 rounded-2xl bg-[#145ACB] text-lg font-semibold hover:bg-[#0F4BAE] active:bg-[#0D3F94] disabled:bg-slate-300 disabled:opacity-100";
+
 const TECLAS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0", "borrar"] as const;
 
 function tucus(cantidad: number): string {
@@ -91,8 +95,8 @@ export function CargaDeCompra({
         <input type="hidden" name="regla" value={centavosPorTucu} />
         <input type="hidden" name="visita" value={deLaVisita > 0 ? "1" : "0"} />
 
-        <h2 className="titulo text-2xl text-tinta-900">Revisá antes de confirmar</h2>
-        <dl className="divide-y divide-tinta-900/10 rounded-2xl bg-papel-50 ring-1 ring-tinta-900/10">
+        <h2 className="text-xl font-bold text-[#102641]">Revisá antes de confirmar</h2>
+        <dl className="divide-y divide-slate-200/70 rounded-2xl bg-[#F3F5F9]">
           {[
             ["Cliente", cliente.nombre],
             ["Importe de la compra", `$${PESOS.format(pesos)}`],
@@ -106,17 +110,17 @@ export function CargaDeCompra({
           ].map(([rotulo, valor]) => (
             <div key={rotulo} className="flex items-baseline justify-between gap-4 px-4 py-3">
               <dt className="text-sm text-slate-600">{rotulo}</dt>
-              <dd className="text-right font-semibold text-tinta-900">{valor}</dd>
+              <dd className="text-right font-semibold text-[#102641]">{valor}</dd>
             </div>
           ))}
           <div className="flex items-baseline justify-between gap-4 px-4 py-3">
             <dt className="text-sm text-slate-600">Va a sumar</dt>
-            <dd className="text-right text-2xl font-bold text-emerald-700">+{tucus(total)}</dd>
+            <dd className="text-right text-2xl font-bold text-[#087350]">+{tucus(total)}</dd>
           </div>
         </dl>
 
         <div>
-          <label htmlFor="ticket" className="text-sm font-medium text-tinta-900">
+          <label htmlFor="ticket" className="text-sm font-medium text-[#102641]">
             N.º de ticket <span className="font-normal text-slate-500">(si tenés)</span>
           </label>
           <input
@@ -128,14 +132,14 @@ export function CargaDeCompra({
             autoCapitalize="characters"
             spellCheck={false}
             aria-describedby="ayuda-ticket"
-            className="mt-1 block h-12 w-full rounded-xl border border-slate-300 px-3 font-mono text-lg uppercase focus:border-municipal-500 focus:outline-none"
+            className="mt-1 block h-12 w-full rounded-2xl bg-[#F3F5F9] px-4 font-mono text-lg uppercase ring-2 ring-transparent focus:ring-[#145ACB] focus:outline-none"
           />
           <p id="ayuda-ticket" className="mt-1 text-xs text-slate-500">
             Con el número, el mismo ticket no se puede cargar dos veces.
           </p>
         </div>
 
-        <BotonEnvio ancho textoEnviando="Cargando…" className="h-16 rounded-2xl text-xl font-semibold">
+        <BotonEnvio ancho textoEnviando="Cargando…" className={BOTON}>
           Confirmar · +{tucus(total)}
         </BotonEnvio>
         <button
@@ -155,7 +159,7 @@ export function CargaDeCompra({
         <label htmlFor="importe" className="text-sm font-medium text-slate-600">
           Importe de la compra
         </label>
-        <div className="mt-1 flex items-baseline gap-2 rounded-2xl border-2 border-tinta-900/20 bg-white px-4 py-3 focus-within:border-municipal-500">
+        <div className="mt-1 flex items-baseline gap-2 rounded-2xl bg-[#F3F5F9] px-4 py-3 ring-2 ring-transparent focus-within:ring-[#145ACB]">
           <span aria-hidden="true" className="text-3xl font-semibold text-slate-400">
             $
           </span>
@@ -170,14 +174,14 @@ export function CargaDeCompra({
             autoComplete="off"
             placeholder="0"
             aria-describedby="calculo"
-            className="w-full min-w-0 bg-transparent text-4xl font-bold tabular-nums text-tinta-950 placeholder:text-slate-300 focus:outline-none"
+            className="w-full min-w-0 bg-transparent text-4xl font-bold tabular-nums text-[#102641] placeholder:text-slate-300 focus:outline-none"
           />
         </div>
         <p id="calculo" aria-live="polite" className="mt-2 min-h-6 text-base">
           {pesos === 0 ? (
             <span className="text-slate-500">1 Tucu cada ${PESOS.format(pesosPorTucu)}</span>
           ) : cantidad > 0 ? (
-            <span className="font-semibold text-emerald-700">
+            <span className="font-semibold text-[#087350]">
               Suma +{tucus(total)}
               {deLaVisita > 0 && (
                 <span className="font-normal text-slate-600"> ({NUMERO.format(cantidad)} + {NUMERO.format(deLaVisita)} de la visita)</span>
@@ -192,9 +196,9 @@ export function CargaDeCompra({
       </div>
 
       {visita ? (
-        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-emerald-50 px-4 py-3 ring-1 ring-emerald-700/20">
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-[#EAF7F3] px-4 py-3">
           <span className="min-w-0">
-            <span className="block font-semibold text-tinta-900">Sumar la visita de hoy</span>
+            <span className="block font-semibold text-[#102641]">Sumar la visita de hoy</span>
             <span className="block text-sm text-slate-600">+{tucus(visita.tucus)}, una vez por día</span>
           </span>
           <input
@@ -206,7 +210,7 @@ export function CargaDeCompra({
           />
           <span
             aria-hidden="true"
-            className="relative h-7 w-12 shrink-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-emerald-600 peer-focus-visible:ring-2 peer-focus-visible:ring-municipal-500 peer-focus-visible:ring-offset-2 after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5"
+            className="relative h-7 w-12 shrink-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-[#087350] peer-focus-visible:ring-2 peer-focus-visible:ring-[#145ACB] peer-focus-visible:ring-offset-2 after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5"
           />
         </label>
       ) : (
@@ -221,10 +225,10 @@ export function CargaDeCompra({
             onClick={() => tocar(tecla)}
             aria-label={tecla === "borrar" ? "Borrar una cifra" : undefined}
             className={cn(
-              "h-14 rounded-xl text-2xl font-semibold tabular-nums transition-colors",
+              "h-14 rounded-2xl text-2xl font-semibold tabular-nums transition-colors",
               tecla === "borrar"
-                ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                : "bg-white text-tinta-900 ring-1 ring-tinta-900/15 hover:bg-slate-50 active:bg-slate-100",
+                ? "text-slate-500 hover:bg-slate-100 active:bg-slate-200"
+                : "bg-[#F3F5F9] text-[#102641] hover:bg-slate-200/70 active:bg-slate-200",
             )}
           >
             {tecla === "borrar" ? "⌫" : tecla}
@@ -236,7 +240,7 @@ export function CargaDeCompra({
         type="button"
         disabled={cantidad === 0}
         onClick={() => setRevisando(true)}
-        className={cn(estilosBoton("primario", "md", true), "h-16 rounded-2xl text-xl font-semibold")}
+        className={cn(estilosBoton("primario", "md", true), BOTON)}
       >
         Revisar
       </button>

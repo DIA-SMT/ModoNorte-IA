@@ -3,6 +3,7 @@
 import { useState, type ChangeEvent } from "react";
 
 import { crearCupon, guardarCupon } from "@/actions/cupones";
+import { PrecioDelCupon } from "@/components/comerciante/precio-del-cupon";
 import { TarjetaCupon } from "@/components/plataforma/tarjeta-cupon";
 import { Alerta } from "@/components/ui/alerta";
 import { BotonEnvio } from "@/components/ui/boton-envio";
@@ -30,6 +31,8 @@ export interface ValoresDeCupon {
   /** Vacío = sin tope. */
   cupoTotal: string;
   limitePorUsuario: string;
+  /** Vacío = de regalo. */
+  tucusPorCanje: string;
 }
 
 interface Props {
@@ -48,6 +51,8 @@ interface Props {
   /** El instante del render en el servidor, para que la vista previa diga lo
    *  mismo en el servidor y en el navegador. */
   ahoraIso: string;
+  /** Si Migue puede responder (el servidor tiene la clave de la API). */
+  migueConectado?: boolean;
 }
 
 /**
@@ -69,6 +74,7 @@ export function FormularioCupon({
   soloLectura,
   comercio,
   ahoraIso,
+  migueConectado = false,
 }: Props) {
   const { estado, enviando, propsDeFormulario, refDeMensaje } =
     useFormularioConEstado(cuponId ? guardarCupon : crearCupon);
@@ -97,6 +103,7 @@ export function FormularioCupon({
   }
 
   const cupo = Number.parseInt(valores.cupoTotal, 10);
+  const precio = Number.parseInt(valores.tucusPorCanje, 10);
   const limite = Number.parseInt(valores.limitePorUsuario, 10);
 
   return (
@@ -118,7 +125,7 @@ export function FormularioCupon({
 
         {!soloLectura && hayFijos && motivoDeBloqueo !== "codigos-vigentes" && (
           <Alerta tipo="info" titulo="Este cupón ya tiene canjes">
-            Por eso el título, el detalle y el sello quedan como están: quien
+            Por eso el título, el detalle, el sello y el precio quedan como están: quien
             ya lo obtuvo tiene que seguir encontrando lo mismo. Sí podés
             extender la vigencia, subir el cupo, cambiar las condiciones,
             pausarlo o finalizarlo.
@@ -129,7 +136,7 @@ export function FormularioCupon({
           <Alerta tipo="info" titulo="Hay vecinos con este cupón en la mano">
             Alguien lo pidió hace unos minutos y todavía puede mostrarlo en tu
             mostrador. Hasta que ese código se use o venza —duran 10 minutos—,
-            el título, el detalle y el sello quedan como están. Lo demás lo
+            el título, el detalle, el sello y el precio quedan como están. Lo demás lo
             podés cambiar ahora; para lo otro, recargá esta página en un rato.
           </Alerta>
         )}
@@ -261,6 +268,17 @@ export function FormularioCupon({
             />
           </Campo>
 
+          <PrecioDelCupon
+            valor={valores.tucusPorCanje}
+            alCambiar={(tucusPorCanje) =>
+              setValores((anteriores) => ({ ...anteriores, tucusPorCanje }))
+            }
+            errores={errores?.tucusPorCanje}
+            fijo={Boolean(soloLectura) || bloqueados.includes("tucusPorCanje")}
+            cupon={valores}
+            migueConectado={migueConectado}
+          />
+
           <Campo
             htmlFor="condiciones"
             etiqueta="Condiciones"
@@ -317,6 +335,7 @@ export function FormularioCupon({
               estado: "PUBLICADO",
               pausadoPorAdmin: false,
               canjesRealizados,
+              tucusPorCanje: Number.isFinite(precio) && precio > 0 ? precio : null,
             }}
           />
         </div>

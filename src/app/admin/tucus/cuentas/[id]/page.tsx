@@ -57,6 +57,8 @@ const PREFIJO: Record<MotivoDeTucus, string> = {
   VISITA: "Visita a",
   ANULACION_DE_VISITA: "El local anuló una visita en",
   REVERSION_MUNICIPAL: "La Municipalidad revirtió una carga en",
+  CANJE_DE_CUPON: "Canje de cupón en",
+  ANULACION_DE_CANJE: "El local anuló un canje y devolvió Tucus en",
 };
 
 /**
