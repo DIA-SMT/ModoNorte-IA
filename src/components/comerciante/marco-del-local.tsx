@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { BarraLateralDelLocal, PestaniasDelLocal } from "@/components/comerciante/app-del-mostrador";
 import { AlertaDeInstalacion, CapturaDeInstalacion } from "@/components/tucus/app/instalar-app";
 import { InicialDeLocal } from "@/components/tucus/billetera";
+import { CAPTURA_TEMPRANA_DE_INSTALACION } from "@/lib/instalacion";
 
 /*
   El marco de «Mi local», la app del comerciante: sin el encabezado ni el menú
@@ -41,6 +42,8 @@ export function MarcoDeMiLocal({
 }) {
   return (
     <div className="min-h-dvh bg-[#F3F5F9] lg:flex print:bg-white">
+      {/* Antes que nada: el aviso de «se puede instalar» puede llegar antes que la app. */}
+      <script dangerouslySetInnerHTML={{ __html: CAPTURA_TEMPRANA_DE_INSTALACION }} />
       <BarraLateralDelLocal
         local={comercio.nombre}
         inicial={<InicialDeLocal id={comercio.id} nombre={comercio.nombre} />}
