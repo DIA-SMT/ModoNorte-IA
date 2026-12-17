@@ -217,3 +217,39 @@ describe("la libreta con Tucus de cada local", () => {
     expect(textoDeVerificacion(resultado, 128)).toContain("local");
   });
 });
+
+describe("los renglones de un canje de cupón (v3)", () => {
+  const CANJE = "33333333-3333-4333-8333-333333333333";
+  const CON_CANJE = encadenar([
+    enLocal(1, CAFE, 150, 150),
+    enLocal(2, CAFE, -120, 30, { motivo: "CANJE_DE_CUPON", compraId: null, canjeId: CANJE }),
+    enLocal(3, CAFE, 120, 150, { motivo: "ANULACION_DE_CANJE", compraId: null, canjeId: CANJE }),
+  ]);
+
+  it("una libreta con un canje y su devolución verifica", () => {
+    expect(verificarLibreta(CON_CANJE, 150, CLAVE, new Map([[CAFE, 150]]))).toEqual({
+      ok: true,
+      renglones: 3,
+      suma: 150,
+    });
+  });
+
+  it("los renglones de antes no cambian su huella: sin canje sigue siendo v2", () => {
+    const sinCampo = enLocal(1, CAFE, 10, 10);
+    const conNulo = { ...sinCampo, canjeId: null };
+    expect(huellaDeRenglon(conNulo, HUELLA_INICIAL, CLAVE)).toBe(huellaDeRenglon(sinCampo, HUELLA_INICIAL, CLAVE));
+  });
+
+  it("borrarle el canje a mano a un renglón rompe su huella", () => {
+    const adulterada = CON_CANJE.map((r) => (r.numero === 2 ? { ...r, canjeId: null } : r));
+    const resultado = verificarLibreta(adulterada, 150, CLAVE);
+    expect(resultado).toMatchObject({ ok: false, problema: "huella", numero: 2 });
+  });
+
+  it("cambiar de qué canje es también la rompe", () => {
+    const adulterada = CON_CANJE.map((r) =>
+      r.numero === 2 ? { ...r, canjeId: "44444444-4444-4444-8444-444444444444" } : r,
+    );
+    expect(verificarLibreta(adulterada, 150, CLAVE)).toMatchObject({ ok: false, problema: "huella", numero: 2 });
+  });
+});

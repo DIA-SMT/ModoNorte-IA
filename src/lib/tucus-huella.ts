@@ -30,13 +30,16 @@ import type { MotivoDeTucus } from "@prisma/client";
  *
  *  · `v1`: los de cuando los Tucus eran del Mercado, sin local.
  *  · `v2`: los de ahora, que suman el local y la compra.
+ *  · `v3`: los de un canje de cupón pagado con Tucus, que suman el canje.
  *
- * Cuál se usa lo decide el renglón mismo: con local es `v2`. Ponerle a mano un
- * local nulo a un renglón `v2` no sirve para esconder nada: se lo verifica
- * como `v1`, con otro texto, y la huella no coincide.
+ * Cuál se usa lo decide el renglón mismo: sin local es `v1`, con canje es
+ * `v3` y si no `v2`. Ponerle a mano un local o un canje nulo a un renglón no
+ * sirve para esconder nada: se lo verifica con otra versión, que es otro
+ * texto, y la huella no coincide.
  */
 const V1 = "v1";
 const V2 = "v2";
+const V3 = "v3";
 
 /** La huella «anterior» del primer renglón de cada cuenta. */
 export const HUELLA_INICIAL = "";
@@ -51,6 +54,9 @@ export interface RenglonParaHuella {
   /** El local. Nulo sólo en los renglones `v1`. */
   comercioId: string | null;
   compraId: string | null;
+  /** El canje de cupón. Nulo salvo en los renglones `v3`. Opcional para que
+   *  los renglones de antes, que no lo tienen, se sigan pasando igual. */
+  canjeId?: string | null;
   /** El saldo en el local después del renglón. Nulo sólo en los `v1`. */
   saldoEnLocal: number | null;
   creadoEn: Date;
@@ -83,7 +89,7 @@ export function huellaDeRenglon(
           anterior,
         ]
       : [
-          V2,
+          renglon.canjeId ? V3 : V2,
           renglon.usuarioId,
           renglon.numero,
           renglon.comercioId,
@@ -91,6 +97,7 @@ export function huellaDeRenglon(
           renglon.motivo,
           renglon.visitaId ?? "-",
           renglon.compraId ?? "-",
+          ...(renglon.canjeId ? [renglon.canjeId] : []),
           renglon.saldoEnLocal ?? "-",
           renglon.creadoEn.toISOString(),
           renglon.disponibleDesde.toISOString(),

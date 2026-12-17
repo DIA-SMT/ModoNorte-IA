@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { SaldoALaVista } from "@/components/tucus/app/saldo-a-la-vista";
 import { TucusEnElCelular } from "@/components/tucus/app/tucus-en-el-celular";
 import {
+  CurvasMunicipales,
   FilaDeMovimiento,
   iniciales,
   Tarjeta,
@@ -64,7 +65,7 @@ const ACCESOS = [
     ),
   },
   {
-    href: "/mis-cupones",
+    href: "/mis-tucus/cupones",
     texto: "Cupones",
     icono: (
       <Trazo>
@@ -75,19 +76,22 @@ const ACCESOS = [
   },
 ] as const;
 
-/** Los atajos blancos que se deslizan de costado. */
+/**
+ * Los atajos blancos que se deslizan de costado. Todos abren pantallas de la
+ * app: quien está en su billetera no tiene por qué caer en el sitio.
+ */
 const ATAJOS = [
   {
-    href: "/beneficios",
+    href: "/mis-tucus/beneficios",
     texto: "Beneficios",
     detalle: "del Mercado",
     icono: <path d="M4 10h16v10H4zM3 6.5h18V10H3zM12 6.5V20M12 6.5C10.5 3 7 3.5 7.5 5.5c.4 1.2 2.8 1 4.5 1zm0 0c1.5-3.5 5-3 4.5-1-.4 1.2-2.8 1-4.5 1z" />,
   },
   {
-    href: "/locales",
-    texto: "Locales",
-    detalle: "del Mercado",
-    icono: <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />,
+    href: "/mis-tucus/cupones",
+    texto: "Mis cupones",
+    detalle: "para usar",
+    icono: <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4zM14 6v12" />,
   },
   {
     href: "/mis-tucus/perfil#como-funcionan",
@@ -96,9 +100,9 @@ const ATAJOS = [
     icono: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" />,
   },
   {
-    href: "/",
-    texto: "Mercado",
-    detalle: "del Norte",
+    href: "/mis-tucus/locales",
+    texto: "Mis locales",
+    detalle: "y sus Tucus",
     icono: <path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6M12 3v2" />,
   },
 ] as const;
@@ -124,9 +128,10 @@ export default async function InicioDeTucus() {
 
   return (
     <>
-      {/* El bloque de color de arriba, que en el celular se funde en el fondo
-          y en la computadora es una tarjeta. */}
-      <div className="relative bg-[linear-gradient(to_bottom,#145ACB_0,#145ACB_calc(100%-7rem),#F3F5F9_100%)] px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-28 text-white lg:rounded-[28px] lg:bg-none lg:bg-[#145ACB] lg:px-10 lg:pt-8 lg:pb-10">
+      {/* El bloque azul de arriba, que termina en las curvas celeste y
+          amarilla de la Municipalidad. En la computadora es una tarjeta. */}
+      <div className="relative overflow-hidden bg-[#145ACB] px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-20 text-white lg:rounded-[28px] lg:px-10 lg:pt-8 lg:pb-20">
+        <CurvasMunicipales />
         <div className="flex items-center gap-3">
           <Link
             href="/mis-tucus/perfil"
@@ -147,7 +152,7 @@ export default async function InicioDeTucus() {
               <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2.2 2.2 0 0 0 4 0" />
             </Trazo>
             {novedad && (
-              <span className="absolute top-2 right-2 size-2.5 rounded-full bg-[#FCD34D] ring-2 ring-[#145ACB]" />
+              <span className="absolute top-2 right-2 size-2.5 rounded-full bg-[#F5D90A] ring-2 ring-[#145ACB]" />
             )}
           </Link>
         </div>
@@ -168,7 +173,7 @@ export default async function InicioDeTucus() {
             href={novedad?.comercioId ? `/mis-tucus/local/${novedad.comercioId}` : "/mis-tucus/escanear"}
             className="mt-6 inline-flex max-w-full items-center gap-2 rounded-full bg-[#0D3F94] py-1.5 pr-4 pl-1.5 text-sm"
           >
-            <span className="rounded-full bg-[#DDF6EC] px-2.5 py-1 text-xs font-bold whitespace-nowrap text-[#087350]">
+            <span className="rounded-full bg-[#F5D90A] px-2.5 py-1 text-xs font-bold whitespace-nowrap text-[#102641]">
               {novedad ? `+${formatearTucus(novedad.cantidad)}` : "Sumá"}
             </span>
             <span className="truncate">
@@ -195,7 +200,7 @@ export default async function InicioDeTucus() {
         </div>
       </div>
 
-      <div className="relative -mt-20 space-y-7 lg:mt-8 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] xl:items-start xl:gap-8 xl:space-y-0">
+      <div className="relative -mt-3 space-y-7 lg:mt-8 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] xl:items-start xl:gap-8 xl:space-y-0">
         <div className="space-y-7">
         {/* Atajos blancos que se deslizan de costado (en la computadora, en fila). */}
         <ul className="flex snap-x gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">

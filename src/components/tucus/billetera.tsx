@@ -10,7 +10,49 @@ import type { RenglonDeLibreta } from "@/lib/tucus-datos";
   Las piezas de la app de Tucus, con el lenguaje de las billeteras virtuales:
   arriba un bloque de color con el saldo, tarjetas blancas de radio grande y
   cada local con su propio color, como una tarjeta de puntos.
+
+  El amarillo de la Municipalidad (#F5D90A, el `acento-400` del sitio) va
+  en poco y en lo que importa: el botón de escanear, la «hoja» delante de los
+  títulos y las curvas del bloque azul, como en los portales municipales.
 */
+
+/** El amarillo municipal y el texto que va encima (contraste 12:1). */
+export const AMARILLO = "#F5D90A";
+
+/**
+ * La «hoja» amarilla: un pétalo inclinado que va delante de los títulos. Es la
+ * firma de los portales de la Municipalidad.
+ */
+export function Hoja({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "inline-block h-3.5 w-2.5 shrink-0 -skew-x-12 rounded-[0.7rem_0.15rem_0.7rem_0.15rem] bg-[#F5D90A]",
+        className,
+      )}
+    />
+  );
+}
+
+/**
+ * Las curvas de abajo de un bloque azul, celeste y amarilla. Van adentro de un
+ * contenedor `relative`; el color de la última es el del fondo de la página.
+ */
+export function CurvasMunicipales({ fondo = "#F3F5F9", className }: { fondo?: string; className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 400 48"
+      preserveAspectRatio="none"
+      className={cn("pointer-events-none absolute inset-x-0 bottom-0 h-10 w-full", className)}
+    >
+      <path d="M0 22C90 2 190 4 270 16s100 14 130 4v28H0z" fill="#2EB1FF" />
+      <path d="M0 30C100 12 200 14 280 26s90 12 120 4v18H0z" fill="#F5D90A" />
+      <path d="M0 38C110 22 210 24 290 34s80 10 110 4v10H0z" fill={fondo} />
+    </svg>
+  );
+}
 
 const NUMERO = new Intl.NumberFormat("es-AR");
 
@@ -113,37 +155,43 @@ export function FilaDeMovimiento({
   const positivo = movimiento.cantidad > 0;
   const que = textoDelMovimiento(movimiento.motivo, movimiento.local, movimiento.importeCentavos);
   return (
-    <li className="flex items-center gap-3 py-3.5">
-      {conLocal && movimiento.comercioId && movimiento.local ? (
-        <InicialDeLocal id={movimiento.comercioId} nombre={movimiento.local} />
-      ) : (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "grid size-11 shrink-0 place-items-center rounded-full text-lg font-bold",
-            positivo ? "bg-[#EAF7F3] text-[#087350]" : "bg-rose-50 text-rose-700",
-          )}
-        >
-          {positivo ? "+" : "−"}
-        </span>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-[#102641]">
-          {conLocal && movimiento.local ? movimiento.local : que}
-        </p>
-        <p className="text-sm leading-snug text-slate-500">
-          {conLocal && movimiento.local && `${que} · `}
-          {fechaYHora(movimiento.creadoEn, ahora)}
-        </p>
-      </div>
-      <div className="shrink-0 text-right">
-        <p className={cn("font-bold tabular-nums", positivo ? "text-[#087350]" : "text-rose-700")}>
-          {conSigno(movimiento.cantidad)}
-        </p>
-        {movimiento.saldoEnLocal !== null && (
-          <p className="text-xs text-slate-500 tabular-nums">Quedan {NUMERO.format(movimiento.saldoEnLocal)}</p>
+    <li>
+      <Link
+        href={`/mis-tucus/movimientos/${movimiento.id}`}
+        className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-3.5 transition-colors hover:bg-slate-50 active:bg-slate-100"
+      >
+        {conLocal && movimiento.comercioId && movimiento.local ? (
+          <InicialDeLocal id={movimiento.comercioId} nombre={movimiento.local} />
+        ) : (
+          <span
+            aria-hidden="true"
+            className={cn(
+              "grid size-11 shrink-0 place-items-center rounded-full text-lg font-bold",
+              positivo ? "bg-[#EAF7F3] text-[#087350]" : "bg-rose-50 text-rose-700",
+            )}
+          >
+            {positivo ? "+" : "−"}
+          </span>
         )}
-      </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold text-[#102641]">
+            {conLocal && movimiento.local ? movimiento.local : que}
+          </p>
+          <p className="text-sm leading-snug text-slate-500">
+            {conLocal && movimiento.local && `${que} · `}
+            {fechaYHora(movimiento.creadoEn, ahora)}
+          </p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className={cn("font-bold tabular-nums", positivo ? "text-[#087350]" : "text-rose-700")}>
+            {conSigno(movimiento.cantidad)}
+          </p>
+          {movimiento.saldoEnLocal !== null && (
+            <p className="text-xs text-slate-500 tabular-nums">Quedan {NUMERO.format(movimiento.saldoEnLocal)}</p>
+          )}
+        </div>
+        <span aria-hidden="true" className="-mr-1 shrink-0 text-slate-300">›</span>
+      </Link>
     </li>
   );
 }
@@ -163,7 +211,10 @@ export function TituloDeBloque({
 }) {
   return (
     <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
-      <h2 className="text-lg font-bold text-[#102641]">{children}</h2>
+      <h2 className="flex items-center gap-2 text-lg font-bold text-[#102641]">
+        <Hoja />
+        {children}
+      </h2>
       {enlace && (
         <Link href={enlace.href} className="text-sm font-semibold text-[#145ACB]">
           {enlace.texto} →

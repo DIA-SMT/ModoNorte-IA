@@ -163,6 +163,7 @@ export async function guardarCupon(
         titulo: true,
         detalle: true,
         sello: true,
+        tucusPorCanje: true,
         estado: true,
         pausadoPorAdmin: true,
         canjesRealizados: true,
@@ -183,7 +184,12 @@ export async function guardarCupon(
       codigosVigentes: cupon._count.canjes,
     });
     const campos = camposDeTexto(datos, CAMPOS_DE_CUPON);
-    for (const fijo of fijos) campos[fijo] = cupon[fijo];
+    for (const fijo of fijos) {
+      campos[fijo] =
+        fijo === "tucusPorCanje"
+          ? (cupon.tucusPorCanje?.toString() ?? "")
+          : cupon[fijo];
+    }
 
     const validacion = cuponSchema.safeParse(campos);
     if (!validacion.success) return estadoDesdeZod(validacion.error);

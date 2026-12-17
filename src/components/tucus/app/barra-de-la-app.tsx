@@ -52,7 +52,8 @@ const SECCIONES = [
   {
     href: "/mis-tucus",
     texto: "Inicio",
-    activa: (ruta: string) => ruta === "/mis-tucus",
+    activa: (ruta: string) =>
+      ruta === "/mis-tucus" || ruta.startsWith("/mis-tucus/beneficios") || ruta.startsWith("/mis-tucus/cupones"),
     icono: (
       <Icono>
         <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
@@ -75,7 +76,7 @@ const SECCIONES = [
   {
     href: "/mis-tucus/actividad",
     texto: "Actividad",
-    activa: (ruta: string) => ruta.startsWith("/mis-tucus/actividad"),
+    activa: (ruta: string) => ruta.startsWith("/mis-tucus/actividad") || ruta.startsWith("/mis-tucus/movimientos"),
     icono: (
       <Icono>
         <rect x="5" y="3.5" width="14" height="17" rx="2" />
@@ -112,7 +113,7 @@ export function BarraDeLaApp() {
               <Link
                 href="/mis-tucus/escanear"
                 aria-label="Escanear el QR de una caja"
-                className="grid size-[60px] place-items-center rounded-full border-4 border-white bg-[#145ACB] text-white shadow-[0_10px_24px_-8px_rgb(20_90_203/0.8)] transition-transform active:scale-95"
+                className="grid size-[60px] place-items-center rounded-full border-4 border-white bg-[#F5D90A] text-[#102641] shadow-[0_10px_24px_-8px_rgb(192_149_3/0.9)] transition-transform active:scale-95"
               >
                 <IconoEscanear className="size-7" />
               </Link>
@@ -158,7 +159,7 @@ export function BarraLateral() {
       <Link
         href="/mis-tucus/escanear"
         aria-current={escaneando ? "page" : undefined}
-        className="mt-8 flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#145ACB] font-semibold text-white transition-colors hover:bg-[#0F47A6]"
+        className="mt-8 flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#F5D90A] font-semibold text-[#102641] transition-colors hover:bg-[#E6CB06]"
       >
         <IconoEscanear className="size-5" />
         Escanear

@@ -6,6 +6,7 @@ import { esCodigo, generarCodigo, nombreDePila } from "@/lib/canjes";
 import { prisma } from "@/lib/db";
 import { esCorreoDeDemo } from "@/lib/demo-cuentas";
 import { esUuid } from "@/lib/filtros-publicos";
+import type { DatosDelLocalParaMigue } from "@/lib/migue";
 import { claveDeLibreta, HUELLA_INICIAL, huellaDeRenglon } from "@/lib/tucus-huella";
 import {
   diaEnTucuman,
@@ -121,6 +122,7 @@ async function anotarMovimiento(
     motivo,
     visitaId = null,
     compraId = null,
+    canjeId = null,
     ahora,
     sinNegativo = false,
   }: {
@@ -130,6 +132,7 @@ async function anotarMovimiento(
     motivo: MotivoDeTucus;
     visitaId?: string | null;
     compraId?: string | null;
+    canjeId?: string | null;
     ahora: Date;
     sinNegativo?: boolean;
   },
@@ -154,6 +157,7 @@ async function anotarMovimiento(
     motivo,
     visitaId,
     compraId,
+    canjeId,
     saldoEnLocal: despues,
     creadoEn: ahora,
     disponibleDesde: ahora,
@@ -179,6 +183,63 @@ async function anotarMovimiento(
     select: { saldo: true },
   });
   return { antes, despues };
+}
+
+// --------------------------------------------------------------------------
+// Cupones pagados con Tucus
+// --------------------------------------------------------------------------
+
+/**
+ * Cobra un cupón con precio: descuenta los Tucus del saldo del vecino en el
+ * local. Lo llama `registrarConfirmacion` adentro de su transacción, después de
+ * marcar el canje y contar el cupo: si el saldo no alcanza lanza
+ * `SaldoInsuficiente` y se deshace la confirmación entera.
+ */
+export async function cobrarCanje(
+  tx: Cliente,
+  datos: { usuarioId: string; comercioId: string; canjeId: string; tucus: number; ahora: Date },
+): Promise<void> {
+  if (!Number.isInteger(datos.tucus) || datos.tucus <= 0) throw new Error("Precio inválido.");
+  await anotarMovimiento(tx, {
+    usuarioId: datos.usuarioId,
+    comercioId: datos.comercioId,
+    cantidad: -datos.tucus,
+    motivo: "CANJE_DE_CUPON",
+    canjeId: datos.canjeId,
+    ahora: datos.ahora,
+    sinNegativo: true,
+  });
+}
+
+/**
+ * Devuelve lo que se cobró por un canje que el local anuló. Lee el renglón del
+ * cobro —no el precio del cupón, que pudo cambiar— y no hace nada si el canje
+ * era de regalo o si ya se devolvió.
+ */
+export async function devolverCanje(
+  tx: Cliente,
+  datos: { canjeId: string; ahora: Date },
+): Promise<void> {
+  const renglones = await tx.movimientoDeTucus.findMany({
+    where: { canjeId: datos.canjeId },
+    select: { usuarioId: true, comercioId: true, cantidad: true, motivo: true },
+  });
+  const cobro = renglones.find((renglon) => renglon.motivo === "CANJE_DE_CUPON");
+  const yaDevuelto = renglones.some((renglon) => renglon.motivo === "ANULACION_DE_CANJE");
+  if (!cobro || yaDevuelto || cobro.comercioId === null) return;
+  await anotarMovimiento(tx, {
+    usuarioId: cobro.usuarioId,
+    comercioId: cobro.comercioId,
+    cantidad: -cobro.cantidad,
+    motivo: "ANULACION_DE_CANJE",
+    canjeId: datos.canjeId,
+    ahora: datos.ahora,
+  });
+}
+
+/** El saldo de una cuenta en un local, para mostrar o decidir fuera de una transacción. */
+export async function saldoDelVecinoEnLocal(usuarioId: string, comercioId: string): Promise<number> {
+  return saldoEnLocal(prisma, usuarioId, comercioId);
 }
 
 // --------------------------------------------------------------------------
@@ -492,6 +553,99 @@ export async function marcarMovimientosVistos(usuarioId: string, numero: number)
     where: { id: usuarioId, ultimoMovimientoVisto: { lt: numero } },
     data: { ultimoMovimientoVisto: numero },
   });
+}
+
+export interface DetalleDeMovimiento extends RenglonDeLibreta {
+  /** El local, con su color e id para volver a su tarjeta. */
+  comercio: { id: string; nombre: string } | null;
+  /** La compra que lo originó, si fue una compra o su anulación. */
+  compra: {
+    importeCentavos: number;
+    tucus: number;
+    centavosPorTucu: number;
+    numeroDeTicket: string | null;
+    anuladaEn: Date | null;
+  } | null;
+  /** La visita que lo originó, si fue una visita o su anulación. */
+  visita: { tucus: number; anuladaEn: Date | null } | null;
+  /** El cupón, si fue un canje pagado con Tucus o su devolución. */
+  cupon: { id: string; titulo: string; sello: string } | null;
+  /**
+   * El otro renglón del mismo hecho: en una carga, su anulación (si la hubo);
+   * en una anulación o reversión, la carga que deshizo. Para ir de uno al otro.
+   */
+  relacionado: { id: string; motivo: MotivoDeTucus; creadoEn: Date } | null;
+}
+
+/**
+ * Un renglón de la libreta de una cuenta, con todo lo que hace falta para su
+ * comprobante. `null` si el id no tiene forma de UUID, no existe o es de otra
+ * cuenta: desde afuera las tres cosas se ven igual.
+ */
+export async function movimientoDelUsuario(
+  usuarioId: string,
+  movimientoId: string,
+): Promise<DetalleDeMovimiento | null> {
+  if (!esUuid(movimientoId)) return null;
+  const fila = await prisma.movimientoDeTucus.findFirst({
+    where: { id: movimientoId.toLowerCase(), usuarioId },
+    select: {
+      ...RENGLON,
+      compraId: true,
+      visitaId: true,
+      canjeId: true,
+      canje: { select: { cupon: { select: { id: true, titulo: true, sello: true } } } },
+      comercio: { select: { id: true, nombre: true } },
+      compra: {
+        select: {
+          importeCentavos: true,
+          tucus: true,
+          centavosPorTucu: true,
+          numeroDeTicket: true,
+          anuladaEn: true,
+        },
+      },
+      visita: { select: { tucus: true, anuladaEn: true } },
+    },
+  });
+  if (!fila) return null;
+
+  const { compraId, visitaId, canjeId, canje, comercio, compra, visita, ...resto } = fila;
+  const relacionado =
+    compraId || visitaId || canjeId
+      ? await prisma.movimientoDeTucus.findFirst({
+          where: {
+            usuarioId,
+            id: { not: fila.id },
+            ...(compraId ? { compraId } : visitaId ? { visitaId } : { canjeId }),
+          },
+          orderBy: { numero: "asc" },
+          select: { id: true, motivo: true, creadoEn: true },
+        })
+      : null;
+
+  return {
+    ...resto,
+    local: comercio?.nombre ?? null,
+    importeCentavos: compra?.importeCentavos ?? null,
+    comercio,
+    compra,
+    visita,
+    cupon: canje?.cupon ?? null,
+    relacionado,
+  };
+}
+
+/**
+ * El id de un local aprobado a partir de su slug, para llevar de un cupón a la
+ * tarjeta del local en la app (que va por id). `null` si no hay uno aprobado.
+ */
+export async function idDeLocalAprobado(slug: string): Promise<string | null> {
+  const comercio = await prisma.comercio.findFirst({
+    where: { slug, estado: "APROBADO" },
+    select: { id: true },
+  });
+  return comercio?.id ?? null;
 }
 
 /** Los Tucus de una cuenta en un local: saldo, regla y movimientos. `null` si el local no existe. */
@@ -1411,4 +1565,50 @@ export async function cambiarBloqueoDeVisitas({
     });
     return { ok: true } as const;
   }, OPCIONES_DE_TRANSACCION);
+}
+
+// --------------------------------------------------------------------------
+// Para Migue
+// --------------------------------------------------------------------------
+
+/**
+ * Lo que Migue sabe de un local para sugerir un precio: cuántos clientes
+ * tienen Tucus, el saldo del medio y cuánto se carga por compra en el último
+ * mes. Sólo números agregados: ni nombres ni saldos de nadie en particular.
+ */
+export async function datosDelLocalParaMigue(
+  comercioId: string,
+  ahora: Date,
+): Promise<DatosDelLocalParaMigue> {
+  const desde = new Date(ahora.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const [mediana, compras] = await Promise.all([
+    prisma.$queryRaw<{ clientes: bigint; mediana: number | null }[]>`
+      SELECT COUNT(*) AS "clientes",
+             percentile_disc(0.5) WITHIN GROUP (ORDER BY "saldo") AS "mediana"
+      FROM "saldos_de_tucus"
+      WHERE "comercioId" = ${comercioId}::uuid AND "saldo" > 0`,
+    prisma.compraConTucus.aggregate({
+      where: { comercioId, anuladaEn: null, creadoEn: { gte: desde } },
+      _count: { _all: true },
+      _avg: { tucus: true },
+    }),
+  ]);
+  const fila = mediana[0];
+  return {
+    clientesConTucus: Number(fila?.clientes ?? 0),
+    // Con menos de tres clientes, la mediana sería el saldo de alguien.
+    saldoMediano: Number(fila?.clientes ?? 0) >= 3 ? (fila?.mediana ?? null) : null,
+    comprasDelMes: compras._count._all,
+    tucusPorCompraPromedio:
+      compras._avg.tucus === null ? null : Math.round(compras._avg.tucus),
+  };
+}
+
+/** Los saldos de una cuenta por local, para decir qué cupones le alcanzan. */
+export async function saldosPorLocal(usuarioId: string): Promise<Map<string, number>> {
+  const filas = await prisma.saldoDeTucus.findMany({
+    where: { usuarioId },
+    select: { comercioId: true, saldo: true },
+  });
+  return new Map(filas.map((fila) => [fila.comercioId, fila.saldo]));
 }

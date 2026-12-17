@@ -5,6 +5,7 @@ import { FormularioCupon } from "@/components/comerciante/formulario-cupon";
 import { Alerta } from "@/components/ui/alerta";
 import { IconoFlechaIzquierda } from "@/components/ui/iconos";
 import { vigenciaPorDefecto } from "@/lib/fechas";
+import { migueEstaConectado } from "@/lib/migue-ia";
 import { contextoDelPanel } from "@/lib/panel";
 
 export const metadata: Metadata = { title: "Nuevo cupón" };
@@ -63,7 +64,9 @@ export default async function NuevoCupon() {
           diasYHorarios: "",
           cupoTotal: "",
           limitePorUsuario: "1",
+          tucusPorCanje: "",
         }}
+        migueConectado={migueEstaConectado()}
       />
     </div>
   );

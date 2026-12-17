@@ -73,15 +73,22 @@ export function TarjetaCupon({
       </h3>
       <p className="mt-3 leading-relaxed text-slate-600">{cupon.detalle}</p>
 
-      {quedan !== null && (
-        <p className="mt-4">
-          <span className="inline-flex items-center gap-2 rounded-full bg-acento-100 px-3 py-1 text-xs font-semibold text-tinta-900">
-            <span
-              aria-hidden="true"
-              className="size-1.5 rounded-full bg-acento-700"
-            />
-            {quedan === 1 ? "Queda 1" : `Quedan ${quedan}`}
-          </span>
+      {(quedan !== null || cupon.tucusPorCanje) && (
+        <p className="mt-4 flex flex-wrap gap-2">
+          {cupon.tucusPorCanje && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-municipal-50 px-3 py-1 text-xs font-semibold text-municipal-800">
+              Se canjea con {cupon.tucusPorCanje.toLocaleString("es-AR")} Tucus
+            </span>
+          )}
+          {quedan !== null && (
+            <span className="inline-flex items-center gap-2 rounded-full bg-acento-100 px-3 py-1 text-xs font-semibold text-tinta-900">
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-acento-700"
+              />
+              {quedan === 1 ? "Queda 1" : `Quedan ${quedan}`}
+            </span>
+          )}
         </p>
       )}
 

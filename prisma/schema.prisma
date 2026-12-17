@@ -129,6 +129,13 @@ enum MotivoDeTucus {
   /// El local deshizo una compra que había cargado (dentro de las 24 h).
   /// Cantidad negativa; lleva el mismo `compraId`.
   ANULACION_DE_COMPRA
+  /// Tucus gastados en un cupón con precio, al confirmarse el canje en el
+  /// mostrador. Cantidad negativa; lleva `canjeId`. Nunca deja el saldo del
+  /// local en negativo.
+  CANJE_DE_CUPON
+  /// El local anuló un canje que se había pagado con Tucus: se devuelven.
+  /// Cantidad positiva; lleva el mismo `canjeId`.
+  ANULACION_DE_CANJE
 }
 
 /// Lo que el personal municipal hace desde `/admin` y queda en
@@ -425,6 +432,11 @@ model Cupon {
   /// Cuántas veces lo puede canjear una misma persona.
   limitePorUsuario Int  @default(1)
 
+  /// Cuántos Tucus del local cuesta. Nulo = es un regalo: no cuesta nada y
+  /// lo ve todo el mundo. Con precio, sólo lo ven en la billetera los que ya
+  /// son clientes del local, y se paga al confirmarse el canje.
+  tucusPorCanje Int?
+
   estado          EstadoCupon @default(BORRADOR)
   /// `true` si la pausa la puso la Municipalidad. El comerciante no puede
   /// levantar una pausa que no es suya; sin este dato las dos se confunden.
@@ -480,6 +492,12 @@ model Canje {
   /// El comerciante que lo confirmó en el mostrador.
   canjeadoPorId String?     @db.Uuid
   canjeadoPor   Usuario?    @relation("CanjesConfirmados", fields: [canjeadoPorId], references: [id], onDelete: SetNull)
+
+  /// El precio en Tucus del cupón cuando se pidió el código: lo que se cobra
+  /// al confirmar. Nulo en los cupones de regalo.
+  tucusPorCanje Int?
+  /// El renglón que lo cobró y, si se anuló, el que lo devolvió.
+  movimientos   MovimientoDeTucus[]
 
   /// Cuándo se anuló, si se anuló. `actualizadoEn` no sirve para esto: cambia
   /// con cualquier escritura posterior sobre la fila.
@@ -614,6 +632,10 @@ model MovimientoDeTucus {
   visitaId String? @db.Uuid
   visita   Visita? @relation(fields: [visitaId], references: [id], onDelete: SetNull)
 
+  /// El canje de cupón, en CANJE_DE_CUPON y ANULACION_DE_CANJE.
+  canjeId String? @db.Uuid
+  canje   Canje?  @relation(fields: [canjeId], references: [id], onDelete: SetNull)
+
   /// Desde cuándo se pueden usar. Hoy, desde que se cargan: como los Tucus de
   /// un local sólo sirven en ese local, ya no hace falta la espera de 48 horas
   /// que tenían las visitas cuando eran del Mercado.
@@ -626,6 +648,7 @@ model MovimientoDeTucus {
   /// Para la libreta de una cuenta en un local.
   @@index([usuarioId, comercioId])
   @@index([comercioId])
+  @@index([canjeId])
   @@map("movimientos_de_tucus")
 }
 

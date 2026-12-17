@@ -82,10 +82,14 @@ const CUPON_PUBLICO = {
   estado: true,
   pausadoPorAdmin: true,
   canjesRealizados: true,
+  tucusPorCanje: true,
 } satisfies Prisma.CuponSelect;
 
 const CUPON_CON_COMERCIO = {
   ...CUPON_PUBLICO,
+  // Para cruzarlo con los saldos de la billetera. No es un secreto: la app
+  // ya lleva a cada local por su id.
+  comercioId: true,
   comercio: { select: COMERCIO_EN_TARJETA },
 } satisfies Prisma.CuponSelect;
 
@@ -145,6 +149,22 @@ export function filtroALaVista(ahora: Date): Prisma.CuponWhereInput {
   };
 }
 
+/**
+ * Qué cupones con precio en Tucus puede ver alguien. Los de regalo los ve
+ * todo el mundo; los que se pagan con Tucus, sólo quien ya tiene Tucus de ese
+ * local —es su premio por ser cliente—. Sin cuenta (el sitio público), sólo
+ * los de regalo.
+ */
+export function filtroDePrecio(usuarioId: string | null): Prisma.CuponWhereInput {
+  if (!usuarioId) return { tucusPorCanje: null };
+  return {
+    OR: [
+      { tucusPorCanje: null },
+      { comercio: { saldosDeTucus: { some: { usuarioId } } } },
+    ],
+  };
+}
+
 /** `contains` sin distinguir mayúsculas. Sí distingue tildes: «cafe» no
  *  encuentra «café». Arreglarlo pide la extensión `unaccent` de PostgreSQL. */
 function contiene(texto: string) {
@@ -178,15 +198,19 @@ export async function listarCuponesALaVista({
   q = "",
   pagina = 1,
   ahora = new Date(),
+  usuarioId = null,
 }: {
   rubro?: Rubro;
   q?: string;
   pagina?: number;
   ahora?: Date;
+  /** Quién mira, en la billetera: suma los cupones con Tucus de sus locales. */
+  usuarioId?: string | null;
 } = {}): Promise<ListadoDeCupones> {
   const donde: Prisma.CuponWhereInput = {
     AND: [
       filtroALaVista(ahora),
+      filtroDePrecio(usuarioId),
       { comercio: { estado: "APROBADO", ...(rubro ? { rubro } : {}) } },
       q
         ? {
@@ -338,7 +362,9 @@ export const obtenerComercioPublico = cache(
       select: {
         ...COMERCIO_EN_FICHA,
         cupones: {
-          where: filtroALaVista(new Date()),
+          // En el sitio, sólo los de regalo: los que cuestan Tucus se ven en
+          // la billetera de los clientes del local.
+          where: { ...filtroALaVista(new Date()), tucusPorCanje: null },
           select: CUPON_PUBLICO,
           orderBy: [{ creadoEn: "desc" }, { id: "asc" }],
           take: MAXIMO_DE_CUPONES_POR_LOCAL,
@@ -363,4 +389,27 @@ export function hayDatosDeEjemplo(
   comercios: ReadonlyArray<{ esEjemplo: boolean }>,
 ): boolean {
   return comercios.some((comercio) => comercio.esEjemplo);
+}
+
+/**
+ * Los cupones con precio en Tucus de un local, a la vista, si esa cuenta ya es
+ * cliente del local (tiene Tucus de ahí). Para la billetera: en el sitio no
+ * aparecen.
+ */
+export async function cuponesConTucusDelLocal(
+  comercioId: string,
+  usuarioId: string,
+  ahora: Date = new Date(),
+): Promise<CuponPublico[]> {
+  return prisma.cupon.findMany({
+    where: {
+      ...filtroALaVista(ahora),
+      comercioId,
+      tucusPorCanje: { not: null },
+      comercio: { estado: "APROBADO", saldosDeTucus: { some: { usuarioId } } },
+    },
+    select: CUPON_PUBLICO,
+    orderBy: [{ tucusPorCanje: "asc" }, { id: "asc" }],
+    take: MAXIMO_DE_CUPONES_POR_LOCAL,
+  });
 }

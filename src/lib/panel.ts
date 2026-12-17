@@ -114,6 +114,7 @@ const CUPON_DEL_PANEL = {
   diasYHorarios: true,
   cupoTotal: true,
   limitePorUsuario: true,
+  tucusPorCanje: true,
   estado: true,
   pausadoPorAdmin: true,
   motivoPausa: true,
