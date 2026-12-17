@@ -9,8 +9,8 @@ import {
 import { FormularioCupon } from "@/components/comerciante/formulario-cupon";
 import { visibilidadDelCupon } from "@/components/comerciante/visibilidad";
 import { Alerta } from "@/components/ui/alerta";
+import { EncabezadoDePantalla, Tarjeta } from "@/components/tucus/billetera";
 import { Badge } from "@/components/ui/badge";
-import { IconoFlechaIzquierda } from "@/components/ui/iconos";
 import {
   camposBloqueados,
   motivoDeBloqueo,
@@ -121,21 +121,17 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
     canjesRealizados: cupon.canjesRealizados,
     codigosEmitidos: cupon._count.canjes,
   });
+  // Los de Tucus no tienen página en el sitio: viven en la billetera.
   const tienePaginaPublica =
+    cupon.tucusPorCanje === null &&
     comercio.estado === "APROBADO" &&
     (cupon.estado === "PUBLICADO" || cupon.estado === "PAUSADO");
 
   return (
-    <div className="space-y-6">
-      <Link
-        href="/negocios/panel/cupones"
-        className="inline-flex items-center gap-2 rounded-full text-sm font-medium text-slate-600 transition-colors duration-300 hover:text-tinta-900"
-      >
-        <IconoFlechaIzquierda className="size-4" />
-        Todos los cupones
-      </Link>
-
-      <div>
+    <>
+    <EncabezadoDePantalla titulo="Cupón" volverA="/negocios/panel/cupones" />
+    <div className="space-y-5 px-5 lg:px-0">
+      <div className="px-1">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tono={TONO_ESTADO_CUPON[cupon.estado]} conPunto>
             {ESTADOS_CUPON[cupon.estado]}
@@ -144,7 +140,7 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
             <Badge tono="rojo">Pausado por la Municipalidad</Badge>
           )}
         </div>
-        <h1 className="titulo mt-4 text-3xl break-words text-tinta-900 sm:text-4xl">
+        <h1 className="mt-3 text-2xl leading-tight font-bold break-words text-[#102641] lg:text-3xl">
           {cupon.titulo}
         </h1>
       </div>
@@ -172,23 +168,18 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
         </Alerta>
       )}
 
-      <section
-        aria-labelledby="titulo-publicacion"
-        className="rounded-3xl border border-tinta-900/10 bg-white p-5 sm:p-8"
-      >
-        <h2 id="titulo-publicacion" className="volanta text-slate-500">
-          Publicación
-        </h2>
+      <Tarjeta>
+        <h2 className="text-lg font-bold text-[#102641]">Publicación</h2>
 
         <dl className="mt-5 grid gap-x-10 gap-y-5 sm:grid-cols-[1.6fr_1fr]">
           <div>
             <dt className="text-sm text-slate-500">Qué ve hoy el público</dt>
-            <dd className="mt-1 leading-relaxed font-medium text-tinta-900">
+            <dd className="mt-1 leading-relaxed font-medium text-[#102641]">
               {visibilidad.largo}{" "}
               {tienePaginaPublica && (
                 <Link
                   href={`/beneficios/${cupon.id}`}
-                  className="font-medium whitespace-nowrap text-municipal-600 underline decoration-municipal-600/30 underline-offset-4 hover:text-municipal-700"
+                  className="font-semibold whitespace-nowrap text-[#145ACB]"
                 >
                   Ver la página pública
                 </Link>
@@ -197,7 +188,7 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
           </div>
           <div>
             <dt className="text-sm text-slate-500">Canjes realizados</dt>
-            <dd className="titulo mt-1 text-4xl text-tinta-900 tabular-nums">
+            <dd className="mt-1 text-4xl font-bold text-[#102641] tabular-nums">
               {cupon.canjesRealizados}
               <span className="ml-2 font-sans text-base font-normal tracking-normal text-slate-500">
                 {cupon.cupoTotal === null
@@ -208,7 +199,7 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
           </div>
         </dl>
 
-        <div className="mt-7 border-t border-dashed border-tinta-900/15 pt-6">
+        <div className="mt-6 border-t border-slate-100 pt-5">
           <AccionesDelCupon
             cuponId={cupon.id}
             acciones={accionesPara(cupon, comercio.estado)}
@@ -227,9 +218,9 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
             </p>
           )}
         </div>
-      </section>
+      </Tarjeta>
 
-      <h2 className="titulo pt-4 text-2xl text-tinta-900">
+      <h2 className="px-1 pt-2 text-lg font-bold text-[#102641]">
         {editable.ok ? "Datos del cupón" : "Datos del cupón (sólo lectura)"}
       </h2>
 
@@ -268,5 +259,6 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
         migueConectado={migueEstaConectado()}
       />
     </div>
+    </>
   );
 }

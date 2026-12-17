@@ -6,6 +6,7 @@ import { cambiarQrDeCaja } from "@/actions/tucus";
 import { BotonImprimir } from "@/components/admin/boton-imprimir";
 import { AlTope } from "@/components/canje/al-tope";
 import { CodigoQr } from "@/components/canje/codigo-qr";
+import { EncabezadoDePantalla, Tarjeta } from "@/components/tucus/billetera";
 import { FormularioDeRegla } from "@/components/tucus/formulario-de-regla";
 import { Alerta, type TipoAlerta } from "@/components/ui/alerta";
 import { BotonConfirmar } from "@/components/ui/boton-confirmar";
@@ -16,7 +17,7 @@ import { contextoDelPanel } from "@/lib/panel";
 import { formatearTucus, textoDeRegla, textoDeVisita } from "@/lib/tucus";
 import { codigoDeCajaDelComercio, historialDeReglas, reglaVigente } from "@/lib/tucus-datos";
 
-export const metadata: Metadata = { title: "Regla y QR de los Tucus" };
+export const metadata: Metadata = { title: "Regla y cartel QR" };
 
 type Parametros = Record<string, string | string[] | undefined>;
 
@@ -105,36 +106,26 @@ export default async function TucusDelLocal({
   const aviso = Object.hasOwn(AVISOS, clave) ? AVISOS[clave] : undefined;
 
   return (
-    <div className="space-y-8">
-      <div className="space-y-6 print:hidden">
+    <>
+      <EncabezadoDePantalla titulo="Regla y cartel QR" volverA="/negocios/panel" />
+      <div className="space-y-5 px-5 lg:px-0 print:p-0">
+      <div className="space-y-5 print:hidden">
         {aviso && <AlTope clave={clave} />}
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="titulo text-3xl text-tinta-900 sm:text-4xl">Regla y QR</h1>
-            <p className="mt-3 max-w-2xl leading-relaxed text-slate-600">
-              Los Tucus de tu local son puntos para tus clientes: los juntan
-              comprando y visitándote, y sólo sirven acá. No son dinero ni se
-              pasan a otro local.
-            </p>
-          </div>
-          <Link
-            href="/negocios/panel/caja"
-            className="text-sm font-semibold text-municipal-700 hover:text-municipal-800"
-          >
-            Ir a la caja →
-          </Link>
-        </div>
+        <p className="px-1 text-sm leading-relaxed text-slate-600">
+          Los Tucus de tu local son puntos para tus clientes: los juntan comprando y visitándote, y
+          sólo sirven acá. No son dinero ni se pasan a otro local.
+        </p>
 
         {aviso && (
-          <Alerta tipo={aviso.tipo} className="rounded-2xl">
+          <Alerta tipo={aviso.tipo} className="rounded-[18px]">
             {aviso.texto}
           </Alerta>
         )}
 
-        <section className="rounded-3xl border border-tinta-900/10 bg-white p-5 sm:p-7">
-          <h2 className="titulo text-2xl text-tinta-900">La regla del local</h2>
-          <p className="mt-1 text-slate-600">
-            Hoy: <strong className="text-tinta-900">{textoDeRegla(regla)}</strong> ·{" "}
+        <Tarjeta>
+          <h2 className="text-lg font-bold text-[#102641]">La regla del local</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Hoy: <strong className="text-[#102641]">{textoDeRegla(regla)}</strong> ·{" "}
             {textoDeVisita(regla)}
             {regla.id === null && " (la regla inicial: todavía no la cambiaste)"}.
           </p>
@@ -161,13 +152,13 @@ export default async function TucusDelLocal({
               </ul>
             </details>
           )}
-        </section>
+        </Tarjeta>
 
-        <section className="rounded-3xl border border-tinta-900/10 bg-white p-5 sm:p-7">
+        <Tarjeta>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <h2 className="titulo text-2xl text-tinta-900">El QR de la caja</h2>
-              <p className="mt-1 max-w-2xl text-slate-600">
+              <h2 className="text-lg font-bold text-[#102641]">El cartel del QR</h2>
+              <p className="mt-1 max-w-2xl text-sm text-slate-600">
                 Es fijo: se imprime una vez y se pega en el mostrador. Cuando un
                 cliente lo escanea, aparece en tu caja y le cargás la compra.
               </p>
@@ -194,7 +185,7 @@ export default async function TucusDelLocal({
           {codigo && (
             <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-slate-600">
               <span>
-                Código de la caja: <code className="font-mono font-semibold text-tinta-900">{codigo}</code>
+                Código de la caja: <code className="font-mono font-semibold text-[#102641]">{codigo}</code>
               </span>
               <BotonConfirmar
                 accion={cambiarQrDeCaja}
@@ -206,11 +197,19 @@ export default async function TucusDelLocal({
               </BotonConfirmar>
             </div>
           )}
-        </section>
+          {codigo && (
+            <Link
+              href="/negocios/panel/qr"
+              className="mt-4 flex h-12 items-center justify-center rounded-2xl bg-[#145ACB]/10 font-semibold text-[#145ACB] transition-colors hover:bg-[#145ACB]/15"
+            >
+              Mostrarlo en la pantalla
+            </Link>
+          )}
+        </Tarjeta>
       </div>
 
       {destino && (
-        <article className="cartel-a4 mx-auto flex max-w-[210mm] flex-col items-center rounded-3xl border border-tinta-900/10 bg-white px-6 py-10 text-center sm:px-12 sm:py-14 print:max-w-none print:rounded-none print:border-0 print:p-0">
+        <article className="cartel-a4 mx-auto flex max-w-[210mm] flex-col items-center rounded-[22px] bg-white px-6 py-10 text-center sm:px-12 sm:py-14 print:max-w-none print:rounded-none print:border-0 print:p-0">
           <p className="volanta text-municipal-600">Mercado del Norte · MODO NORTE+</p>
           <h2 className="titulo mt-4 max-w-xl text-4xl leading-tight text-tinta-900 sm:text-5xl">
             Sumá Tucus en {comercio.nombre}
@@ -250,6 +249,7 @@ export default async function TucusDelLocal({
           </p>
         </article>
       )}
-    </div>
+      </div>
+    </>
   );
 }

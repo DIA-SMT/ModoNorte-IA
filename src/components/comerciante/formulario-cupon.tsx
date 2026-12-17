@@ -111,7 +111,7 @@ export function FormularioCupon({
       <form
         {...propsDeFormulario}
         noValidate
-        className="min-w-0 space-y-8 rounded-3xl border border-tinta-900/10 bg-white p-5 sm:p-8"
+        className="min-w-0 space-y-8 rounded-[22px] bg-white p-5 sm:p-7"
       >
         {cuponId && <input type="hidden" name="id" value={cuponId} />}
 
@@ -310,7 +310,7 @@ export function FormularioCupon({
 
       <aside
         aria-label="Vista previa"
-        className="min-w-0 lg:sticky lg:top-28"
+        className="min-w-0 lg:sticky lg:top-8"
       >
         <p className="volanta mb-4 text-slate-500">Así lo ve el vecino</p>
         {/* `inert`: es una muestra. El título de la tarjeta es un enlace al

@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-
 import { FormularioCupon } from "@/components/comerciante/formulario-cupon";
+import { EncabezadoDePantalla } from "@/components/tucus/billetera";
 import { Alerta } from "@/components/ui/alerta";
-import { IconoFlechaIzquierda } from "@/components/ui/iconos";
 import { vigenciaPorDefecto } from "@/lib/fechas";
 import { migueEstaConectado } from "@/lib/migue-ia";
 import { contextoDelPanel } from "@/lib/panel";
@@ -16,23 +14,12 @@ export default async function NuevoCupon() {
   const vigencia = vigenciaPorDefecto(ahora);
 
   return (
-    <div className="space-y-6">
-      <Link
-        href="/negocios/panel/cupones"
-        className="inline-flex items-center gap-2 rounded-full text-sm font-medium text-slate-600 transition-colors duration-300 hover:text-tinta-900"
-      >
-        <IconoFlechaIzquierda className="size-4" />
-        Todos los cupones
-      </Link>
-
-      <div>
-        <h1 className="titulo text-3xl text-tinta-900 sm:text-4xl">
-          Nuevo cupón
-        </h1>
-        <p className="mt-3 max-w-2xl leading-relaxed text-slate-600">
-          Se guarda como borrador: nadie lo ve hasta que lo publiques.
-        </p>
-      </div>
+    <>
+    <EncabezadoDePantalla titulo="Nuevo cupón" volverA="/negocios/panel/cupones" />
+    <div className="space-y-5 px-5 lg:px-0">
+      <p className="px-1 text-sm leading-relaxed text-slate-600">
+        Se guarda como borrador: nadie lo ve hasta que lo publiques.
+      </p>
 
       {comercio.estado !== "APROBADO" && (
         <Alerta tipo="advertencia">
@@ -69,5 +56,6 @@ export default async function NuevoCupon() {
         migueConectado={migueEstaConectado()}
       />
     </div>
+    </>
   );
 }

@@ -31,7 +31,7 @@ export interface Visibilidad {
 }
 
 export function visibilidadDelCupon(
-  cupon: CuponParaEstado & { estado: EstadoCupon },
+  cupon: CuponParaEstado & { estado: EstadoCupon; tucusPorCanje?: number | null },
   estadoDelComercio: EstadoComercio,
   ahora: Date,
 ): Visibilidad {
@@ -47,8 +47,12 @@ export function visibilidadDelCupon(
         aLaVista: true,
         tono: "verde",
         corto: "A la vista",
+        // Los de Tucus no están en el sitio: los ve en la billetera quien
+        // ya tiene Tucus del local.
         largo:
-          "Está a la vista: aparece en Beneficios y en la página de tu local.",
+          cupon.tucusPorCanje != null
+            ? "Está a la vista de tus clientes: lo ven en su billetera los que tienen Tucus de tu local."
+            : "Está a la vista: aparece en Beneficios y en la página de tu local.",
       };
     case "todavia-no":
       return {

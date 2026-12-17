@@ -2,20 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { FormularioFicha } from "@/components/comerciante/formulario-ficha";
+import { EncabezadoDePantalla } from "@/components/tucus/billetera";
 import { Alerta } from "@/components/ui/alerta";
 import { urlPublica } from "@/lib/media";
 import { contextoDelPanel } from "@/lib/panel";
 
-export const metadata: Metadata = { title: "Mi local" };
+export const metadata: Metadata = { title: "Ficha del local" };
 
 export default async function MiLocal() {
   const { comercio } = await contextoDelPanel();
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <div>
-        <h1 className="titulo text-3xl text-tinta-900 sm:text-4xl">Mi local</h1>
-        <p className="mt-3 max-w-2xl leading-relaxed text-slate-600">
+    <>
+    <EncabezadoDePantalla titulo="Ficha del local" volverA="/negocios/panel" />
+    <div className="max-w-4xl space-y-5 px-5 lg:px-0">
+      <div className="px-1">
+        <p className="text-sm leading-relaxed text-slate-600">
           La ficha que ven los vecinos y los datos para la revisión municipal.
           {comercio.estado === "APROBADO" && (
             <>
@@ -23,7 +25,7 @@ export default async function MiLocal() {
               Lo que guardes se publica en el acto en{" "}
               <Link
                 href={`/locales/${comercio.slug}`}
-                className="font-medium text-municipal-600 underline decoration-municipal-600/30 underline-offset-4 hover:text-municipal-700"
+                className="font-semibold text-[#145ACB]"
               >
                 la página de tu local
               </Link>
@@ -44,13 +46,13 @@ export default async function MiLocal() {
           El alta no fue aprobada. Corregí los datos acá y después usá «Volver
           a enviar a revisión» en el{" "}
           <Link href="/negocios/panel" className="font-semibold underline">
-            Resumen
+            Inicio
           </Link>
           : guardar la ficha no la reenvía sola.
         </Alerta>
       )}
 
-      <div className="rounded-3xl border border-tinta-900/10 bg-white p-5 sm:p-9">
+      <div className="rounded-[22px] bg-white p-5 sm:p-7">
         <FormularioFicha
           valores={{
             nombre: comercio.nombre,
@@ -71,10 +73,11 @@ export default async function MiLocal() {
         />
       </div>
 
-      <p className="text-sm leading-relaxed text-slate-500">
+      <p className="px-1 text-sm leading-relaxed text-slate-500">
         La dirección de la página de tu local no cambia aunque cambies el
         nombre, así los enlaces que ya compartiste siguen andando.
       </p>
     </div>
+    </>
   );
 }

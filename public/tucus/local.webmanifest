@@ -1,0 +1,23 @@
+{
+  "id": "/negocios/panel",
+  "name": "Mi local · Mercado del Norte",
+  "short_name": "Mi local",
+  "description": "El mostrador de tu local del Mercado del Norte: cargá Tucus, canjeá cupones y mostrá el QR de la caja.",
+  "lang": "es-AR",
+  "start_url": "/negocios/panel",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F3F5F9",
+  "theme_color": "#145ACB",
+  "icons": [
+    { "src": "/tucus/local-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/tucus/local-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/tucus/local-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Caja", "url": "/negocios/panel/caja", "icons": [{ "src": "/tucus/local-192.png", "sizes": "192x192" }] },
+    { "name": "Canjear", "url": "/negocios/panel/canjear", "icons": [{ "src": "/tucus/local-192.png", "sizes": "192x192" }] },
+    { "name": "Mostrar QR", "url": "/negocios/panel/qr", "icons": [{ "src": "/tucus/local-192.png", "sizes": "192x192" }] }
+  ]
+}

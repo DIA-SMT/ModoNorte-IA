@@ -162,14 +162,12 @@ const ACCESOS = [
     ),
   },
   {
-    href: "/negocios/panel",
-    texto: "Panel",
+    href: "/negocios/panel/cupones",
+    texto: "Cupones",
     icono: (
       <Trazo>
-        <rect x="4" y="4" width="7" height="7" rx="1.5" />
-        <rect x="13" y="4" width="7" height="7" rx="1.5" />
-        <rect x="4" y="13" width="7" height="7" rx="1.5" />
-        <rect x="13" y="13" width="7" height="7" rx="1.5" />
+        <path d="M4 4h7.2L20 12.8 12.8 20 4 11.2z" />
+        <circle cx="8.3" cy="8.3" r="1.4" />
       </Trazo>
     ),
   },
