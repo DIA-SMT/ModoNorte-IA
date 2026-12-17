@@ -237,7 +237,7 @@ export function EncabezadoDePantalla({
   return (
     <header
       className={cn(
-        "flex items-center gap-2 px-3 pt-[max(1rem,env(safe-area-inset-top))] pb-3",
+        "flex items-center gap-2 px-3 pt-[max(1rem,env(safe-area-inset-top))] pb-3 print:hidden",
         !oscuro && "lg:px-0 lg:pt-0 lg:pb-6",
       )}
     >
@@ -246,8 +246,8 @@ export function EncabezadoDePantalla({
         aria-label="Volver"
         className={cn(
           "grid size-11 place-items-center rounded-full transition-colors",
-          // En la computadora las secciones están en la barra lateral: volver al inicio sobra.
-          volverA === "/mis-tucus" && "lg:hidden",
+          // En la computadora las secciones están en la barra lateral: volver al inicio de cada app sobra.
+          (volverA === "/mis-tucus" || volverA === "/negocios/panel") && "lg:hidden",
           oscuro ? "text-white hover:bg-white/15" : "text-[#102641] hover:bg-slate-200/70",
         )}
       >

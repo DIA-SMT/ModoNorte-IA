@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { obtenerCupon } from "@/actions/canjes";
@@ -56,6 +56,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // se puede mostrar; la página responde 404 por su cuenta.
   const cupon = await obtenerCuponPublico(id);
   if (!cupon) return { title: "Beneficio no encontrado" };
+  // Los de Tucus no tienen página en el sitio (ver la página).
+  if (cupon.tucusPorCanje !== null) return { title: "Beneficio", robots: { index: false, follow: false } };
 
   return {
     title: `${cupon.titulo} · ${cupon.comercio.nombre}`,
@@ -194,6 +196,10 @@ export default async function DetalleDelCupon({ params, searchParams }: Props) {
     obtenerSesion(),
   ]);
   if (!cupon) notFound();
+  // Un cupón con precio en Tucus es sólo para los clientes del local: vive en
+  // la billetera, que pide la sesión y se fija que la persona tenga Tucus de
+  // ese local (si no, responde 404 como acá).
+  if (cupon.tucusPorCanje !== null) redirect(`/mis-tucus/beneficios/${cupon.id}`);
 
   const ahora = new Date();
   const estado = estadoPublicoDelCupon(cupon, ahora);

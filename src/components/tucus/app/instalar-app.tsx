@@ -7,8 +7,10 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNod
 import { dentroDeOtraApp, plataformaDe, type Plataforma } from "@/lib/instalacion";
 
 /*
-  Instalar la app de Tucus en la pantalla de inicio del celular, lo más fácil
-  posible:
+  Instalar una app del sitio en la pantalla de inicio del celular, lo más
+  fácil posible. Hay dos: «Tucus», la billetera del vecino (`/mis-tucus`), y
+  «Mi local», la del comerciante (`/negocios/panel`). Cada una tiene su
+  manifiesto, su ícono y sus textos (`APPS`); el marco de cada una dice cuál es.
 
   · `AlertaDeInstalacion`: una hoja que sube desde abajo al abrir la app en el
     celular. «Instalar» instala (o muestra cómo); la cruz la cierra hasta la
@@ -23,6 +25,47 @@ import { dentroDeOtraApp, plataformaDe, type Plataforma } from "@/lib/instalacio
   deja instalar desde la página, «Instalar» muestra los pasos a mano.
   Abierta ya como app (`display-mode: standalone`), no se ofrece nada.
 */
+
+export type AppInstalable = "tucus" | "local";
+
+interface DatosDeLaApp {
+  nombre: string;
+  icono: string;
+  /** Las claves de «Ignorar» y de «cerrada en esta visita»: cada app las suyas. */
+  prefijo: string;
+  /** Dónde sí sube la alerta. */
+  conAlerta: (ruta: string) => boolean;
+  ventajas: readonly string[];
+}
+
+const APPS: Record<AppInstalable, DatosDeLaApp> = {
+  tucus: {
+    nombre: "Tucus",
+    icono: "/tucus/icono-192.png",
+    prefijo: "tucus",
+    // Ni en las pantallas de una sola cosa (la cámara, la espera en la caja)
+    // ni en el perfil, que ya tiene el botón.
+    conAlerta: (ruta) =>
+      !["/mis-tucus/escanear", "/mis-tucus/caja/", "/mis-tucus/perfil"].some((r) => ruta.startsWith(r)),
+    ventajas: [
+      "Escaneás el QR de la caja más rápido",
+      "Ves tus Tucus de cada local al instante",
+      "No ocupa lugar: no se baja de ninguna tienda",
+    ],
+  },
+  local: {
+    nombre: "Mi local",
+    icono: "/tucus/local-192.png",
+    prefijo: "local",
+    // Sólo al entrar: en la caja o en un canje, con un cliente enfrente, estorba.
+    conAlerta: (ruta) => ruta === "/negocios/panel",
+    ventajas: [
+      "Cargás Tucus y canjeás cupones desde el mostrador",
+      "Mostrás el QR de la caja con un toque",
+      "No ocupa lugar: no se baja de ninguna tienda",
+    ],
+  },
+};
 
 interface EventoDeInstalacion extends Event {
   prompt: () => Promise<void>;
@@ -156,7 +199,7 @@ function Paso({ numero, children }: { numero: number; children: ReactNode }) {
 }
 
 /** Cómo instalarla a mano, según el celular. */
-export function PasosParaInstalar({ entorno }: { entorno: Entorno }) {
+export function PasosParaInstalar({ entorno, nombre = "Tucus" }: { entorno: Entorno; nombre?: string }) {
   if (entorno.otraApp) {
     return (
       <ol className="space-y-3 text-sm text-[#102641]">
@@ -182,7 +225,7 @@ export function PasosParaInstalar({ entorno }: { entorno: Entorno }) {
           Bajá en la lista y elegí <strong>Agregar a inicio</strong> {ICONO_AGREGAR}.
         </Paso>
         <Paso numero={3}>
-          Tocá <strong>Agregar</strong>. Tucus queda en tu pantalla de inicio.
+          Tocá <strong>Agregar</strong>. {nombre} queda en tu pantalla de inicio.
         </Paso>
       </ol>
     );
@@ -196,7 +239,7 @@ export function PasosParaInstalar({ entorno }: { entorno: Entorno }) {
         Elegí <strong>Instalar aplicación</strong> o <strong>Agregar a la pantalla principal</strong>.
       </Paso>
       <Paso numero={3}>
-        Confirmá con <strong>Instalar</strong>. Tucus queda en tu pantalla de inicio.
+        Confirmá con <strong>Instalar</strong>. {nombre} queda en tu pantalla de inicio.
       </Paso>
     </ol>
   );
@@ -216,7 +259,8 @@ function IconoCelular() {
 }
 
 /** El botón «Instalar» del perfil, siempre a mano. */
-export function InstalarApp() {
+export function InstalarApp({ app = "tucus" }: { app?: AppInstalable }) {
+  const { nombre } = APPS[app];
   const { entorno, puedeConBoton, instalar } = useInstalacion();
   const [conPasos, setConPasos] = useState(false);
 
@@ -227,7 +271,7 @@ export function InstalarApp() {
       <section className="flex items-start gap-3 rounded-[22px] bg-[#EAF7F3] p-5 text-[#087350]">
         <IconoCelular />
         <div>
-          <h2 className="text-lg font-bold">Ya tenés la app de Tucus</h2>
+          <h2 className="text-lg font-bold">Ya tenés la app {nombre === "Tucus" ? "de Tucus" : nombre}</h2>
           <p className="mt-1 text-sm">La abrís desde el ícono de tu pantalla de inicio.</p>
         </div>
       </section>
@@ -241,7 +285,7 @@ export function InstalarApp() {
       <div className="flex items-start gap-3">
         <IconoCelular />
         <div className="min-w-0">
-          <h2 className="text-lg font-bold">Instalá Tucus en tu celular</h2>
+          <h2 className="text-lg font-bold">Instalá {nombre} en tu celular</h2>
           <p className="mt-1 text-sm text-white/85">
             {esCelular || puedeConBoton
               ? "Queda con su ícono en la pantalla de inicio y se abre como una app, con un toque."
@@ -262,7 +306,7 @@ export function InstalarApp() {
       )}
       {conPasos && (
         <div className="mt-4 rounded-2xl bg-white p-4" role="region" aria-label="Cómo instalarla">
-          <PasosParaInstalar entorno={entorno} />
+          <PasosParaInstalar entorno={entorno} nombre={nombre} />
         </div>
       )}
     </section>
@@ -273,11 +317,7 @@ export function InstalarApp() {
 // La alerta que sube desde abajo.
 // --------------------------------------------------------------------------
 
-const IGNORADA = "tucus-instalar-ignorada";
-const CERRADA_EN_ESTA_VISITA = "tucus-instalar-cerrada";
 const DEMORA = 1200;
-/** Pantallas de una sola cosa (la cámara, la espera en la caja) y el perfil, que ya tiene el botón. */
-const SIN_ALERTA = ["/mis-tucus/escanear", "/mis-tucus/caja/", "/mis-tucus/perfil"];
 
 function leer(almacen: () => Storage, clave: string): boolean {
   try {
@@ -299,7 +339,10 @@ function guardar(almacen: () => Storage, clave: string) {
  * La invitación a instalar, en el celular. Vuelve en cada visita hasta que
  * se instale o se toque «Ignorar».
  */
-export function AlertaDeInstalacion() {
+export function AlertaDeInstalacion({ app = "tucus" }: { app?: AppInstalable }) {
+  const { nombre, icono, prefijo, conAlerta, ventajas } = APPS[app];
+  const IGNORADA = `${prefijo}-instalar-ignorada`;
+  const CERRADA_EN_ESTA_VISITA = `${prefijo}-instalar-cerrada`;
   const ruta = usePathname();
   const { entorno, instalar } = useInstalacion();
   const [visible, setVisible] = useState(false);
@@ -311,7 +354,7 @@ export function AlertaDeInstalacion() {
     entorno !== null &&
     !entorno.instalada &&
     entorno.plataforma !== "computadora" &&
-    !SIN_ALERTA.some((r) => ruta.startsWith(r));
+    conAlerta(ruta);
 
   /** La cruz, el velo o Escape: vuelve en la próxima visita. */
   function cerrar() {
@@ -333,17 +376,19 @@ export function AlertaDeInstalacion() {
     if (leer(() => localStorage, IGNORADA) || leer(() => sessionStorage, CERRADA_EN_ESTA_VISITA)) return;
     const reloj = setTimeout(() => setVisible(true), DEMORA);
     return () => clearTimeout(reloj);
-  }, [corresponde]);
+  }, [corresponde, IGNORADA, CERRADA_EN_ESTA_VISITA]);
 
   useEffect(() => {
     if (!visible) return;
     hoja.current?.focus();
     function alTeclear(evento: KeyboardEvent) {
-      if (evento.key === "Escape") cerrar();
+      if (evento.key !== "Escape") return;
+      guardar(() => sessionStorage, CERRADA_EN_ESTA_VISITA);
+      setVisible(false);
     }
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
-  }, [visible]);
+  }, [visible, CERRADA_EN_ESTA_VISITA]);
 
   if (!visible || !entorno) return null;
 
@@ -377,10 +422,10 @@ export function AlertaDeInstalacion() {
         </button>
 
         <div className="mt-4 flex items-center gap-4">
-          <Image src="/tucus/icono-192.png" alt="" width={64} height={64} className="size-16 shrink-0 rounded-2xl shadow-[0_8px_20px_-10px_rgb(20_90_203/0.7)]" />
+          <Image src={icono} alt="" width={64} height={64} className="size-16 shrink-0 rounded-2xl shadow-[0_8px_20px_-10px_rgb(20_90_203/0.7)]" />
           <div className="min-w-0 pr-8">
             <h2 id={titulo} className="text-xl leading-tight font-bold text-[#102641]">
-              Instalá Tucus en tu celular
+              Instalá {nombre} en tu celular
             </h2>
             <p className="mt-1 text-sm leading-snug text-slate-600">
               Queda en tu pantalla de inicio y la abrís con un toque, como cualquier app.
@@ -390,19 +435,15 @@ export function AlertaDeInstalacion() {
 
         {conPasos ? (
           <div className="mt-5 rounded-2xl bg-[#F3F5F9] p-4">
-            <PasosParaInstalar entorno={entorno} />
+            <PasosParaInstalar entorno={entorno} nombre={nombre} />
           </div>
         ) : (
           <ul className="mt-5 space-y-2 text-sm text-[#102641]">
-            <li className="flex items-center gap-2">
-              <span aria-hidden="true" className="text-[#087350]">✓</span> Escaneás el QR de la caja más rápido
-            </li>
-            <li className="flex items-center gap-2">
-              <span aria-hidden="true" className="text-[#087350]">✓</span> Ves tus Tucus de cada local al instante
-            </li>
-            <li className="flex items-center gap-2">
-              <span aria-hidden="true" className="text-[#087350]">✓</span> No ocupa lugar: no se baja de ninguna tienda
-            </li>
+            {ventajas.map((ventaja) => (
+              <li key={ventaja} className="flex items-center gap-2">
+                <span aria-hidden="true" className="text-[#087350]">✓</span> {ventaja}
+              </li>
+            ))}
           </ul>
         )}
 
