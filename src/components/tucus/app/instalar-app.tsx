@@ -4,7 +4,15 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { dentroDeOtraApp, plataformaDe, type Plataforma } from "@/lib/instalacion";
+import {
+  dentroDeOtraApp,
+  instalaConBoton,
+  iphoneSoloConSafari,
+  navegadorDe,
+  plataformaDe,
+  type Navegador,
+  type Plataforma,
+} from "@/lib/instalacion";
 
 /*
   Instalar una app del sitio en la pantalla de inicio del celular, lo más
@@ -22,7 +30,11 @@ import { dentroDeOtraApp, plataformaDe, type Plataforma } from "@/lib/instalacio
   `beforeinstallprompt`. Llega una sola vez, al cargar, y no siempre (Chrome
   lo decide según cuánto se usó la página): lo guarda `CapturaDeInstalacion`,
   montada en el marco de la app. Si no llegó, o en el iPhone, donde Apple no
-  deja instalar desde la página, «Instalar» muestra los pasos a mano.
+  deja instalar desde la página, «Instalar» muestra los pasos a mano, con los
+  botones del navegador que se esté usando. Como el aviso puede llegar antes
+  de que cargue la app, `CAPTURA_TEMPRANA_DE_INSTALACION` lo guarda desde el
+  HTML. En Android con un navegador que lo da, la alerta espera al aviso: así
+  «Instalar» instala de una, sin pasos.
   Abierta ya como app (`display-mode: standalone`), no se ofrece nada.
 */
 
@@ -87,9 +99,17 @@ function suscribir(aviso: () => void) {
   };
 }
 
+type VentanaConCaptura = Window & { __instalacionPendiente?: EventoDeInstalacion | null };
+
 /** Guarda el aviso de «se puede instalar» del navegador. Va una vez, en el marco de la app. */
 export function CapturaDeInstalacion() {
   useEffect(() => {
+    // El que llegó antes de que cargara esto, guardado por el script del marco.
+    const temprano = (window as VentanaConCaptura).__instalacionPendiente;
+    if (temprano && !pendiente) {
+      pendiente = temprano;
+      avisar();
+    }
     function alAvisar(evento: Event) {
       evento.preventDefault();
       pendiente = evento as EventoDeInstalacion;
@@ -112,6 +132,9 @@ export function CapturaDeInstalacion() {
 
 interface Entorno {
   plataforma: Plataforma;
+  navegador: Navegador;
+  /** Un iPhone viejo, donde sólo Safari agrega a inicio. */
+  soloSafari: boolean;
   instalada: boolean;
   otraApp: boolean;
 }
@@ -133,6 +156,8 @@ function useInstalacion() {
         maxTouchPoints: navigator.maxTouchPoints,
       }),
       instalada: comoApp,
+      navegador: navegadorDe(navigator.userAgent),
+      soloSafari: iphoneSoloConSafari(navigator.userAgent),
       otraApp: dentroDeOtraApp(navigator.userAgent),
     });
   }, []);
@@ -143,7 +168,9 @@ function useInstalacion() {
     const actual = pendiente;
     await actual.prompt();
     const { outcome } = await actual.userChoice;
+    // Sirve una sola vez.
     pendiente = null;
+    (window as VentanaConCaptura).__instalacionPendiente = null;
     if (outcome === "accepted") instaladaRecien = true;
     avisar();
     return true;
@@ -198,51 +225,160 @@ function Paso({ numero, children }: { numero: number; children: ReactNode }) {
   );
 }
 
-/** Cómo instalarla a mano, según el celular. */
-export function PasosParaInstalar({ entorno, nombre = "Tucus" }: { entorno: Entorno; nombre?: string }) {
-  if (entorno.otraApp) {
-    return (
-      <ol className="space-y-3 text-sm text-[#102641]">
-        <Paso numero={1}>
-          Esta página está abierta dentro de otra app, y desde ahí no se puede instalar.
-          Tocá el menú {ICONO_MENU} o {ICONO_COMPARTIR} de arriba.
-        </Paso>
-        <Paso numero={2}>
-          Elegí <strong>Abrir en el navegador</strong>
-          {entorno.plataforma === "iphone" ? " (Safari)" : " (Chrome)"} y tocá Instalar de nuevo.
-        </Paso>
-      </ol>
-    );
-  }
-  if (entorno.plataforma === "iphone") {
-    return (
-      <ol className="space-y-3 text-sm text-[#102641]">
-        <Paso numero={1}>
+const ICONO_MENU_HORIZONTAL = (
+  <Trazo>
+    <circle cx="5" cy="12" r="1.2" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+    <circle cx="19" cy="12" r="1.2" fill="currentColor" />
+  </Trazo>
+);
+const ICONO_MENU_LINEAS = (
+  <Trazo>
+    <path d="M5 7h14M5 12h14M5 17h14" />
+  </Trazo>
+);
+
+/** El primer paso en el iPhone: dónde está «Compartir» en cada navegador. */
+function abrirCompartirEnIphone(navegador: Navegador): ReactNode {
+  switch (navegador) {
+    case "safari":
+      return (
+        <>
           Tocá <strong>Compartir</strong> {ICONO_COMPARTIR} en la barra de Safari: abajo en el
           iPhone, arriba en el iPad.
-        </Paso>
-        <Paso numero={2}>
-          Bajá en la lista y elegí <strong>Agregar a inicio</strong> {ICONO_AGREGAR}.
-        </Paso>
-        <Paso numero={3}>
-          Tocá <strong>Agregar</strong>. {nombre} queda en tu pantalla de inicio.
-        </Paso>
-      </ol>
-    );
+        </>
+      );
+    case "chrome":
+      return (
+        <>
+          Tocá <strong>Compartir</strong> {ICONO_COMPARTIR} arriba, junto a la dirección de la
+          página. Si no lo ves, está en el menú {ICONO_MENU_HORIZONTAL}.
+        </>
+      );
+    case "edge":
+      return (
+        <>
+          Tocá el menú {ICONO_MENU_HORIZONTAL} de abajo y elegí <strong>Compartir</strong>{" "}
+          {ICONO_COMPARTIR}.
+        </>
+      );
+    case "firefox":
+      return (
+        <>
+          Tocá el menú {ICONO_MENU_LINEAS} de abajo a la derecha y elegí <strong>Compartir</strong>{" "}
+          {ICONO_COMPARTIR}.
+        </>
+      );
+    default:
+      return (
+        <>
+          Buscá <strong>Compartir</strong> {ICONO_COMPARTIR} en la barra o en el menú de tu
+          navegador.
+        </>
+      );
   }
-  return (
+}
+
+/** Los pasos en Android, con el menú de cada navegador. */
+function pasosEnAndroid(navegador: Navegador, nombre: string): ReactNode[] {
+  const fin = (
+    <>
+      Confirmá con <strong>Instalar</strong> o <strong>Agregar</strong>. {nombre} queda en tu
+      pantalla de inicio.
+    </>
+  );
+  switch (navegador) {
+    case "samsung":
+      return [
+        <>Tocá el menú {ICONO_MENU_LINEAS} de abajo a la derecha.</>,
+        <>
+          Elegí <strong>Agregar página a</strong> (o <strong>Añadir página a</strong>) y después{" "}
+          <strong>Pantalla de inicio</strong>.
+        </>,
+        fin,
+      ];
+    case "edge":
+      return [
+        <>Tocá el menú {ICONO_MENU_HORIZONTAL} de abajo.</>,
+        <>
+          Elegí <strong>Agregar al teléfono</strong> o <strong>Instalar aplicación</strong>.
+        </>,
+        fin,
+      ];
+    case "firefox":
+      return [
+        <>Tocá el menú {ICONO_MENU} de Firefox.</>,
+        <>
+          Elegí <strong>Instalar</strong> o <strong>Agregar a la pantalla de inicio</strong>.
+        </>,
+        fin,
+      ];
+    case "chrome":
+    case "opera":
+      return [
+        <>Tocá el menú {ICONO_MENU} arriba a la derecha.</>,
+        <>
+          Elegí <strong>Instalar aplicación</strong> o <strong>Agregar a la pantalla principal</strong>.
+        </>,
+        fin,
+      ];
+    default:
+      return [
+        <>Abrí el menú de tu navegador.</>,
+        <>
+          Buscá <strong>Instalar</strong> o <strong>Agregar a la pantalla de inicio</strong>.
+        </>,
+        fin,
+      ];
+  }
+}
+
+/** Cómo instalarla a mano, según el celular y el navegador. */
+export function PasosParaInstalar({ entorno, nombre = "Tucus" }: { entorno: Entorno; nombre?: string }) {
+  const lista = (pasos: ReactNode[]) => (
     <ol className="space-y-3 text-sm text-[#102641]">
-      <Paso numero={1}>
-        Tocá el menú {ICONO_MENU} arriba a la derecha de Chrome.
-      </Paso>
-      <Paso numero={2}>
-        Elegí <strong>Instalar aplicación</strong> o <strong>Agregar a la pantalla principal</strong>.
-      </Paso>
-      <Paso numero={3}>
-        Confirmá con <strong>Instalar</strong>. {nombre} queda en tu pantalla de inicio.
-      </Paso>
+      {pasos.map((paso, i) => (
+        <Paso key={i} numero={i + 1}>
+          {paso}
+        </Paso>
+      ))}
     </ol>
   );
+
+  if (entorno.otraApp) {
+    return lista([
+      <>
+        Esta página está abierta dentro de otra app, y desde ahí no se puede instalar. Tocá el
+        menú {ICONO_MENU} o {ICONO_COMPARTIR} de arriba.
+      </>,
+      <>
+        Elegí <strong>Abrir en el navegador</strong>
+        {entorno.plataforma === "iphone" ? " (Safari)" : " (Chrome)"} y tocá Instalar de nuevo.
+      </>,
+    ]);
+  }
+  if (entorno.plataforma === "iphone") {
+    if (entorno.soloSafari && entorno.navegador !== "safari") {
+      return lista([
+        <>Con esta versión del iPhone, sólo se puede instalar desde Safari.</>,
+        <>
+          Copiá la dirección de esta página, abrila en <strong>Safari</strong> y tocá Instalar de
+          nuevo.
+        </>,
+      ]);
+    }
+    return lista([
+      abrirCompartirEnIphone(entorno.navegador),
+      <>
+        Bajá en la lista y elegí <strong>Agregar a inicio</strong> {ICONO_AGREGAR}. Si no está,
+        tocá <strong>Más</strong> o <strong>Editar acciones</strong>.
+      </>,
+      <>
+        Tocá <strong>Agregar</strong>. {nombre} queda en tu pantalla de inicio.
+      </>,
+    ]);
+  }
+  return lista(pasosEnAndroid(entorno.navegador, nombre));
 }
 
 // --------------------------------------------------------------------------
@@ -304,7 +440,7 @@ export function InstalarApp({ app = "tucus" }: { app?: AppInstalable }) {
           Instalar
         </button>
       )}
-      {conPasos && (
+      {conPasos && !puedeConBoton && (
         <div className="mt-4 rounded-2xl bg-white p-4" role="region" aria-label="Cómo instalarla">
           <PasosParaInstalar entorno={entorno} nombre={nombre} />
         </div>
@@ -344,7 +480,7 @@ export function AlertaDeInstalacion({ app = "tucus" }: { app?: AppInstalable }) 
   const IGNORADA = `${prefijo}-instalar-ignorada`;
   const CERRADA_EN_ESTA_VISITA = `${prefijo}-instalar-cerrada`;
   const ruta = usePathname();
-  const { entorno, instalar } = useInstalacion();
+  const { entorno, puedeConBoton, instalar } = useInstalacion();
   const [visible, setVisible] = useState(false);
   const [conPasos, setConPasos] = useState(false);
   const titulo = useId();
@@ -354,6 +490,10 @@ export function AlertaDeInstalacion({ app = "tucus" }: { app?: AppInstalable }) 
     entorno !== null &&
     !entorno.instalada &&
     entorno.plataforma !== "computadora" &&
+    // En Android, con un navegador que avisa, se espera al aviso: entonces
+    // «Instalar» instala de una. (Chrome lo da cuando la página ya se usó un
+    // poco: unos segundos y algún toque.)
+    (!instalaConBoton(entorno.plataforma, entorno.navegador) || puedeConBoton) &&
     conAlerta(ruta);
 
   /** La cruz, el velo o Escape: vuelve en la próxima visita. */
@@ -391,6 +531,8 @@ export function AlertaDeInstalacion({ app = "tucus" }: { app?: AppInstalable }) 
   }, [visible, CERRADA_EN_ESTA_VISITA]);
 
   if (!visible || !entorno) return null;
+  // Si el aviso del navegador llegó mientras se leían los pasos, «Instalar» vuelve: ahora instala de una.
+  const mostrarPasos = conPasos && !puedeConBoton;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center lg:hidden">
@@ -433,7 +575,7 @@ export function AlertaDeInstalacion({ app = "tucus" }: { app?: AppInstalable }) 
           </div>
         </div>
 
-        {conPasos ? (
+        {mostrarPasos ? (
           <div className="mt-5 rounded-2xl bg-[#F3F5F9] p-4">
             <PasosParaInstalar entorno={entorno} nombre={nombre} />
           </div>
@@ -448,7 +590,7 @@ export function AlertaDeInstalacion({ app = "tucus" }: { app?: AppInstalable }) 
         )}
 
         <div className="mt-6 space-y-2">
-          {conPasos ? (
+          {mostrarPasos ? (
             <button
               type="button"
               onClick={cerrar}
