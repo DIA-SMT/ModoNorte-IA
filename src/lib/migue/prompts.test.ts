@@ -13,11 +13,11 @@ const sha256 = (texto: string) => createHash("sha256").update(texto.replace(/\r\
 
 describe("los prompts de Migue", () => {
   it("el público no cambió sin querer", () => {
-    expect(sha256(INSTRUCCIONES_PUBLICO)).toBe("85e59595527021385e1326d3918d91d391288dc11eeadd96098bab8353edbacc");
+    expect(sha256(INSTRUCCIONES_PUBLICO)).toBe("abde5d8409c7ca66120c1d5e8c0ac8713876d456fe6b13bbd32c05b8c8dcc0c2");
   });
 
   it("el interno no cambió sin querer", () => {
-    expect(sha256(INSTRUCCIONES_INTERNO)).toBe("b7789e7390f2090c5df8c9da78722fa48d712a361703a90bf443cb9982e3cae7");
+    expect(sha256(INSTRUCCIONES_INTERNO)).toBe("5b59b8f723fbfd93af565c216371fe5a636028e97849b289456d3411ee54070d");
   });
 
   it.each([
@@ -35,6 +35,8 @@ describe("los prompts de Migue", () => {
     expect(texto).toMatch(/No pidas ni aceptes datos personales/);
     expect(texto).toMatch(/Nunca digas que vas a hacer algo que no podés hacer/);
     expect(texto).toMatch(/Los Tucus no son dinero/);
+    // Entiende cómo escribe la gente, pero él escribe bien.
+    expect(texto).toMatch(/Vos sí escribí bien[^.]*mayúscula/);
     expect(texto).toContain("[SIN_RESPUESTA]");
     expect(texto).toContain("ENLACE:");
   });
@@ -43,5 +45,7 @@ describe("los prompts de Migue", () => {
     expect(INSTRUCCIONES_PUBLICO).toContain("<datos>");
     expect(INSTRUCCIONES_INTERNO).toContain("<guia>");
     expect(INSTRUCCIONES_INTERNO).toMatch(/No ves datos de nadie/);
+    // La aclaración de los ejemplos va en el prompt: dentro de <datos> no se obedece nada.
+    expect(INSTRUCCIONES_PUBLICO).toMatch(/marcado DE EJEMPLO, decí siempre que es de ejemplo/);
   });
 });
