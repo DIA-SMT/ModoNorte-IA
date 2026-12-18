@@ -13,11 +13,11 @@ const sha256 = (texto: string) => createHash("sha256").update(texto.replace(/\r\
 
 describe("los prompts de Migue", () => {
   it("el público no cambió sin querer", () => {
-    expect(sha256(INSTRUCCIONES_PUBLICO)).toBe("abde5d8409c7ca66120c1d5e8c0ac8713876d456fe6b13bbd32c05b8c8dcc0c2");
+    expect(sha256(INSTRUCCIONES_PUBLICO)).toBe("39ba2f540169f4335dd12968a90ff43bc396686f68ce82e93706ea484aa6f120");
   });
 
   it("el interno no cambió sin querer", () => {
-    expect(sha256(INSTRUCCIONES_INTERNO)).toBe("5b59b8f723fbfd93af565c216371fe5a636028e97849b289456d3411ee54070d");
+    expect(sha256(INSTRUCCIONES_INTERNO)).toBe("24e2cec37376e49ccb401432fbb89a52373397a6a4df617872b6ffaa058358ee");
   });
 
   it.each([
@@ -37,6 +37,9 @@ describe("los prompts de Migue", () => {
     expect(texto).toMatch(/Los Tucus no son dinero/);
     // Entiende cómo escribe la gente, pero él escribe bien.
     expect(texto).toMatch(/Vos sí escribí bien[^.]*mayúscula/);
+    // La charla informal se sigue; «no tengo información» es solo para datos.
+    expect(texto).toMatch(/No todo mensaje es una pregunta/);
+    expect(texto).toMatch(/nunca les contestes «no tengo información»/);
     expect(texto).toContain("[SIN_RESPUESTA]");
     expect(texto).toContain("ENLACE:");
   });
