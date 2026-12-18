@@ -84,7 +84,7 @@ export const FICHAS_DEL_SITIO: ReadonlyArray<{ tema: string; texto: string; enla
   {
     tema: "Sumar un comercio",
     texto:
-      "Es gratis. Mientras el ingreso con CiDiTuc no esté habilitado, la cuenta de cada local la crea la Dirección de Inteligencia Artificial de la Municipalidad: da el correo de ingreso y una clave temporal. Después se entra, se cambia la clave por una propia y se completa la ficha del local (nombre, rubro, ubicación, horarios y contacto). La Municipalidad revisa el alta antes de publicarla; mientras tanto se pueden preparar cupones en borrador. Con el alta aprobada, el local aparece en el directorio y publica sus beneficios.",
+      "Es gratis. Hoy la cuenta de cada local la crea la Dirección de Inteligencia Artificial de la Municipalidad: da el correo de ingreso y una clave temporal (más adelante se va a poder entrar con CiDiTuc). Después se entra, se cambia la clave por una propia y se completa la ficha del local (nombre, rubro, ubicación, horarios y contacto). La Municipalidad revisa el alta antes de publicarla; mientras tanto se pueden preparar cupones en borrador. Con el alta aprobada, el local aparece en el directorio y publica sus beneficios.",
     enlace: "/negocios",
   },
   {
@@ -155,7 +155,7 @@ export function datosEnTexto(d: DatosPublicosMigue): string {
     lineas.push(`- ${partes.join(" · ")}`);
   }
   if (hayEjemplos) {
-    lineas.push("", "Los marcados DE EJEMPLO no son comercios ni ofertas reales: están para mostrar cómo funciona la plataforma. Si hablás de ellos, aclaralo.");
+    lineas.push("", "Los marcados DE EJEMPLO no son comercios ni ofertas reales: están para mostrar cómo funciona la plataforma.");
   }
   lineas.push("</datos>");
   return lineas.join("\n");
