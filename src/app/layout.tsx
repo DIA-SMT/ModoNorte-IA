@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+
+import { Migue } from "@/components/migue/migue";
 
 import "./globals.css";
 
@@ -65,7 +67,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="es-AR" className={poppins.variable}>
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        {children}
+        {/* Migue, el asistente, en todo el sitio y en las apps (src/components/migue/migue.tsx). */}
+        <Suspense fallback={null}>
+          <Migue />
+        </Suspense>
+      </body>
     </html>
   );
 }

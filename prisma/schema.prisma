@@ -856,3 +856,54 @@ model PaseDeVisita {
 
   @@map("pases_de_visita")
 }
+
+// ---------------------------------- Migue ------------------------------------
+// El asistente con IA del sitio y de las apps (estándar DIA, 05-migue). Lo
+// único suyo en la base es qué le preguntaron y cuánto se le preguntó: no
+// tiene acceso a nada más. Los CHECK, los triggers de solo inserción y la
+// purga de 90 días están en la migración, porque Prisma no los modela.
+
+/// Cada consulta a Migue, para mejorar las respuestas: cada `sin_respuesta` es
+/// un tema que la gente busca y la guía no cubre. Solo inserción (trigger) y
+/// se borra a los 90 días (`f_purgar_migue()`).
+///
+/// En lo público no se guarda quién preguntó: ni la IP ni la cuenta. En lo
+/// interno, la cuenta, sin relación con `usuarios`: una relación obligaría a
+/// tocar la fila si se borra la cuenta, y la fila no se toca.
+model ConsultaMigue {
+  id            BigInt   @id @default(autoincrement())
+  en            DateTime @default(now()) @db.Timestamptz(6)
+  /// `publico` (el sitio) o `interno` (las apps con sesión).
+  canal         String
+  /// respondida, sin_respuesta, fallback, tope, rechazada o error.
+  resultado     String
+  /// Las herramientas que usó. Hoy Migue no tiene ninguna: siempre vacío.
+  herramientas  String[] @default([])
+  duracionMs    Int
+  tokensEntrada Int?
+  tokensSalida  Int?
+  modelo        String?
+  /// En lo interno, la pantalla (src/lib/migue/guia.ts).
+  pantalla      String?
+  /// Recortada a 500 caracteres, con los nombres presentados tapados.
+  pregunta      String
+  respuesta     String
+  usuarioId     String?  @db.Uuid
+
+  @@index([en])
+  @@index([canal, resultado, en])
+  @@map("consultas_migue")
+}
+
+/// El contador de consultas AL MODELO por persona y por hora, para los topes
+/// (MIGUE_TOPE_PERSONA y MIGUE_TOPE_GLOBAL). La clave es un HMAC de la IP o de
+/// la cuenta, nunca el dato en claro (src/lib/migue/tope.ts).
+model ConsumoMigue {
+  clave     String
+  ventana   DateTime @db.Timestamptz(6)
+  consultas Int      @default(0)
+
+  @@id([clave, ventana])
+  @@index([ventana])
+  @@map("consumo_migue")
+}

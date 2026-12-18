@@ -104,6 +104,7 @@ export function BarraDeLaApp() {
   return (
     <nav
       aria-label="Secciones de Tucus"
+      data-barra-inferior=""
       className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
     >
       <ul className="flex items-center justify-between rounded-[28px] border border-white/70 bg-white/85 px-2 py-1.5 shadow-[0_12px_32px_-12px_rgb(16_38_65/0.45)] backdrop-blur-xl">
