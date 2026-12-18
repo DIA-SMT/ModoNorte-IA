@@ -60,7 +60,7 @@ export const FICHAS_DEL_SITIO: ReadonlyArray<{ tema: string; texto: string; enla
   {
     tema: "Cómo se suman Tucus",
     texto:
-      "Cada local tiene su QR de los Tucus en el mostrador. Lo escaneás con el celular cuando pagás, con tu cuenta de MODO NORTE+, y le avisás a quien te atiende: el local te carga la compra y los Tucus salen del importe y de la regla de ese local (por ejemplo, 1 Tucu cada $1.000). Te llega el aviso al momento. Aunque no compres, el local te puede cargar la visita, una por día.",
+      "Cada local tiene su QR de los Tucus en el mostrador. Lo escaneás con el celular cuando pagás, con tu cuenta de MODO NORTE+, y le avisás a quien te atiende: el local te carga la compra y los Tucus salen del importe y de la regla de ese local (por ejemplo, 1 Tucu cada $1.000). Te llega el aviso al momento. Aunque no compres, el local te puede cargar la visita (una por día), que suma los Tucus que fija ese local.",
     enlace: "/mis-tucus",
   },
   {
