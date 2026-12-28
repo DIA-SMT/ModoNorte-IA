@@ -83,6 +83,7 @@ const ADMIN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const COMERCIO = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const CUPON = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const AHORA = new Date("2026-12-14T12:00:00-03:00");
+const VISTA = new Date("2026-12-14T11:30:00-03:00");
 const DEMO = { esDemo: true };
 const REAL = { esDemo: false };
 
@@ -121,10 +122,34 @@ describe("decidirSobreComercio", () => {
   const pedido = (adminEsDemo: boolean, decision = "aprobar" as const) => ({
     comercioId: COMERCIO,
     decision,
+    version: VISTA,
     motivo: null,
     adminId: ADMIN,
     adminEsDemo,
     ahora: AHORA,
+  });
+
+  it("aprueba sólo la ficha que se miró: la versión va en el WHERE", async () => {
+    comercio(false);
+    await decidirSobreComercio(pedido(false));
+    expect(dobles.tx.comercio.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ actualizadoEn: VISTA }),
+      }),
+    );
+  });
+
+  it("si el comerciante la cambió mientras tanto, no aprueba ni deja registro", async () => {
+    comercio(false);
+    dobles.tx.comercio.updateMany.mockResolvedValue({ count: 0 });
+    expect(await decidirSobreComercio(pedido(false))).toEqual({ ok: false, motivo: "cambio" });
+    expect(dobles.tx.registroDeAdmin.create).not.toHaveBeenCalled();
+  });
+
+  it("sin versión no aprueba", async () => {
+    comercio(false);
+    expect(await decidirSobreComercio({ ...pedido(false), version: null })).toEqual({ ok: false, motivo: "cambio" });
+    expect(dobles.transaction).not.toHaveBeenCalled();
   });
 
   it.each(["aprobar", "rechazar", "suspender", "reabrir"] as const)(
@@ -171,7 +196,7 @@ describe("decidirSobreComercio", () => {
     expect(resultado.ok).toBe(true);
     expect(dobles.tx.comercio.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: COMERCIO, estado: "PENDIENTE", esEjemplo: true },
+        where: { id: COMERCIO, estado: "PENDIENTE", actualizadoEn: VISTA, esEjemplo: true },
       }),
     );
     expect(dobles.tx.registroDeAdmin.create).toHaveBeenCalledOnce();
@@ -196,7 +221,7 @@ describe("decidirSobreComercio", () => {
     expect(resultado.ok).toBe(true);
     expect(dobles.tx.comercio.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: COMERCIO, estado: "PENDIENTE" },
+        where: { id: COMERCIO, estado: "PENDIENTE", actualizadoEn: VISTA },
       }),
     );
   });

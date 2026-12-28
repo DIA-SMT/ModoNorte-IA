@@ -31,6 +31,7 @@ import { prisma } from "@/lib/db";
 import { esUuid } from "@/lib/filtros-publicos";
 import { paginar } from "@/lib/paginacion";
 import { requerirAdmin, type SesionApp } from "@/lib/session";
+import { desdeHaceDias } from "@/lib/tablero";
 import {
   comerciosConMuchasAnulaciones,
   paresConMuchosCanjes,
@@ -71,8 +72,6 @@ import {
  * Sólo servidor.
  */
 
-const DIA = 24 * 60 * 60 * 1000;
-
 // --------------------------------------------------------------------------
 // Quién está mirando
 // --------------------------------------------------------------------------
@@ -97,70 +96,22 @@ function contiene(texto: string) {
 // Resumen
 // --------------------------------------------------------------------------
 
-export interface ResumenMunicipal {
+export interface PendientesDeComercios {
   /** Altas esperando revisión: lo que pide atención. */
-  pendientes: number;
-  aprobados: number;
-  /** De los aprobados, cuántos cargó el seed (`esEjemplo`). */
-  aprobadosDeEjemplo: number;
-  /** Cupones que un vecino puede pedir en este instante. */
-  cuponesALaVista: number;
+  altas: number;
   /** Cupones con la pausa municipal puesta. */
   pausasMunicipales: number;
-  canjes7: number;
-  canjes30: number;
-  /** Personas distintas con al menos un canje confirmado y no anulado. */
-  vecinosQueCanjearon: number;
 }
 
-/** Los números de la portada. Cuentas chicas, en paralelo. */
-export async function resumenMunicipal(ahora: Date): Promise<ResumenMunicipal> {
-  const hace = (dias: number): Date => new Date(ahora.getTime() - dias * DIA);
-
-  const [
-    pendientes,
-    aprobados,
-    aprobadosDeEjemplo,
-    cuponesALaVista,
-    pausasMunicipales,
-    canjes7,
-    canjes30,
-    vecinos,
-  ] = await Promise.all([
+/** Lo de los comercios que la portada muestra y el tablero no trae. */
+export async function pendientesDeComercios(): Promise<PendientesDeComercios> {
+  const [altas, pausasMunicipales] = await Promise.all([
     prisma.comercio.count({ where: { estado: "PENDIENTE" } }),
-    prisma.comercio.count({ where: { estado: "APROBADO" } }),
-    prisma.comercio.count({ where: { estado: "APROBADO", esEjemplo: true } }),
-    prisma.cupon.count({
-      where: { ...filtroALaVista(ahora), comercio: { estado: "APROBADO" } },
-    }),
     prisma.cupon.count({
       where: { pausadoPorAdmin: true, estado: "PAUSADO" },
     }),
-    prisma.canje.count({
-      where: { estado: "CANJEADO", canjeadoEn: { gte: hace(7) } },
-    }),
-    prisma.canje.count({
-      where: { estado: "CANJEADO", canjeadoEn: { gte: hace(30) } },
-    }),
-    // Contar personas distintas no se puede con `count`; con `groupBy` habría
-    // que traer una fila por persona para contarlas acá.
-    prisma.$queryRaw<Array<{ cantidad: number }>>`
-      SELECT COUNT(DISTINCT "usuarioId")::int AS "cantidad"
-      FROM "canjes"
-      WHERE "estado" = 'CANJEADO'
-    `,
   ]);
-
-  return {
-    pendientes,
-    aprobados,
-    aprobadosDeEjemplo,
-    cuponesALaVista,
-    pausasMunicipales,
-    canjes7,
-    canjes30,
-    vecinosQueCanjearon: vecinos[0]?.cantidad ?? 0,
-  };
+  return { altas, pausasMunicipales };
 }
 
 // --------------------------------------------------------------------------
@@ -422,6 +373,10 @@ export type ResultadoDeDecision =
  *
  * Qué deja cada una en el comercio:
  *
+ * Aprobar pide además la **versión** que se tenía a la vista (`actualizadoEn`):
+ * con el alta pendiente el comerciante puede seguir editando la ficha, y sin
+ * eso se publicaría algo que nadie miró.
+ *
  *  · aprobar   → `revisadoEn`, `revisadoPorId`, y limpia `motivoRechazo`.
  *  · rechazar y suspender → lo mismo, con el motivo, que el comerciante lee en
  *    su panel.
@@ -437,6 +392,7 @@ export type ResultadoDeDecision =
 export async function decidirSobreComercio({
   comercioId,
   decision,
+  version,
   motivo,
   adminId,
   adminEsDemo,
@@ -444,6 +400,8 @@ export async function decidirSobreComercio({
 }: {
   comercioId: string;
   decision: DecisionDeComercio;
+  /** El `actualizadoEn` de la ficha que se miró. Sólo cuenta para aprobar. */
+  version: Date | null;
   /** Ya validado. Se ignora en las decisiones que no lo piden. */
   motivo: string | null;
   adminId: string;
@@ -489,11 +447,18 @@ export async function decidirSobreComercio({
     };
   }
 
+  if (decision === "aprobar" && !version) {
+    return { ok: false, motivo: "cambio" };
+  }
+
   const aplicada = await prisma.$transaction(async (tx) => {
     const { count } = await tx.comercio.updateMany({
       where: {
         id,
         estado: transicion.desde,
+        ...(decision === "aprobar" && version
+          ? { actualizadoEn: version }
+          : {}),
         ...(adminEsDemo ? { esEjemplo: true } : {}),
       },
       data:
@@ -909,7 +874,7 @@ export async function senalesDeAuditoria(
   const filas = await prisma.canje.findMany({
     where: {
       estado: { in: ["CANJEADO", "ANULADO"] },
-      canjeadoEn: { gte: new Date(ahora.getTime() - DIAS_DE_SENALES * DIA) },
+      canjeadoEn: { gte: desdeHaceDias(ahora, DIAS_DE_SENALES) },
     },
     select: {
       usuarioId: true,
@@ -1284,6 +1249,8 @@ const REGISTRO_EN_LISTA = {
   // La cuenta, en las acciones sobre una cuenta (crearla, restablecerle la
   // clave). Nombre y correo: es como la administración la tiene identificada.
   usuario: { select: { id: true, nombre: true, email: true } },
+  // Sólo el nombre del local: quién se postuló se ve adentro.
+  postulacion: { select: { id: true, nombre: true } },
 } satisfies Prisma.RegistroDeAdminSelect;
 
 export type RegistroEnLista = Prisma.RegistroDeAdminGetPayload<{

@@ -15,9 +15,8 @@ export const metadata: Metadata = {
   Esta página es estática y tiene que seguir siéndolo: no lee la sesión ni la
   base. Por eso los dos botones son los mismos para todos —con o sin sesión,
   vecino o comerciante— y el que decide a dónde va cada uno es el servidor al
-  recibir el clic: el middleware pide ingresar a quien no ingresó, `/negocios/
-  alta` manda a su panel a quien ya tiene local, y `/negocios/panel` manda al
-  alta a quien todavía no.
+  recibir el clic: `/negocios/postular` manda al alta a quien ya tiene cuenta y
+  a su panel a quien ya tiene local, y `/negocios/panel` pide ingresar.
 */
 
 const HERRAMIENTAS = [
@@ -61,8 +60,8 @@ const HERRAMIENTAS = [
 
 /*
   Los pasos dicen lo que pasa HOY. El ingreso de siempre va a ser CiDiTuc,
-  pero todavía no está habilitado; mientras tanto la cuenta de cada local la
-  crea la Municipalidad. Como la página es estática no puede preguntar si
+  pero todavía no está habilitado; mientras tanto la cuenta de cada local nace
+  cuando la Municipalidad acepta su postulación. Como la página es estática no puede preguntar si
   CiDiTuc ya está prendido: el texto vale para los dos momentos, y cuando
   CiDiTuc esté conviene revisarlo.
 
@@ -71,24 +70,24 @@ const HERRAMIENTAS = [
 */
 const PASOS = [
   {
-    titulo: "Pedís tu cuenta",
+    titulo: "Te postulás",
     texto:
-      "Mientras el ingreso con CiDiTuc no esté habilitado, la cuenta de cada local la crea la Dirección de Inteligencia Artificial de la Municipalidad: te da el correo de ingreso y una clave temporal.",
-  },
-  {
-    titulo: "Entrás y cargás tu local",
-    texto:
-      "Ingresás, cambiás la clave temporal por una tuya y completás la ficha: nombre, rubro, ubicación, horarios y contacto.",
+      "Completás un formulario corto con tus datos y los de tu local: nombre, rubro, descripción y un WhatsApp. Si ya tenés un puesto, decís cuál.",
   },
   {
     titulo: "La Municipalidad revisa",
     texto:
-      "Verifica el alta antes de publicarla. Mientras tanto podés preparar tus cupones en borrador.",
+      "Mira tu postulación y te responde al WhatsApp que dejaste. Si la acepta, te pasa una clave temporal y tu local ya aparece en el directorio.",
+  },
+  {
+    titulo: "Entrás a tu panel",
+    texto:
+      "Cambiás la clave temporal por una tuya y sumás el logo, las fotos y los horarios.",
   },
   {
     titulo: "Publicás tus beneficios",
     texto:
-      "Con el alta aprobada, tu local aparece en el directorio y tus cupones salen cuando vos lo decidas.",
+      "Tus cupones salen cuando vos lo decidas, con los cupos y las condiciones que pongas.",
   },
 ];
 
@@ -119,18 +118,17 @@ export default function Negocios() {
               <p className="mt-5 max-w-md leading-relaxed text-white/70">
                 Si tenés un comercio en el Mercado del Norte, sumalo. Es
                 gratis, y cada local decide y financia sus propios beneficios.
-                Hoy el primer paso es pedirle una cuenta a la Dirección de
-                Inteligencia Artificial de la Municipalidad.
+                El primer paso es postularte: no hace falta tener una cuenta.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3">
                 {/* Sin `prefetch`: son rutas con sesión, y precargarlas sólo
                     serviría para que el middleware redirija en vano. */}
                 <Link
-                  href="/negocios/alta"
+                  href="/negocios/postular"
                   prefetch={false}
                   className="rounded-full bg-acento-400 px-8 py-4 text-base font-semibold text-tinta-950 transition-all duration-500 ease-[var(--ease-salida)] hover:-translate-y-0.5 hover:bg-acento-300 focus-visible:outline-white"
                 >
-                  Cargar mi local
+                  Postular mi local
                 </Link>
                 <Link
                   href="/negocios/panel"
@@ -141,8 +139,8 @@ export default function Negocios() {
                 </Link>
               </div>
               <p className="mt-5 text-sm text-white/50">
-                Te vamos a pedir que ingreses con la cuenta que te dio la
-                Municipalidad.
+                ¿Ya tenés tu cuenta? Entrá a tu panel con el correo y la clave
+                que te dio la Municipalidad.
               </p>
             </Revelar>
 

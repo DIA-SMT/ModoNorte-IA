@@ -6,12 +6,13 @@ import { BotonImprimir } from "@/components/admin/boton-imprimir";
 import { EncabezadoDePagina } from "@/components/admin/piezas";
 import { CodigoQr } from "@/components/canje/codigo-qr";
 import { Alerta } from "@/components/ui/alerta";
-import { RUTA_ALTA_COMERCIO } from "@/lib/destinos";
+import { RUTA_POSTULACION } from "@/lib/destinos";
+import { hayIngresoCidituc } from "@/lib/cidituc";
 import { origenPublico } from "@/lib/origen";
 
 export const metadata: Metadata = { title: "QR de alta" };
 
-const PASOS = [
+const PASOS_CON_CIDITUC = [
   {
     titulo: "Escaneá el código",
     texto: "Con la cámara del celular. Te lleva a la página de alta.",
@@ -24,6 +25,23 @@ const PASOS = [
     titulo: "Cargá los datos de tu local",
     texto:
       "La Municipalidad revisa el pedido y, cuando lo aprueba, tu local aparece en el directorio y podés publicar cupones.",
+  },
+] as const;
+
+/** Mientras CiDiTuc no esté habilitado, el código lleva a la postulación. */
+const PASOS_SIN_CUENTA = [
+  {
+    titulo: "Escaneá el código",
+    texto: "Con la cámara del celular. Te lleva al formulario.",
+  },
+  {
+    titulo: "Completá tus datos",
+    texto: "Los tuyos y los de tu local. No hace falta tener una cuenta.",
+  },
+  {
+    titulo: "Esperá la respuesta",
+    texto:
+      "La Municipalidad revisa la postulación y te contesta al WhatsApp que dejaste.",
   },
 ] as const;
 
@@ -44,7 +62,8 @@ const PASOS = [
  */
 export default async function QrDeAlta() {
   const origen = origenPublico(process.env.NEXT_PUBLIC_APP_URL, await headers());
-  const destino = origen ? `${origen}${RUTA_ALTA_COMERCIO}` : null;
+  const pasos = hayIngresoCidituc() ? PASOS_CON_CIDITUC : PASOS_SIN_CUENTA;
+  const destino = origen ? `${origen}${RUTA_POSTULACION}` : null;
   // Un cartel que manda a `localhost` no falla con ningún error: se imprime,
   // se pega y nadie puede entrar.
   const esLocal =
@@ -105,7 +124,7 @@ export default async function QrDeAlta() {
           <p className="mt-3 text-sm break-all text-slate-600">{destino}</p>
 
           <ol className="mt-10 grid w-full max-w-2xl gap-6 text-left sm:grid-cols-3 print:grid-cols-3">
-            {PASOS.map((paso, indice) => (
+            {pasos.map((paso, indice) => (
               <li key={paso.titulo}>
                 <span
                   aria-hidden="true"

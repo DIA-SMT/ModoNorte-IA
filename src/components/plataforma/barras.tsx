@@ -3,7 +3,8 @@
 import { useEnPantalla } from "@/components/movimiento/revelar";
 
 interface Props {
-  titulo: string;
+  /** Sin título cuando la tarjeta que las contiene ya lo dice. */
+  titulo?: string;
   unidad: string;
   datos: {
     nombre: string;
@@ -37,8 +38,10 @@ export function Barras({ titulo, unidad, datos, nota }: Props) {
 
   return (
     <div ref={ref}>
-      <h3 className="text-sm font-semibold text-tinta-900">{titulo}</h3>
-      <ul className="mt-6 space-y-4">
+      {titulo && (
+        <h3 className="mb-6 text-sm font-semibold text-tinta-900">{titulo}</h3>
+      )}
+      <ul className="space-y-4">
         {datos.map((d, i) => {
           const texto = d.texto ?? (d.valor ?? 0).toLocaleString("es-AR");
           return (

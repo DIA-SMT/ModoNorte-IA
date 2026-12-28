@@ -1,15 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { ExploradorDeTucus } from "@/components/admin/explorador-de-tucus";
+import { GraficoDeSaldos } from "@/components/admin/graficos";
 import {
-  Cifra,
   ENLACE,
   EncabezadoDePagina,
-  GrillaDeCifras,
   MarcaDeEjemplo,
   MarcoDeTabla,
   Seccion,
 } from "@/components/admin/piezas";
+import {
+  Anillo,
+  Filtros,
+  Indicador,
+  SinDatos,
+} from "@/components/admin/tablero";
 import { Alerta } from "@/components/ui/alerta";
 import { Badge } from "@/components/ui/badge";
 import { estilosBoton } from "@/components/ui/boton";
@@ -25,11 +31,13 @@ import {
 import { adminActual } from "@/lib/admin-datos";
 import { fechaYHora } from "@/lib/fechas";
 import { primero } from "@/lib/filtros-publicos";
-import { formatearTucus } from "@/lib/tucus";
+import { leerPeriodo, tucusEntregados } from "@/lib/tablero";
+import { tableroDeTucus } from "@/lib/tablero-datos";
+import { formatearPesos, formatearTucus } from "@/lib/tucus";
 import {
   buscarCuentasDeTucus,
-  cifrasDeTucus,
   DIAS_DE_AUDITORIA,
+  frenosDeTucus,
   integridadDelRegistro,
   senalesDeTucus,
 } from "@/lib/tucus-auditoria";
@@ -46,11 +54,17 @@ export const metadata: Metadata = { title: "Tucus" };
 
 const RUTA = "/admin/tucus";
 
+const numero = (valor: number) => valor.toLocaleString("es-AR");
+
 type Parametros = Record<string, string | string[] | undefined>;
 
 /**
- * La auditoría de los Tucus: cuántos hay, si el registro está entero, qué
- * conviene revisar y cómo suma cada local.
+ * El tablero y la auditoría de los Tucus: cuántos hay, cómo se mueven, si el
+ * registro está entero, qué conviene revisar y cómo suma cada local.
+ *
+ * El período que se elige arriba vale para los gráficos. Lo que se revisa mira
+ * siempre los últimos 30 días y todos los locales: sus reglas están pensadas
+ * para eso, y un caso raro no puede depender de qué filtro esté puesto.
  *
  * Desde acá se entra a la ficha de una cuenta (de dónde salió cada Tucu) y a
  * la de un local (cada visita que sumó). Las decisiones —congelar, revertir,
@@ -64,9 +78,16 @@ export default async function TucusDeAdmin({
   const [admin, parametros] = await Promise.all([adminActual(), searchParams]);
   const ahora = new Date();
   const q = (primero(parametros.q) ?? "").trim();
+  const dias = leerPeriodo(primero(parametros.dias));
 
-  const [cifras, integridad, senales, encontradas] = await Promise.all([
-    cifrasDeTucus(ahora),
+  const [tablero, frenos, integridad, senales, encontradas] = await Promise.all([
+    tableroDeTucus({
+      ahora,
+      dias,
+      origenPedido: primero(parametros.datos),
+      quienMira: admin,
+    }),
+    frenosDeTucus(),
     integridadDelRegistro(admin),
     senalesDeTucus(ahora, admin),
     q ? buscarCuentasDeTucus(q, admin) : Promise.resolve(null),
@@ -75,6 +96,14 @@ export default async function TucusDeAdmin({
   const haySenales =
     senales.frecuentes.length + senales.cruzadas.length + senales.rafagas.length > 0;
 
+  const { actual, anterior, compras } = tablero;
+  const entregados = tucusEntregados(actual);
+  const alteradas = integridad.problemas.length;
+  const cargas = senales.locales.filter(
+    ({ local }) => local.esEjemplo === (tablero.origen === "ejemplo"),
+  );
+  const maximoDeCargas = Math.max(1, ...cargas.map(({ visitas }) => visitas));
+
   return (
     <div className="space-y-6">
       <EncabezadoDePagina
@@ -82,57 +111,121 @@ export default async function TucusDeAdmin({
         bajada="De dónde salió cada Tucu y si se ganó de verdad. Cada movimiento queda en una libreta encadenada que no se puede modificar sin que se note."
       />
 
-      <GrillaDeCifras className="sm:grid-cols-2 lg:grid-cols-3">
-        <Cifra
-          rotulo="Tucus en circulación"
-          valor={cifras.enCirculacion}
-          nota={`${cifras.cuentasConTucus.toLocaleString("es-AR")} cuentas con saldo`}
-        />
-        <Cifra
-          rotulo={`Compras en ${DIAS_DE_AUDITORIA} días`}
-          valor={cifras.comprasDelPeriodo}
-          nota={`${formatearTucus(cifras.tucusPorCompras)} cargados por compras`}
-        />
-        <Cifra
-          rotulo={`Visitas en ${DIAS_DE_AUDITORIA} días`}
-          valor={cifras.visitasDelPeriodo}
-          nota={`${cifras.cuentasCongeladas} cuentas congeladas · ${cifras.localesBloqueados} locales con las cargas en pausa`}
-        />
-      </GrillaDeCifras>
+      {alteradas > 0 && (
+        <Seccion
+          titulo={`${alteradas} ${alteradas === 1 ? "cuenta tiene" : "cuentas tienen"} el registro alterado`}
+        >
+          <Alerta tipo="error" titulo="Alguien modificó la base por fuera de la aplicación">
+            Estas cuentas tienen movimientos o saldos que la aplicación no
+            escribió. Congelalas y revisá los respaldos de la base.
+          </Alerta>
+          <ul className="mt-4 divide-y divide-tinta-900/10">
+            {integridad.problemas.map((problema) => (
+              <li key={problema.usuarioId} className="py-2.5 text-sm text-slate-700">
+                <Link href={`${RUTA}/cuentas/${problema.usuarioId}`} className={ENLACE}>
+                  {problema.nombre}
+                </Link>
+                : {textoDeVerificacion(problema.resultado, problema.saldo)}
+              </li>
+            ))}
+          </ul>
+        </Seccion>
+      )}
 
-      <Seccion
-        titulo={
-          integridad.problemas.length === 0
-            ? "El registro está íntegro"
-            : `${integridad.problemas.length} ${integridad.problemas.length === 1 ? "cuenta tiene" : "cuentas tienen"} el registro alterado`
-        }
-        nota={`Se verificaron ${integridad.renglones.toLocaleString("es-AR")} movimientos de ${integridad.cuentas.toLocaleString("es-AR")} cuentas: que cada uno coincida con su huella, que no falte ni sobre ninguno y que cada saldo sea la suma de su libreta.${integridad.parcial ? " Hay más movimientos de los que se verifican de una vez: el resto se verifica en la ficha de cada cuenta." : ""}`}
-      >
-        {integridad.problemas.length === 0 ? (
-          <p className="text-sm leading-relaxed text-slate-600">
-            Ningún movimiento fue cambiado, borrado ni agregado por fuera de la
-            aplicación. Los Tucus de cada cuenta salieron de donde dice su
-            libreta.
+      <Filtros ruta={RUTA} dias={dias} tablero={tablero} ahora={ahora} />
+
+      <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Indicador
+          rotulo="Tucus en circulación"
+          valor={tablero.enCirculacion}
+          nota={`Hoy, en ${numero(tablero.cuentasConSaldo)} ${tablero.cuentasConSaldo === 1 ? "cuenta" : "cuentas"} con saldo`}
+        />
+        <Indicador
+          rotulo="Tucus entregados"
+          valor={entregados}
+          antes={tucusEntregados(anterior)}
+          nota={`${numero(actual.compras)} por compras · ${numero(actual.visitas)} por visitas`}
+        />
+        <Indicador
+          rotulo="Tucus usados en beneficios"
+          valor={actual.usados}
+          antes={anterior.usados}
+          nota={
+            entregados > 0
+              ? `De cada 100 entregados, se usaron ${numero(Math.round((actual.usados / entregados) * 100))}`
+              : "No se entregaron Tucus en el período"
+          }
+        />
+        <Indicador
+          rotulo="Compras con Tucus"
+          valor={compras.actual}
+          antes={compras.anterior}
+          nota={`${formatearPesos(compras.importeCentavos)} en compras · ${numero(tablero.visitas)} visitas`}
+        />
+      </dl>
+
+      {tablero.locales.length > 0 ? (
+        <ExploradorDeTucus
+          serie={tablero.serie}
+          total={actual}
+          locales={tablero.locales}
+          porSemana={dias === 84}
+        />
+      ) : (
+        <Seccion titulo="Movimiento de Tucus">
+          <SinDatos>
+            No se movieron Tucus en este período. Cuando los locales carguen
+            compras y visitas, acá se va a ver día por día y local por local.
+          </SinDatos>
+        </Seccion>
+      )}
+
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Seccion
+          titulo={`Tucus en circulación, ${dias === 84 ? "semana por semana" : "día por día"}`}
+          nota={`Los que las personas tenían para usar al cerrar cada ${dias === 84 ? "semana" : "día"}.`}
+          className="min-w-0 xl:col-span-2"
+        >
+          <GraficoDeSaldos
+            // Con otro período es otra curva: se dibuja de nuevo.
+            key={`${dias}-${tablero.origen}`}
+            nombre="Tucus en circulación"
+            serie={tablero.serie}
+            saldos={tablero.saldos}
+            porSemana={dias === 84}
+          />
+        </Seccion>
+
+        <Seccion titulo={alteradas === 0 ? "El registro está íntegro" : "El registro tiene cambios"}>
+          <div className="flex items-center gap-5">
+            <Anillo parte={integridad.cuentas - alteradas} todo={integridad.cuentas} />
+            <p className="text-sm leading-relaxed text-slate-600">
+              {alteradas === 0
+                ? "Ningún movimiento fue cambiado, borrado ni agregado por fuera de la aplicación."
+                : `${numero(integridad.cuentas - alteradas)} de ${numero(integridad.cuentas)} cuentas están en orden. Las otras están arriba.`}
+            </p>
+          </div>
+          <dl className="mt-6 space-y-3 text-sm">
+            {[
+              ["Movimientos verificados", integridad.renglones] as const,
+              ["Cuentas verificadas", integridad.cuentas] as const,
+              ["Cuentas congeladas", frenos.cuentasCongeladas] as const,
+              ["Locales con las cargas en pausa", frenos.localesEnPausa] as const,
+            ].map(([rotulo, valor]) => (
+              <div key={rotulo} className="flex justify-between gap-4">
+                <dt className="text-slate-600">{rotulo}</dt>
+                <dd className="font-medium text-tinta-900 tabular-nums">{numero(valor)}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-5 border-t border-tinta-900/10 pt-4 text-xs leading-relaxed text-slate-500">
+            Se controla que cada movimiento coincida con su huella, que no falte
+            ni sobre ninguno y que cada saldo sea la suma de su libreta.
+            {integridad.parcial &&
+              " Hay más movimientos de los que se verifican de una vez: el resto se verifica en la ficha de cada cuenta."}
           </p>
-        ) : (
-          <>
-            <Alerta tipo="error" titulo="Alguien modificó la base por fuera de la aplicación">
-              Estas cuentas tienen movimientos o saldos que la aplicación no
-              escribió. Congelalas y revisá los respaldos de la base.
-            </Alerta>
-            <ul className="mt-4 divide-y divide-tinta-900/10">
-              {integridad.problemas.map((problema) => (
-                <li key={problema.usuarioId} className="py-2.5 text-sm text-slate-700">
-                  <Link href={`${RUTA}/cuentas/${problema.usuarioId}`} className={ENLACE}>
-                    {problema.nombre}
-                  </Link>
-                  : {textoDeVerificacion(problema.resultado, problema.saldo)}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </Seccion>
+        </Seccion>
+      </div>
 
       <section
         aria-labelledby="titulo-senales"
@@ -292,7 +385,7 @@ export default async function TucusDeAdmin({
           mismos». Repetidores son los vecinos con {VISITAS_PARA_REPETIDOR} o más
           cargas en ese local.
         </p>
-        {senales.locales.length === 0 ? (
+        {cargas.length === 0 ? (
           <p className="text-sm text-slate-500">Todavía no hay cargas en el período.</p>
         ) : (
           <MarcoDeTabla>
@@ -307,7 +400,7 @@ export default async function TucusDeAdmin({
                 </tr>
               </TablaCabecera>
               <TablaCuerpo>
-                {senales.locales.map((fila) => (
+                {cargas.map((fila) => (
                   <TablaFila key={fila.local.id}>
                     <Td>
                       <span className="flex flex-wrap items-center gap-2">
@@ -322,7 +415,19 @@ export default async function TucusDeAdmin({
                         )}
                       </span>
                     </Td>
-                    <Td className="text-right tabular-nums">{fila.visitas}</Td>
+                    <Td className="tabular-nums">
+                      <span className="flex min-w-40 items-center gap-3">
+                        <span aria-hidden="true" className="h-2 flex-1">
+                          <span
+                            className="block h-full rounded-r-[4px] bg-municipal-500"
+                            style={{ width: `${(fila.visitas / maximoDeCargas) * 100}%` }}
+                          />
+                        </span>
+                        <span className="w-10 text-right font-medium text-tinta-900">
+                          {numero(fila.visitas)}
+                        </span>
+                      </span>
+                    </Td>
                     <Td className="text-right tabular-nums">{fila.vecinos}</Td>
                     <Td className="text-right tabular-nums">{fila.repetidores}</Td>
                     <Td className="text-right tabular-nums">{fila.anuladas}</Td>

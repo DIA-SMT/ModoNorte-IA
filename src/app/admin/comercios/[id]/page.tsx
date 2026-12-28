@@ -9,6 +9,7 @@ import {
   suspenderComercio,
 } from "@/actions/admin";
 import { AccionConMotivo, AccionDirecta } from "@/components/admin/acciones";
+import { GraficoDeAtenciones } from "@/components/admin/graficos";
 import {
   Cifra,
   Dato,
@@ -54,6 +55,8 @@ import {
 } from "@/lib/etiquetas";
 import { fechaYHora, textoHasta } from "@/lib/fechas";
 import { primero } from "@/lib/filtros-publicos";
+import { totalDe } from "@/lib/tablero";
+import { serieDelLocal } from "@/lib/tablero-datos";
 
 export const metadata: Metadata = { title: "Comercio" };
 
@@ -98,7 +101,7 @@ function textoDeEstado(comercio: ComercioParaAdmin): {
       return {
         titulo: "El local está publicado",
         texto:
-          "Aparece en el directorio y publica cupones sin revisión previa. Si hace falta sacarlo, se suspende con un motivo.",
+          "Aparece en el directorio y publica cupones sin revisión previa. Los cambios de su ficha se revisan antes de verse, en «Revisiones». Si hace falta sacarlo, se suspende con un motivo.",
       };
     case "RECHAZADO":
       return {
@@ -135,6 +138,7 @@ export default async function ComercioDeAdmin({
   const ahora = new Date();
   const comercio = await obtenerComercioParaAdmin(id, ahora, admin);
   if (!comercio) notFound();
+  const serie = await serieDelLocal(comercio, ahora, admin);
 
   const clave = primero(parametros.aviso) ?? "";
   const aviso = Object.hasOwn(AVISOS, clave) ? AVISOS[clave] : undefined;
@@ -226,7 +230,10 @@ export default async function ComercioDeAdmin({
           {decisiones.includes("aprobar") && (
             <AccionDirecta
               accion={aprobarComercio}
-              campos={campos}
+              campos={{
+                ...campos,
+                version: comercio.actualizadoEn.toISOString(),
+              }}
               confirmacion={`¿Aprobar el alta de «${comercio.nombre}»? El local pasa a verse en el directorio y puede publicar cupones.`}
             >
               Aprobar el alta
@@ -372,6 +379,15 @@ export default async function ComercioDeAdmin({
               Ver los canjes de este local
             </Link>
           </p>
+        )}
+        {serie && serie.some(({ cuenta }) => totalDe(cuenta) > 0) && (
+          <Seccion
+            titulo="Movimiento por día"
+            nota="Lo que atendió en el mostrador en los últimos 30 días."
+            className="mt-4"
+          >
+            <GraficoDeAtenciones serie={serie} porSemana={false} />
+          </Seccion>
         )}
       </section>
 

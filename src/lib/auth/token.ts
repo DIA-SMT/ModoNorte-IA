@@ -78,9 +78,10 @@ export function esRol(valor: unknown): valor is Rol {
  * Se exige una longitud mínima porque HS256 no se queja de una clave corta:
  * firma igual, sólo que se puede romper a fuerza bruta.
  *
- * Se exporta para un solo uso más: el token de la cookie de demostración
- * (src/lib/demo-token.ts), que se firma con este secreto y se distingue del de
- * sesión por su propósito (`aud`).
+ * Se exporta para dos usos más, que se firman con este secreto y se distinguen
+ * del de sesión por su propósito (`aud`): la cookie de demostración
+ * (src/lib/demo-token.ts) y la de quien llega desde el botón de CiDiTuc
+ * (src/lib/cidituc-pendiente.ts).
  */
 export function secretoDeFirma(): Uint8Array {
   const valor = process.env.SESION_SECRETO;

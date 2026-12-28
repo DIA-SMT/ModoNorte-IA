@@ -8,6 +8,7 @@ import {
   type CifraPublica,
   type OrigenDeLosDatos,
 } from "@/lib/indicadores";
+import { desdeHaceDias } from "@/lib/tablero";
 
 /**
  * Los indicadores públicos de `/datos`.
@@ -32,8 +33,6 @@ import {
  *
  * Sólo servidor.
  */
-
-const DIA = 24 * 60 * 60 * 1000;
 
 export interface IndicadoresPublicos {
   origen: OrigenDeLosDatos;
@@ -98,7 +97,7 @@ export async function indicadoresPublicos(
       prisma.canje.count({
         where: {
           ...canjeado,
-          canjeadoEn: { gte: new Date(ahora.getTime() - 30 * DIA) },
+          canjeadoEn: { gte: desdeHaceDias(ahora, 30) },
         },
       }),
       prisma.comercio.groupBy({

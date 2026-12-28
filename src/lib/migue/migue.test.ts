@@ -80,7 +80,7 @@ describe("Migue en el sitio", () => {
     const nada = openrouter(() => contesta("x"));
     const r2 = await responderPublico({ conexion: conexion(nada.fetchFalso, null), tope: tope(), datos }, { pregunta: "como sumo mi comercio", historial: [] }, null);
     expect(r2.resultado).toBe("fallback");
-    expect(r2.enlaces[0]?.href).toBe("/negocios");
+    expect(r2.enlaces[0]?.href).toBe("/negocios/postular");
     expect(nada.pedidos).toHaveLength(0);
 
     const lleno = openrouter(() => contesta("x"));

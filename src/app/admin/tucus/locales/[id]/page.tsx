@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AccionConMotivo, AccionDirecta } from "@/components/admin/acciones";
+import { GraficoDeTucus } from "@/components/admin/graficos";
 import {
   Dato,
   ENLACE,
@@ -24,6 +25,8 @@ import {
 import { bloquearVisitas, desbloquearVisitas, revertirVisita } from "@/actions/tucus-admin";
 import { adminActual } from "@/lib/admin-datos";
 import { fechaYHora } from "@/lib/fechas";
+import { tucusEntregados } from "@/lib/tablero";
+import { serieDelLocal } from "@/lib/tablero-datos";
 import { formatearPesos } from "@/lib/tucus";
 import { primero } from "@/lib/filtros-publicos";
 import {
@@ -75,6 +78,7 @@ export default async function VisitasDeUnLocal({
   if (!datos) notFound();
 
   const { local, visitas } = datos;
+  const serie = await serieDelLocal(local, ahora, admin);
   const clave = primero(parametros.aviso) ?? "";
   const aviso = Object.hasOwn(AVISOS, clave) ? AVISOS[clave] : undefined;
   const puedeActuar = !admin.esDemo || local.esEjemplo;
@@ -146,6 +150,15 @@ export default async function VisitasDeUnLocal({
           </div>
         )}
       </Seccion>
+
+      {serie?.some(({ tucus }) => tucusEntregados(tucus) + tucus.usados > 0) && (
+        <Seccion
+          titulo="Tucus por día"
+          nota="Para arriba, los que entregó. Para abajo, los que le usaron para pagar beneficios."
+        >
+          <GraficoDeTucus serie={serie} porSemana={false} />
+        </Seccion>
+      )}
 
       <div className="space-y-3">
         <h2 className="titulo text-xl text-tinta-900">Cada carga</h2>

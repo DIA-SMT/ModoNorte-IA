@@ -73,10 +73,13 @@ export const APPS: Record<AppMigue, { nombre: string; para: string; enlaces: Rea
   },
   admin: {
     nombre: "Administración de MODO NORTE+",
-    para: "el panel municipal: revisar las altas de los comercios, crear cuentas, moderar cupones y auditar los Tucus",
+    para: "el panel municipal: revisar las postulaciones, las altas de los comercios y los cambios de sus fichas, crear cuentas, moderar cupones y auditar los Tucus",
     enlaces: [
       { href: "/admin", etiqueta: "Resumen" },
+      { href: "/admin/datos", etiqueta: "Datos" },
+      { href: "/admin/postulaciones", etiqueta: "Postulaciones" },
       { href: "/admin/comercios", etiqueta: "Comercios" },
+      { href: "/admin/revisiones", etiqueta: "Revisiones" },
       { href: "/admin/cuentas", etiqueta: "Cuentas" },
       { href: "/admin/cupones", etiqueta: "Cupones" },
       { href: "/admin/canjes", etiqueta: "Canjes" },
@@ -369,6 +372,11 @@ export const PANTALLAS: readonly PantallaMigue[] = [
         pregunta: "¿Qué datos ve la gente?",
         respuesta: "Los de la ficha: nombre, rubro, ubicación, horarios, descripción, contacto y fotos. El responsable y el CUIT no se publican.",
       },
+      {
+        pregunta: "Cambié algo y no se ve, ¿por qué?",
+        respuesta:
+          "Con el local aprobado, los cambios de la ficha se revisan antes de publicarse, y mientras tanto se sigue viendo lo anterior. En la ficha ves qué está en revisión y, si algo no se publicó, el motivo. Lo que quitás se saca en el momento.",
+      },
     ],
   },
   {
@@ -386,7 +394,7 @@ export const PANTALLAS: readonly PantallaMigue[] = [
       {
         pregunta: "Mi alta está pendiente, ¿qué hago?",
         respuesta:
-          "La Municipalidad revisa el alta antes de publicar tu local. Mientras tanto podés completar la ficha y preparar cupones en borrador. Si la rechaza, en tu panel ves el motivo y podés reenviarla.",
+          "La Municipalidad revisa el alta antes de publicar tu local. Mientras tanto podés sumar el logo, las fotos y los horarios en la ficha, y preparar cupones en borrador. Si la rechaza, en tu panel ves el motivo y podés reenviarla.",
       },
       {
         pregunta: "¿Cómo instalo Mi local en el celular?",
@@ -397,6 +405,40 @@ export const PANTALLAS: readonly PantallaMigue[] = [
 
   // ── Administración ───────────────────────────────────────────────────
   {
+    id: "admin-datos",
+    app: "admin",
+    nombre: "Datos",
+    ruta: /^\/admin\/datos/,
+    queEs: "El tablero del programa: compras, canjes, Tucus entregados y usados, personas y locales con movimiento en 7 días, 30 días o 12 semanas, comparados con el período anterior.",
+    preguntas: [
+      {
+        pregunta: "¿Qué es una atención?",
+        respuesta: "Cada vez que un local registró a alguien en el mostrador: una compra, un canje o una visita sin compra. Si en la misma carga hubo compra y visita, cuenta una sola vez.",
+      },
+      {
+        pregunta: "¿En qué se diferencia de los Datos del sitio?",
+        respuesta: "Los del sitio son públicos: no nombran locales y los números muy chicos salen como «menos de 5». Acá van exactos y local por local, sólo para la administración.",
+      },
+    ],
+  },
+  {
+    id: "admin-postulaciones",
+    app: "admin",
+    nombre: "Postulaciones",
+    ruta: /^\/admin\/postulaciones/,
+    queEs: "Las personas que quieren sumar su local y todavía no tienen cuenta. Aceptar una crea la cuenta y publica el local; rechazarla pide un motivo.",
+    preguntas: [
+      {
+        pregunta: "¿Cómo acepto una postulación?",
+        respuesta: "Abrila, verificá los datos, poné la planta y el número de local y tocá «Aceptar». Se crean la cuenta y el local, y te muestra una clave temporal una sola vez para que se la pases a la persona.",
+      },
+      {
+        pregunta: "¿Cómo le aviso a la persona?",
+        respuesta: "Con «Avisar por WhatsApp», que abre el mensaje ya escrito para que lo revises y lo mandes. El sistema no avisa solo.",
+      },
+    ],
+  },
+  {
     id: "admin-comercios",
     app: "admin",
     nombre: "Comercios",
@@ -406,6 +448,23 @@ export const PANTALLAS: readonly PantallaMigue[] = [
       {
         pregunta: "¿Cómo apruebo un comercio?",
         respuesta: "Abrí el comercio, revisá la ficha y tocá aprobar: queda publicado en el directorio. Si rechazás o suspendés, escribí el motivo: el comerciante lo lee en su panel.",
+      },
+    ],
+  },
+  {
+    id: "admin-revisiones",
+    app: "admin",
+    nombre: "Revisiones",
+    ruta: /^\/admin\/revisiones/,
+    queEs: "Los cambios de ficha que mandan los locales ya aprobados. Hasta que se decide, los vecinos ven lo anterior. El nombre, el rubro, la ubicación y el contacto los revisa siempre una persona.",
+    preguntas: [
+      {
+        pregunta: "¿Cómo reviso un cambio?",
+        respuesta: "Compará «Se ve ahora» con «Quiere poner» y tocá «Publicar». Si no corresponde, tocá «No publicar» y escribí el motivo: el comerciante lo lee en su panel y puede mandarlo de nuevo.",
+      },
+      {
+        pregunta: "¿Qué es «Publicados por Migue»?",
+        respuesta: "Los cambios de descripción, horarios, logo o portada que se publicaron solos después de una primera mirada automática. Si alguno no va, lo bajás con un motivo: vuelve lo anterior y, por 30 días, a ese local lo revisa sólo una persona.",
       },
     ],
   },
@@ -453,7 +512,7 @@ export const PANTALLAS: readonly PantallaMigue[] = [
     app: "admin",
     nombre: "Tucus",
     ruta: /^\/admin\/tucus/,
-    queEs: "De dónde salió cada Tucu y si se ganó de verdad. Cada movimiento queda en una libreta encadenada que no se puede modificar sin que se note. Se busca una cuenta o se abre un local para ver sus movimientos, y a un local se le puede quitar la posibilidad de cargar Tucus mientras se revisan cargas sospechosas.",
+    queEs: "El tablero de los Tucus: cuántos hay en circulación, cuántos se entregaron y se usaron por día, y local por local (al tocar un local, el gráfico muestra sólo lo suyo). También de dónde salió cada Tucu y si se ganó de verdad. Cada movimiento queda en una libreta encadenada que no se puede modificar sin que se note. Se busca una cuenta o se abre un local para ver sus movimientos, y a un local se le puede quitar la posibilidad de cargar Tucus mientras se revisan cargas sospechosas.",
     preguntas: [
       {
         pregunta: "¿Qué es la libreta encadenada?",
@@ -496,11 +555,11 @@ export const PANTALLAS: readonly PantallaMigue[] = [
     app: "admin",
     nombre: "Resumen",
     ruta: /^\/admin/,
-    queEs: "Lo que espera una decisión (altas pendientes) y cómo viene el programa.",
+    queEs: "Lo que espera una decisión (postulaciones, altas y cambios) y un tablero de los últimos 30 días: compras, canjes, Tucus entregados y usados, y los últimos movimientos.",
     preguntas: [
       {
         pregunta: "¿Qué tengo pendiente?",
-        respuesta: "En el Resumen ves las altas de comercios que esperan tu revisión. Las resolvés en «Comercios».",
+        respuesta: "En el Resumen ves lo que espera tu revisión: las postulaciones, las altas y los cambios de fichas. Cada uno tiene su botón.",
       },
     ],
   },

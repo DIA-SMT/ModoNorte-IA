@@ -9,6 +9,7 @@ import {
   telefonoOpcional,
   texto,
   textoOpcional,
+  whatsapp,
   whatsappOpcional,
 } from "@/lib/validations/comunes";
 
@@ -89,13 +90,24 @@ const sitioWebEnlazable = z
     return conProtocolo;
   });
 
+/**
+ * El navegador manda los saltos de línea como `\r\n` y lo que escribe la IA
+ * viene con `\n`. Se guardan siempre igual: si no, volver a guardar la misma
+ * descripción parecería un cambio, y los cambios se revisan.
+ */
+const descripcion = z.preprocess(
+  (valor) =>
+    typeof valor === "string" ? valor.replace(/\r\n?/g, "\n") : valor,
+  texto(10, LARGOS_COMERCIO.descripcion, "La descripción"),
+);
+
 /** Los datos de la ficha, sin las imágenes (que viajan como archivos). */
 export const fichaDeComercioSchema = z.object({
   nombre: texto(2, LARGOS_COMERCIO.nombre, "El nombre del local"),
   rubro: z.enum(RUBROS_VALIDOS, {
     errorMap: () => ({ message: "Elegí el rubro del local." }),
   }),
-  descripcion: texto(10, LARGOS_COMERCIO.descripcion, "La descripción"),
+  descripcion,
   planta: z.enum(PLANTAS_VALIDAS, {
     errorMap: () => ({ message: "Elegí en qué planta está el local." }),
   }),
@@ -139,9 +151,51 @@ export const CAMPOS_DE_FICHA = [
   "cuit",
 ] as const satisfies ReadonlyArray<keyof FichaDeComercio>;
 
-/** El alta: la ficha más la aceptación de las condiciones de adhesión. */
-export const altaDeComercioSchema = fichaDeComercioSchema.extend({
-  aceptaCondiciones: casilla.refine((valor) => valor, {
-    message: "Para pedir el alta tenés que aceptar las condiciones de adhesión.",
-  }),
+/**
+ * El alta: lo mínimo para revisarla y publicarla, y la aceptación de las
+ * condiciones.
+ *
+ * Es más corta que la ficha a propósito, como la de FerIA: el logo, la portada,
+ * los horarios y el CUIT se cargan después, en «Ficha del local». El WhatsApp
+ * acá es obligatorio —en la ficha no— porque es la forma de contactar a quien
+ * pide el alta.
+ *
+ * Al responsable no se lo pide siempre: con CiDiTuc sale de la cuenta, y la
+ * acción ni mira lo que venga en el formulario.
+ */
+export const altaDeComercioSchema = fichaDeComercioSchema
+  .pick({
+    nombre: true,
+    rubro: true,
+    descripcion: true,
+    planta: true,
+    numeroLocal: true,
+    telefono: true,
+    instagram: true,
+    sitioWeb: true,
+  })
+  .extend({
+    whatsapp,
+    aceptaCondiciones: casilla.refine((valor) => valor, {
+      message:
+        "Para pedir el alta tenés que aceptar las condiciones de adhesión.",
+    }),
+  });
+
+/** Para las cuentas que no vienen de CiDiTuc: además, quién responde. */
+export const altaConResponsableSchema = altaDeComercioSchema.extend({
+  responsable: fichaDeComercioSchema.shape.responsable,
 });
+
+export const CAMPOS_DEL_ALTA = [
+  "nombre",
+  "rubro",
+  "descripcion",
+  "planta",
+  "numeroLocal",
+  "whatsapp",
+  "telefono",
+  "instagram",
+  "sitioWeb",
+  "responsable",
+] as const satisfies ReadonlyArray<keyof FichaDeComercio>;

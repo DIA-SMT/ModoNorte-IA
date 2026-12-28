@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
-import { AreaTexto, Campo, Entrada, Seleccion } from "@/components/ui/campo";
+import { CampoDescripcion } from "@/components/comerciante/campo-descripcion";
+import { Campo, Entrada, Seleccion } from "@/components/ui/campo";
 import { CampoImagen } from "@/components/ui/campo-imagen";
 import { formatearCuit } from "@/lib/cuit";
 import { opcionesDe, PLANTAS, RUBROS } from "@/lib/etiquetas";
@@ -8,9 +9,9 @@ import { LARGOS_COMERCIO } from "@/lib/validations/comercio";
 import { formatearWhatsapp } from "@/lib/whatsapp";
 
 /**
- * Los campos de la ficha de un local. Los comparten el alta y «Mi local», para
- * que lo que se pide al entrar y lo que se edita después sea lo mismo y esté
- * escrito una sola vez.
+ * Los campos de la ficha de un local. El alta usa una parte
+ * (`CamposDeIdentidad`, `CampoWhatsapp`, `CamposDeContacto`) y «Ficha del
+ * local» todos, para que cada campo esté escrito una sola vez.
  *
  * No tiene estado: los campos son no controlados (`defaultValue`) y los lee el
  * formulario al enviarse.
@@ -59,7 +60,7 @@ export const FICHA_VACIA: ValoresDeFicha = {
  * que se hace quien está por escribir su CUIT o su celular, y se la hace en
  * ese campo, no tres pantallas más arriba.
  */
-function Marca({ publico }: { publico: boolean }) {
+export function Marca({ publico }: { publico: boolean }) {
   return (
     <span
       className={
@@ -74,7 +75,7 @@ function Marca({ publico }: { publico: boolean }) {
   );
 }
 
-function Seccion({
+export function Seccion({
   titulo,
   bajada,
   children,
@@ -84,7 +85,7 @@ function Seccion({
   children: ReactNode;
 }) {
   return (
-    <fieldset className="min-w-0 border-t border-tinta-900/10 pt-8 first:border-t-0 first:pt-0">
+    <fieldset className="min-w-0 border-t border-tinta-900/10 pt-8 first-of-type:border-t-0 first-of-type:pt-0">
       <legend className="titulo float-left w-full text-2xl text-tinta-900">
         {titulo}
       </legend>
@@ -96,13 +97,234 @@ function Seccion({
   );
 }
 
+type PropsDeCampos = {
+  valores: ValoresDeFicha;
+  errores?: Record<string, string[]>;
+};
+
+/**
+ * Nombre, rubro, planta y número. Los comparten la postulación, el alta y la
+ * ficha. En la postulación el lugar es opcional: puede no tener un puesto.
+ */
+export function CamposDeIdentidad({
+  valores,
+  errores,
+  lugarOpcional = false,
+}: PropsDeCampos & { lugarOpcional?: boolean }) {
+  return (
+    <>
+      <Campo
+        htmlFor="nombre"
+        etiqueta={
+          <>
+            Nombre del local <Marca publico />
+          </>
+        }
+        errores={errores?.nombre}
+        requerido
+        className="sm:col-span-2"
+      >
+        <Entrada
+          name="nombre"
+          defaultValue={valores.nombre}
+          maxLength={LARGOS_COMERCIO.nombre}
+          autoComplete="organization"
+          errores={errores?.nombre}
+          required
+        />
+      </Campo>
+
+      <Campo
+        htmlFor="rubro"
+        etiqueta={
+          <>
+            Rubro <Marca publico />
+          </>
+        }
+        errores={errores?.rubro}
+        requerido
+      >
+        <Seleccion
+          name="rubro"
+          opciones={opcionesDe(RUBROS)}
+          placeholder="Elegí un rubro"
+          defaultValue={valores.rubro}
+          errores={errores?.rubro}
+          required
+        />
+      </Campo>
+
+      <Campo
+        htmlFor="planta"
+        etiqueta={
+          <>
+            Planta <Marca publico />
+          </>
+        }
+        errores={errores?.planta}
+        requerido={!lugarOpcional}
+      >
+        <Seleccion
+          name="planta"
+          opciones={opcionesDe(PLANTAS)}
+          placeholder={lugarOpcional ? "Todavía no tengo" : "Elegí la planta"}
+          defaultValue={valores.planta}
+          errores={errores?.planta}
+          required={!lugarOpcional}
+        />
+      </Campo>
+
+      <Campo
+        htmlFor="numeroLocal"
+        etiqueta={
+          <>
+            Número de local <Marca publico />
+          </>
+        }
+        ayuda={
+          lugarOpcional
+            ? "Sólo si ya tenés un puesto, como figura en el edificio: «12», «Isla 3»."
+            : "Como figura en el edificio: «12», «Isla 3»."
+        }
+        errores={errores?.numeroLocal}
+        requerido={!lugarOpcional}
+      >
+        <Entrada
+          name="numeroLocal"
+          defaultValue={valores.numeroLocal}
+          maxLength={LARGOS_COMERCIO.numeroLocal}
+          errores={errores?.numeroLocal}
+          required={!lugarOpcional}
+        />
+      </Campo>
+    </>
+  );
+}
+
+/** El WhatsApp, que en el alta va con los datos obligatorios. */
+export function CampoWhatsapp({
+  valores,
+  errores,
+  requerido = false,
+}: PropsDeCampos & { requerido?: boolean }) {
+  return (
+    <Campo
+      htmlFor="whatsapp"
+      etiqueta={
+        <>
+          WhatsApp <Marca publico />
+        </>
+      }
+      ayuda="Con característica, sin el 15: 381 512-3456."
+      errores={errores?.whatsapp}
+      requerido={requerido}
+    >
+      <Entrada
+        name="whatsapp"
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        defaultValue={
+          valores.whatsapp ? formatearWhatsapp(valores.whatsapp) : ""
+        }
+        maxLength={40}
+        errores={errores?.whatsapp}
+        required={requerido}
+      />
+    </Campo>
+  );
+}
+
+/**
+ * Las formas de contacto. En el alta el WhatsApp es obligatorio, porque es por
+ * donde se le avisa a quien la pide; en la ficha se puede sacar.
+ */
+export function CamposDeContacto({
+  valores,
+  errores,
+  conWhatsapp = true,
+}: PropsDeCampos & { conWhatsapp?: boolean }) {
+  return (
+    <>
+      {conWhatsapp && <CampoWhatsapp valores={valores} errores={errores} />}
+
+      <Campo
+        htmlFor="telefono"
+        etiqueta={
+          <>
+            Teléfono <Marca publico />
+          </>
+        }
+        ayuda="Un fijo u otro número de contacto."
+        errores={errores?.telefono}
+      >
+        <Entrada
+          name="telefono"
+          type="tel"
+          inputMode="tel"
+          defaultValue={valores.telefono ?? ""}
+          maxLength={40}
+          errores={errores?.telefono}
+        />
+      </Campo>
+
+      <Campo
+        htmlFor="instagram"
+        etiqueta={
+          <>
+            Instagram <Marca publico />
+          </>
+        }
+        ayuda="Tu usuario, por ejemplo @milocal."
+        errores={errores?.instagram}
+      >
+        <Entrada
+          name="instagram"
+          defaultValue={valores.instagram ? `@${valores.instagram}` : ""}
+          maxLength={120}
+          autoCapitalize="none"
+          spellCheck={false}
+          errores={errores?.instagram}
+        />
+      </Campo>
+
+      <Campo
+        htmlFor="sitioWeb"
+        etiqueta={
+          <>
+            Sitio web <Marca publico />
+          </>
+        }
+        ayuda="Si tenés una página propia."
+        errores={errores?.sitioWeb}
+      >
+        <Entrada
+          name="sitioWeb"
+          type="text"
+          inputMode="url"
+          defaultValue={valores.sitioWeb ?? ""}
+          maxLength={200}
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder="www.milocal.com.ar"
+          errores={errores?.sitioWeb}
+        />
+      </Campo>
+    </>
+  );
+}
+
 export function CamposDeFicha({
   valores,
   errores,
+  conAyudaDeIA,
+  dniDelResponsable,
   children,
-}: {
-  valores: ValoresDeFicha;
-  errores?: Record<string, string[]>;
+}: PropsDeCampos & {
+  /** ¿Se ofrece la ayuda para escribir la descripción? */
+  conAyudaDeIA: boolean;
+  /** Con CiDiTuc, el responsable no se edita: es quien dice la cuenta. */
+  dniDelResponsable: string | null;
   /** Lo que cada formulario agrega debajo de las imágenes (quitarlas, por ejemplo). */
   children?: ReactNode;
 }) {
@@ -112,86 +334,7 @@ export function CamposDeFicha({
         titulo="Tu local"
         bajada="Es lo que van a leer los vecinos en la página de tu local y en el directorio del Mercado."
       >
-        <Campo
-          htmlFor="nombre"
-          etiqueta={
-            <>
-              Nombre del local <Marca publico />
-            </>
-          }
-          errores={errores?.nombre}
-          requerido
-          className="sm:col-span-2"
-        >
-          <Entrada
-            name="nombre"
-            defaultValue={valores.nombre}
-            maxLength={LARGOS_COMERCIO.nombre}
-            autoComplete="organization"
-            errores={errores?.nombre}
-            required
-          />
-        </Campo>
-
-        <Campo
-          htmlFor="rubro"
-          etiqueta={
-            <>
-              Rubro <Marca publico />
-            </>
-          }
-          errores={errores?.rubro}
-          requerido
-        >
-          <Seleccion
-            name="rubro"
-            opciones={opcionesDe(RUBROS)}
-            placeholder="Elegí un rubro"
-            defaultValue={valores.rubro}
-            errores={errores?.rubro}
-            required
-          />
-        </Campo>
-
-        <Campo
-          htmlFor="planta"
-          etiqueta={
-            <>
-              Planta <Marca publico />
-            </>
-          }
-          errores={errores?.planta}
-          requerido
-        >
-          <Seleccion
-            name="planta"
-            opciones={opcionesDe(PLANTAS)}
-            placeholder="Elegí la planta"
-            defaultValue={valores.planta}
-            errores={errores?.planta}
-            required
-          />
-        </Campo>
-
-        <Campo
-          htmlFor="numeroLocal"
-          etiqueta={
-            <>
-              Número de local <Marca publico />
-            </>
-          }
-          ayuda="Como figura en el edificio: «12», «Isla 3»."
-          errores={errores?.numeroLocal}
-          requerido
-        >
-          <Entrada
-            name="numeroLocal"
-            defaultValue={valores.numeroLocal}
-            maxLength={LARGOS_COMERCIO.numeroLocal}
-            errores={errores?.numeroLocal}
-            required
-          />
-        </Campo>
+        <CamposDeIdentidad valores={valores} errores={errores} />
 
         <Campo
           htmlFor="horarios"
@@ -211,118 +354,23 @@ export function CamposDeFicha({
           />
         </Campo>
 
-        <Campo
-          htmlFor="descripcion"
+        <CampoDescripcion
+          valor={valores.descripcion}
           etiqueta={
             <>
               Descripción <Marca publico />
             </>
           }
-          ayuda={`Qué vendés o qué hacés, en pocas líneas. Hasta ${LARGOS_COMERCIO.descripcion} caracteres.`}
           errores={errores?.descripcion}
-          requerido
-          className="sm:col-span-2"
-        >
-          <AreaTexto
-            name="descripcion"
-            defaultValue={valores.descripcion}
-            maxLength={LARGOS_COMERCIO.descripcion}
-            rows={4}
-            errores={errores?.descripcion}
-            required
-          />
-        </Campo>
+          conAyuda={conAyudaDeIA}
+        />
       </Seccion>
 
       <Seccion
         titulo="Contacto"
         bajada="Todos son opcionales. Los que completes aparecen en la página de tu local para que te escriban o te llamen; los que dejes vacíos no se muestran."
       >
-        <Campo
-          htmlFor="whatsapp"
-          etiqueta={
-            <>
-              WhatsApp <Marca publico />
-            </>
-          }
-          ayuda="Con característica, sin el 15: 381 512-3456."
-          errores={errores?.whatsapp}
-        >
-          <Entrada
-            name="whatsapp"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            defaultValue={
-              valores.whatsapp ? formatearWhatsapp(valores.whatsapp) : ""
-            }
-            maxLength={40}
-            errores={errores?.whatsapp}
-          />
-        </Campo>
-
-        <Campo
-          htmlFor="telefono"
-          etiqueta={
-            <>
-              Teléfono <Marca publico />
-            </>
-          }
-          ayuda="Un fijo u otro número de contacto."
-          errores={errores?.telefono}
-        >
-          <Entrada
-            name="telefono"
-            type="tel"
-            inputMode="tel"
-            defaultValue={valores.telefono ?? ""}
-            maxLength={40}
-            errores={errores?.telefono}
-          />
-        </Campo>
-
-        <Campo
-          htmlFor="instagram"
-          etiqueta={
-            <>
-              Instagram <Marca publico />
-            </>
-          }
-          ayuda="Tu usuario, por ejemplo @milocal."
-          errores={errores?.instagram}
-        >
-          <Entrada
-            name="instagram"
-            defaultValue={valores.instagram ? `@${valores.instagram}` : ""}
-            maxLength={120}
-            autoCapitalize="none"
-            spellCheck={false}
-            errores={errores?.instagram}
-          />
-        </Campo>
-
-        <Campo
-          htmlFor="sitioWeb"
-          etiqueta={
-            <>
-              Sitio web <Marca publico />
-            </>
-          }
-          ayuda="Si tenés una página propia."
-          errores={errores?.sitioWeb}
-        >
-          <Entrada
-            name="sitioWeb"
-            type="text"
-            inputMode="url"
-            defaultValue={valores.sitioWeb ?? ""}
-            maxLength={200}
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder="www.milocal.com.ar"
-            errores={errores?.sitioWeb}
-          />
-        </Campo>
+        <CamposDeContacto valores={valores} errores={errores} />
       </Seccion>
 
       <Seccion
@@ -354,26 +402,40 @@ export function CamposDeFicha({
         titulo="Para la revisión municipal"
         bajada="Estos datos los ve sólo el personal de la Municipalidad que revisa las altas. No aparecen en ninguna página pública."
       >
-        <Campo
-          htmlFor="responsable"
-          etiqueta={
-            <>
+        {dniDelResponsable ? (
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium text-slate-700">
               Responsable <Marca publico={false} />
-            </>
-          }
-          ayuda="Nombre y apellido de quien responde por el local."
-          errores={errores?.responsable}
-          requerido
-        >
-          <Entrada
-            name="responsable"
-            defaultValue={valores.responsable}
-            maxLength={LARGOS_COMERCIO.responsable}
-            autoComplete="name"
+            </p>
+            <p className="text-sm text-slate-900">
+              {valores.responsable} · DNI {dniDelResponsable}
+            </p>
+            <p className="text-xs text-slate-500">
+              Lo tomamos de tu cuenta de CiDiTuc.
+            </p>
+          </div>
+        ) : (
+          <Campo
+            htmlFor="responsable"
+            etiqueta={
+              <>
+                Responsable <Marca publico={false} />
+              </>
+            }
+            ayuda="Nombre y apellido de quien responde por el local."
             errores={errores?.responsable}
-            required
-          />
-        </Campo>
+            requerido
+          >
+            <Entrada
+              name="responsable"
+              defaultValue={valores.responsable}
+              maxLength={LARGOS_COMERCIO.responsable}
+              autoComplete="name"
+              errores={errores?.responsable}
+              required
+            />
+          </Campo>
+        )}
 
         <Campo
           htmlFor="cuit"

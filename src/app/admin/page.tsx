@@ -1,134 +1,248 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { GraficoDeAtenciones, GraficoDeTucus } from "@/components/admin/graficos";
+import { ENLACE, EncabezadoDePagina, Seccion } from "@/components/admin/piezas";
 import {
-  Cifra,
-  ENLACE,
-  EncabezadoDePagina,
-  GrillaDeCifras,
-} from "@/components/admin/piezas";
-import { Alerta } from "@/components/ui/alerta";
-import { BotonLink } from "@/components/ui/boton";
-import { adminActual, resumenMunicipal } from "@/lib/admin-datos";
+  CifrasDeTucus,
+  Indicador,
+  Locales,
+  MovimientosDeTucus,
+  PastillaDeEjemplo,
+  SinDatos,
+} from "@/components/admin/tablero";
+import { IconoFlechaDerecha } from "@/components/ui/iconos";
+import { adminActual, pendientesDeComercios } from "@/lib/admin-datos";
+import { cn } from "@/lib/cn";
+import { fechaYHora } from "@/lib/fechas";
+import { contarPostulacionesPendientes } from "@/lib/postulaciones-datos";
+import { contarCambiosEsperando } from "@/lib/revision-datos";
+import { PERIODO_INICIAL, totalDe, tucusEntregados } from "@/lib/tablero";
+import { datosDelTablero } from "@/lib/tablero-datos";
+import { formatearPesos } from "@/lib/tucus";
 
 export const metadata: Metadata = { title: "Resumen" };
 
-/**
- * La portada del panel municipal.
- *
- * Primero lo que pide una decisión —las altas que esperan— y después los
- * números del programa. Los números de acá cuentan **todo** lo que hay en la
- * base, también los comercios de ejemplo: es la herramienta de trabajo y tiene
- * que coincidir con los listados. Si lo único que hay son ejemplos, lo dice.
- */
-export default async function ResumenDeAdmin() {
-  await adminActual();
-  const resumen = await resumenMunicipal(new Date());
+const LOCALES_A_LA_VISTA = 5;
 
-  const soloEjemplos =
-    resumen.aprobados > 0 && resumen.aprobadosDeEjemplo === resumen.aprobados;
-  const reales = resumen.aprobados - resumen.aprobadosDeEjemplo;
+const numero = (valor: number) => valor.toLocaleString("es-AR");
+
+/** Algo que espera una decisión. En amarillo si hay; apagado si está al día. */
+function Pendiente({
+  href,
+  cuantos,
+  uno,
+  varios,
+  nota,
+}: {
+  href: string;
+  cuantos: number;
+  uno: string;
+  varios: string;
+  nota: string;
+}) {
+  const hay = cuantos > 0;
 
   return (
-    <div className="space-y-8">
+    <li>
+      <Link
+        href={href}
+        className={cn(
+          "group flex h-full items-center gap-4 rounded-3xl border p-5 transition-colors duration-300",
+          hay
+            ? "border-acento-500 bg-acento-50 hover:bg-acento-100"
+            : "border-tinta-900/10 bg-white hover:border-tinta-900/25",
+        )}
+      >
+        <span
+          className={cn(
+            "titulo min-w-8 text-4xl",
+            hay ? "text-tinta-900" : "text-slate-400",
+          )}
+        >
+          {numero(cuantos)}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium text-tinta-900">
+            {cuantos === 1 ? uno : varios}
+          </span>
+          <span className="block text-sm text-slate-600">
+            {hay ? nota : "Estás al día."}
+          </span>
+        </span>
+        <IconoFlechaDerecha className="size-5 shrink-0 text-slate-400 transition-transform duration-300 group-hover:translate-x-1" />
+      </Link>
+    </li>
+  );
+}
+
+/**
+ * La portada del panel municipal: un tablero.
+ *
+ * Primero lo que pide una decisión y después cómo viene el programa en los
+ * últimos 30 días. Los números salen de la misma consulta que Datos, así que
+ * no pueden decir otra cosa; allá se cambia el período y está el detalle.
+ */
+export default async function ResumenDeAdmin() {
+  const admin = await adminActual();
+  const ahora = new Date();
+  const [{ altas, pausasMunicipales }, cambios, postulaciones, tablero] =
+    await Promise.all([
+      pendientesDeComercios(),
+      contarCambiosEsperando(admin),
+      contarPostulacionesPendientes(admin),
+      datosDelTablero({
+        ahora,
+        dias: PERIODO_INICIAL,
+        origenPedido: undefined,
+        quienMira: admin,
+      }),
+    ]);
+
+  const { atenciones, personas, tucus } = tablero;
+  const entregados = tucusEntregados(tucus.actual);
+
+  return (
+    <div className="space-y-6">
       <EncabezadoDePagina
         titulo="Resumen"
         bajada="Lo que espera una decisión y cómo viene el programa."
       />
 
-      {resumen.pendientes > 0 ? (
-        <section
-          aria-labelledby="titulo-pendientes"
-          className="flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-acento-500 bg-acento-50 p-6 sm:p-8"
-        >
-          <div className="min-w-0">
-            <p className="volanta text-slate-600">Para revisar</p>
-            <h2
-              id="titulo-pendientes"
-              className="titulo mt-3 text-2xl text-tinta-900 sm:text-3xl"
-            >
-              {resumen.pendientes === 1
-                ? "1 alta espera revisión"
-                : `${resumen.pendientes} altas esperan revisión`}
-            </h2>
-            <p className="mt-2 max-w-xl leading-relaxed text-slate-700">
-              Hasta que alguien las apruebe, esos locales no aparecen en el
-              directorio ni pueden publicar cupones.
-            </p>
-          </div>
-          <BotonLink href="/admin/comercios?estado=PENDIENTE" tamanio="lg">
-            Revisar altas
-          </BotonLink>
-        </section>
-      ) : (
-        <section className="rounded-3xl border border-tinta-900/10 bg-white p-6 sm:p-8">
-          <p className="volanta text-slate-500">Para revisar</p>
-          <h2 className="titulo mt-3 text-2xl text-tinta-900">
-            No hay altas pendientes
-          </h2>
-          <p className="mt-2 text-slate-600">
-            Cuando un comercio pida sumarse, va a aparecer acá.
-          </p>
-        </section>
-      )}
-
-      {soloEjemplos && (
-        <Alerta tipo="advertencia" titulo="Todo lo que hay son datos de ejemplo">
-          Los {resumen.aprobados} comercios aprobados son de demostración, y los
-          números de abajo salen de ellos. Todavía no hay ningún comercio real
-          adherido.
-        </Alerta>
-      )}
-
-      <section aria-labelledby="titulo-programa">
-        <h2 id="titulo-programa" className="volanta text-slate-500">
-          El programa, hoy
+      <section aria-labelledby="titulo-pendientes">
+        <h2 id="titulo-pendientes" className="volanta text-slate-500">
+          Para revisar
         </h2>
-        <GrillaDeCifras className="mt-4 sm:grid-cols-2 lg:grid-cols-5">
-          <Cifra
-            rotulo="Comercios aprobados"
-            valor={resumen.aprobados}
-            nota={
-              resumen.aprobadosDeEjemplo > 0 && !soloEjemplos
-                ? `${reales} reales y ${resumen.aprobadosDeEjemplo} de ejemplo.`
-                : undefined
-            }
+        <ul className="mt-4 grid gap-4 lg:grid-cols-3">
+          <Pendiente
+            href="/admin/postulaciones"
+            cuantos={postulaciones}
+            uno="Postulación"
+            varios="Postulaciones"
+            nota="Quieren sumar su local."
           />
-          <Cifra
-            rotulo="Cupones a la vista"
-            valor={resumen.cuponesALaVista}
-            nota={
-              resumen.pausasMunicipales > 0 ? (
-                <Link
-                  href="/admin/cupones?estado=PAUSADO"
-                  className={ENLACE}
-                >
-                  {resumen.pausasMunicipales === 1
-                    ? "1 con pausa municipal"
-                    : `${resumen.pausasMunicipales} con pausa municipal`}
-                </Link>
-              ) : (
-                "Los que un vecino puede pedir ahora."
-              )
-            }
+          <Pendiente
+            href="/admin/comercios?estado=PENDIENTE"
+            cuantos={altas}
+            uno="Alta de comercio"
+            varios="Altas de comercios"
+            nota="Todavía no aparecen en el directorio."
           />
-          <Cifra rotulo="Canjes, últimos 7 días" valor={resumen.canjes7} />
-          <Cifra rotulo="Canjes, últimos 30 días" valor={resumen.canjes30} />
-          <Cifra
-            rotulo="Vecinos que canjearon"
-            valor={resumen.vecinosQueCanjearon}
-            nota="Al menos una vez."
+          <Pendiente
+            href="/admin/revisiones"
+            cuantos={cambios}
+            uno="Cambio de ficha"
+            varios="Cambios de ficha"
+            nota="De locales ya aprobados."
           />
-        </GrillaDeCifras>
-        <p className="mt-3 text-sm text-slate-500">
-          Los canjes anulados no cuentan. Los mismos indicadores, sin datos de
-          personas ni de locales, son públicos en{" "}
-          <Link href="/datos" className={ENLACE}>
-            Datos
-          </Link>
-          .
-        </p>
+        </ul>
       </section>
+
+      <div className="flex flex-wrap items-center gap-3 pt-4">
+        <h2 className="volanta mr-2 text-slate-500">Últimos 30 días</h2>
+        {tablero.origen === "ejemplo" && <PastillaDeEjemplo />}
+        <p className="text-sm text-slate-500 lg:ml-auto">
+          Actualizado el {fechaYHora(ahora, ahora)} ·{" "}
+          <Link href="/admin/datos" className={ENLACE}>
+            Cambiar el período
+          </Link>
+        </p>
+      </div>
+
+      <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Indicador
+          rotulo="Compras con Tucus"
+          valor={atenciones.actual.compra}
+          antes={atenciones.anterior.compra}
+          nota={`${formatearPesos(tablero.importeCentavos)} en compras`}
+        />
+        <Indicador
+          rotulo="Tucus entregados"
+          valor={entregados}
+          antes={tucusEntregados(tucus.anterior)}
+          nota={`${numero(tucus.actual.usados)} usados en beneficios`}
+        />
+        <Indicador
+          rotulo="Beneficios canjeados"
+          valor={atenciones.actual.canje}
+          antes={atenciones.anterior.canje}
+          nota={
+            <>
+              {numero(tablero.beneficiosALaVista)} a la vista hoy
+              {pausasMunicipales > 0 && (
+                <>
+                  {" · "}
+                  <Link href="/admin/cupones?estado=PAUSADO" className={ENLACE}>
+                    {numero(pausasMunicipales)} con pausa municipal
+                  </Link>
+                </>
+              )}
+            </>
+          }
+        />
+        <Indicador
+          rotulo="Personas que participaron"
+          valor={personas.actual}
+          antes={personas.anterior}
+          nota={`En ${numero(tablero.localesConMovimiento)} de ${numero(tablero.localesAdheridos)} locales adheridos`}
+        />
+      </dl>
+
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Seccion
+          titulo="Tucus por día"
+          nota="Para arriba, los que entregaron los locales. Para abajo, los que se usaron para pagar beneficios."
+          className="min-w-0 xl:col-span-2"
+        >
+          {entregados + tucus.actual.usados > 0 ? (
+            <GraficoDeTucus serie={tablero.serie} porSemana={false} />
+          ) : (
+            <SinDatos>
+              Todavía no se movieron Tucus. Cuando los locales carguen compras y
+              visitas, acá se va a ver día por día.
+            </SinDatos>
+          )}
+        </Seccion>
+
+        <Seccion titulo="Tucus">
+          <CifrasDeTucus tucus={tucus} />
+        </Seccion>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Seccion
+          titulo="Movimiento por día"
+          nota="Cada vez que un local atendió a alguien en el mostrador."
+          className="min-w-0 xl:col-span-2"
+        >
+          {totalDe(atenciones.actual) > 0 ? (
+            <GraficoDeAtenciones serie={tablero.serie} porSemana={false} />
+          ) : (
+            <SinDatos>No hubo movimiento en los últimos 30 días.</SinDatos>
+          )}
+        </Seccion>
+
+        <Seccion titulo="Últimos movimientos de Tucus" className="min-w-0">
+          {tucus.movimientos.length > 0 ? (
+            <MovimientosDeTucus movimientos={tucus.movimientos} ahora={ahora} />
+          ) : (
+            <SinDatos>Todavía no hay movimientos.</SinDatos>
+          )}
+        </Seccion>
+      </div>
+
+      <Seccion titulo="Locales con más movimiento">
+        {tablero.locales.length > 0 ? (
+          <Locales locales={tablero.locales.slice(0, LOCALES_A_LA_VISTA)} />
+        ) : (
+          <SinDatos>Ningún local tuvo movimiento en los últimos 30 días.</SinDatos>
+        )}
+        <p className="mt-5 text-sm">
+          <Link href="/admin/datos" className={ENLACE}>
+            Ver todos los datos
+          </Link>
+        </p>
+      </Seccion>
     </div>
   );
 }

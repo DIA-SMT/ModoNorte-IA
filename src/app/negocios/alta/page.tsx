@@ -9,8 +9,10 @@ import { SesionEnBarra } from "@/components/plataforma/sesion-en-barra";
 import { Alerta } from "@/components/ui/alerta";
 import { BotonLink } from "@/components/ui/boton";
 import { BotonEnvio } from "@/components/ui/boton-envio";
+import { identidadDeCidituc } from "@/lib/cidituc-vecino";
 import { prisma } from "@/lib/db";
 import { destinoSegunRol, RUTA_ALTA_COMERCIO } from "@/lib/destinos";
+import { hayModelo } from "@/lib/migue/servidor";
 import { requerirSesion } from "@/lib/session";
 
 export const metadata: Metadata = {
@@ -26,12 +28,12 @@ export const dynamic = "force-dynamic";
 const PASOS = [
   {
     titulo: "Completás los datos",
-    texto: "La ficha de tu local y quién responde por él. Lleva unos minutos.",
+    texto: "Qué local es, dónde está y un WhatsApp. Lleva unos minutos.",
   },
   {
     titulo: "La Municipalidad revisa",
     texto:
-      "Mientras tanto ya podés entrar a tu panel, completar la ficha y preparar cupones en borrador.",
+      "Mientras tanto ya podés entrar a tu panel, sumar el logo, las fotos y los horarios, y preparar cupones en borrador.",
   },
   {
     titulo: "Publicás tus beneficios",
@@ -54,6 +56,8 @@ export default async function AltaDeComercio() {
 
   // Ya tiene su local y el rol que pide el panel: no hay nada que dar de alta.
   if (comercio && sesion.rol === "COMERCIANTE") redirect("/negocios/panel");
+
+  const identidad = await identidadDeCidituc(sesion.id);
 
   return (
     <CascaronPlataforma
@@ -106,7 +110,10 @@ export default async function AltaDeComercio() {
         ) : (
           <div className="mt-12 grid gap-8 lg:grid-cols-[1.35fr_0.65fr] lg:items-start lg:gap-10">
             <div className="min-w-0 rounded-3xl border border-tinta-900/10 bg-white p-5 sm:p-9">
-              <FormularioAlta />
+              <FormularioAlta
+                identidad={identidad}
+                conAyudaDeIA={hayModelo()}
+              />
             </div>
 
             <aside

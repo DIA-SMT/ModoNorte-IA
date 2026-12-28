@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AccionConMotivo, AccionDirecta } from "@/components/admin/acciones";
+import { GraficoDeSaldos } from "@/components/admin/graficos";
 import {
   Dato,
   ENLACE,
@@ -26,6 +27,7 @@ import { adminActual } from "@/lib/admin-datos";
 import { ROLES } from "@/lib/etiquetas";
 import { fechaYHora } from "@/lib/fechas";
 import { primero } from "@/lib/filtros-publicos";
+import { saldosDeLaCuenta } from "@/lib/tablero-datos";
 import { conSigno, formatearTucus, textoDelMovimiento, formatearPesos } from "@/lib/tucus";
 import { fichaDeTucus, MAXIMO_DE_RENGLONES_EN_FICHA } from "@/lib/tucus-auditoria";
 import { textoDeVerificacion } from "@/lib/tucus-huella";
@@ -85,6 +87,7 @@ export default async function FichaDeTucusDeAdmin({
   if (!ficha) notFound();
 
   const { cuenta, verificacion, renglones } = ficha;
+  const evolucion = await saldosDeLaCuenta(cuenta, ahora);
   const clave = primero(parametros.aviso) ?? "";
   const aviso = Object.hasOwn(AVISOS, clave) ? AVISOS[clave] : undefined;
   // El de demostración sólo actúa sobre cuentas de ejemplo; la ficha de una
@@ -112,6 +115,21 @@ export default async function FichaDeTucusDeAdmin({
       >
         {textoDeVerificacion(verificacion, cuenta.saldo)}
       </Alerta>
+
+      {/* Una línea quieta no dice nada que no diga el saldo. */}
+      {new Set(evolucion.saldos).size > 1 && (
+        <Seccion
+          titulo="Cómo cambió el saldo"
+          nota="Todos sus Tucus, sumando los locales, al cerrar cada uno de los últimos 30 días."
+        >
+          <GraficoDeSaldos
+            nombre="Tucus de la cuenta"
+            serie={evolucion.serie}
+            saldos={evolucion.saldos}
+            porSemana={false}
+          />
+        </Seccion>
+      )}
 
       <Seccion titulo="Saldo">
         <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

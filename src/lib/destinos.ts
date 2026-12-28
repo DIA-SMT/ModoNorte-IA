@@ -35,6 +35,9 @@ export const RUTA_SESION_VENCIDA = `${RUTA_INGRESO}?${PARAMETRO_SESION_VENCIDA}=
 /** Donde se da de alta un comercio. Pide sesión, pero no un rol. */
 export const RUTA_ALTA_COMERCIO = "/negocios/alta";
 
+/** Donde alguien sin cuenta postula su local. Es pública. */
+export const RUTA_POSTULACION = "/negocios/postular";
+
 /** Lo propio de la cuenta, sea del rol que sea. Hoy, sólo el cambio de clave. */
 export const RUTA_CUENTA = "/cuenta";
 

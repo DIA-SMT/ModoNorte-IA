@@ -1,3 +1,4 @@
+import type { EstadoComercio } from "@prisma/client";
 import type { Metadata, Viewport } from "next";
 import { Suspense, type ReactNode } from "react";
 
@@ -37,7 +38,7 @@ export function MarcoDeMiLocal({
   comercio,
   children,
 }: {
-  comercio: { id: string; nombre: string };
+  comercio: { id: string; nombre: string; estado: EstadoComercio };
   children: ReactNode;
 }) {
   return (
@@ -46,13 +47,14 @@ export function MarcoDeMiLocal({
       <script dangerouslySetInnerHTML={{ __html: CAPTURA_TEMPRANA_DE_INSTALACION }} />
       <BarraLateralDelLocal
         local={comercio.nombre}
+        estado={comercio.estado}
         inicial={<InicialDeLocal id={comercio.id} nombre={comercio.nombre} />}
       />
       <main className="relative mx-auto min-h-dvh w-full max-w-md min-w-0 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:max-w-5xl lg:px-10 lg:py-8 print:max-w-none print:p-0">
         {children}
       </main>
       <Suspense>
-        <PestaniasDelLocal />
+        <PestaniasDelLocal estado={comercio.estado} />
       </Suspense>
       <CapturaDeInstalacion />
       <AlertaDeInstalacion app="local" />

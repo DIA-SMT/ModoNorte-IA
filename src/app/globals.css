@@ -306,6 +306,15 @@
     transform: scaleY(1);
   }
 }
+/* Las curvas de los tableros: se descubren de izquierda a derecha. */
+@keyframes descubrir {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
 @keyframes flotar {
   50% {
     transform: translateY(-10px);

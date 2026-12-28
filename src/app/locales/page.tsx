@@ -6,6 +6,7 @@ import {
   SinResultados,
 } from "@/components/plataforma/filtros";
 import { estiloDeEntrada } from "@/components/plataforma/grilla-beneficios";
+import { InvitacionAPostularse } from "@/components/plataforma/invitacion-a-postularse";
 import { MarcoPlataforma } from "@/components/plataforma/marco";
 import { SesionEnBarra } from "@/components/plataforma/sesion-en-barra";
 import { TarjetaLocal } from "@/components/plataforma/tarjeta-local";
@@ -77,6 +78,11 @@ export default async function Locales({
       enfasis={["locales"]}
       bajada="Quién está en cada puesto del Mercado del Norte, en qué planta, a qué hora abre y qué beneficios tiene hoy."
     >
+      {/* Quien ya tiene su local no necesita que lo inviten. */}
+      {sesion?.rol !== "COMERCIANTE" && (
+        <InvitacionAPostularse className="mb-12" />
+      )}
+
       <section id={ANCLA_DE_RESULTADOS} aria-label="Locales">
         <Filtros
           ruta={RUTA}

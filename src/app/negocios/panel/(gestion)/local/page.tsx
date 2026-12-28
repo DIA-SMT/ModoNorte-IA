@@ -3,14 +3,30 @@ import Link from "next/link";
 
 import { FormularioFicha } from "@/components/comerciante/formulario-ficha";
 import { EncabezadoDePantalla } from "@/components/tucus/billetera";
+import { AvisosDeCambios } from "@/components/comerciante/avisos-de-cambios";
 import { Alerta } from "@/components/ui/alerta";
+import { identidadDeCidituc } from "@/lib/cidituc-vecino";
 import { urlPublica } from "@/lib/media";
+import { hayModelo } from "@/lib/migue/servidor";
 import { contextoDelPanel } from "@/lib/panel";
+import { cambiosEsperando, cambiosNoPublicados } from "@/lib/revision-datos";
+import { conCambios, seRevisanLosCambios } from "@/lib/revision-reglas";
 
 export const metadata: Metadata = { title: "Ficha del local" };
 
 export default async function MiLocal() {
-  const { comercio } = await contextoDelPanel();
+  const { sesion, comercio: publicado } = await contextoDelPanel();
+  const seRevisa = seRevisanLosCambios(publicado.estado);
+
+  const [esperando, noPublicados, identidad] = await Promise.all([
+    cambiosEsperando(publicado.id),
+    seRevisa ? cambiosNoPublicados(publicado.id, new Date()) : [],
+    identidadDeCidituc(sesion.id),
+  ]);
+
+  // El formulario muestra lo último que mandó, no lo publicado: si no, quien
+  // vuelve a entrar creería que se perdió, y al guardar lo pisaría.
+  const comercio = conCambios(publicado, esperando);
 
   return (
     <>
@@ -22,7 +38,7 @@ export default async function MiLocal() {
           {comercio.estado === "APROBADO" && (
             <>
               {" "}
-              Lo que guardes se publica en el acto en{" "}
+              Los cambios se revisan antes de aparecer en{" "}
               <Link
                 href={`/locales/${comercio.slug}`}
                 className="font-semibold text-[#145ACB]"
@@ -35,6 +51,12 @@ export default async function MiLocal() {
         </p>
       </div>
 
+      {seRevisa && (
+        <AvisosDeCambios
+          esperando={esperando.map((cambio) => cambio.seccion)}
+          noPublicados={noPublicados}
+        />
+      )}
       {comercio.estado === "PENDIENTE" && (
         <Alerta tipo="advertencia">
           Tu local está en revisión: podés seguir completando la ficha, pero
@@ -54,6 +76,9 @@ export default async function MiLocal() {
 
       <div className="rounded-[22px] bg-white p-5 sm:p-7">
         <FormularioFicha
+          conAyudaDeIA={hayModelo()}
+          dniDelResponsable={identidad?.dni ?? null}
+          seRevisa={seRevisa}
           valores={{
             nombre: comercio.nombre,
             rubro: comercio.rubro,

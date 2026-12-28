@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 
+import type { EstadoComercio } from "@prisma/client";
+
 import { cerrarSesion } from "@/actions/auth";
 import { cn } from "@/lib/cn";
 
@@ -20,6 +22,10 @@ import { cn } from "@/lib/cn";
   · En el medio, «Mostrar QR»: el QR de la caja en la pantalla.
   · Canjear: los códigos de los cupones.
   · Cupones: los beneficios del local.
+
+  Con el alta sin aprobar no hay caja, ni QR, ni canjes: esas pantallas sólo
+  contestarían que todavía no. Quedan Inicio, la ficha y los cupones, que es lo
+  que se puede hacer mientras tanto.
 
   En la computadora (desde `lg`) las secciones van en una barra lateral, con
   las de adentro a la vista. Ni una ni otra salen al imprimir: el cartel del
@@ -143,13 +149,24 @@ const PESTANIAS: readonly (Seccion | null)[] = [
   CUPONES,
 ];
 
+const FICHA: Seccion = {
+  href: `${BASE}/local`,
+  texto: "Ficha del local",
+  activa: (r) => bajo(r, `${BASE}/local`),
+  icono: ICONOS.ficha,
+};
+const INICIO: Seccion = { href: BASE, texto: "Inicio", activa: (r) => r === BASE, icono: ICONOS.inicio };
+
+/** Las dos barras de un local que todavía no está aprobado. */
+const SIN_APROBAR: readonly Seccion[] = [INICIO, FICHA, CUPONES];
+
 /** Las de la barra lateral: las mismas y, separadas, las de adentro. */
 const LATERAL: readonly (readonly Seccion[])[] = [
-  [{ href: BASE, texto: "Inicio", activa: (r) => r === BASE, icono: ICONOS.inicio }, CAJA, CANJEAR, CUPONES],
+  [INICIO, CAJA, CANJEAR, CUPONES],
   [
     { href: `${BASE}/canjes`, texto: "Historial de canjes", activa: (r) => bajo(r, `${BASE}/canjes`), icono: ICONOS.canjes },
     { href: `${BASE}/tucus`, texto: "Regla y cartel QR", activa: (r) => bajo(r, `${BASE}/tucus`), icono: ICONOS.regla },
-    { href: `${BASE}/local`, texto: "Ficha del local", activa: (r) => bajo(r, `${BASE}/local`), icono: ICONOS.ficha },
+    FICHA,
   ],
 ];
 
@@ -158,7 +175,7 @@ const LATERAL: readonly (readonly Seccion[])[] = [
  * cliente (`?cliente=`) y con el QR en pantalla no va: el teclado y el botón
  * de confirmar necesitan la pantalla, y el QR tiene que verse entero.
  */
-export function PestaniasDelLocal() {
+export function PestaniasDelLocal({ estado }: { estado: EstadoComercio }) {
   const ruta = usePathname();
   const parametros = useSearchParams();
   if (parametros.has("cliente") || ruta.startsWith(RUTA_QR)) return null;
@@ -170,7 +187,7 @@ export function PestaniasDelLocal() {
       className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden print:hidden"
     >
       <ul className="flex items-center justify-between rounded-[28px] border border-white/70 bg-white/85 px-2 py-1.5 shadow-[0_12px_32px_-12px_rgb(16_38_65/0.45)] backdrop-blur-xl">
-        {PESTANIAS.map((s) =>
+        {(estado === "APROBADO" ? PESTANIAS : SIN_APROBAR).map((s) =>
           s === null ? (
             <li key="qr" className="-mt-7">
               <Link
@@ -203,8 +220,17 @@ export function PestaniasDelLocal() {
 }
 
 /** La barra lateral, en la computadora: el local, «Mostrar QR» y las secciones. */
-export function BarraLateralDelLocal({ local, inicial }: { local: string; inicial: ReactNode }) {
+export function BarraLateralDelLocal({
+  local,
+  inicial,
+  estado,
+}: {
+  local: string;
+  inicial: ReactNode;
+  estado: EstadoComercio;
+}) {
   const ruta = usePathname();
+  const aprobado = estado === "APROBADO";
 
   return (
     <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200/80 bg-white px-4 py-6 lg:flex print:hidden">
@@ -216,15 +242,17 @@ export function BarraLateralDelLocal({ local, inicial }: { local: string; inicia
         </div>
       </div>
 
-      <Link
-        href={RUTA_QR}
-        className="mt-6 flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#F5D90A] font-semibold text-[#102641] transition-colors hover:bg-[#E6CB06]"
-      >
-        <IconoQrDeCaja className="size-5" />
-        Mostrar QR de la caja
-      </Link>
+      {aprobado && (
+        <Link
+          href={RUTA_QR}
+          className="mt-6 flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#F5D90A] font-semibold text-[#102641] transition-colors hover:bg-[#E6CB06]"
+        >
+          <IconoQrDeCaja className="size-5" />
+          Mostrar QR de la caja
+        </Link>
+      )}
 
-      {LATERAL.map((grupo, indice) => (
+      {(aprobado ? LATERAL : [SIN_APROBAR]).map((grupo, indice) => (
         <nav
           key={indice}
           aria-label={indice === 0 ? "Mi local" : "Más del local"}
