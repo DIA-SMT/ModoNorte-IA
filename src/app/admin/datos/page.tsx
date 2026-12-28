@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { GraficoDeAtenciones, GraficoDeTucus } from "@/components/admin/graficos";
+import { GraficoDeAtenciones, GraficoDeTucus } from "@/components/tablero/graficos";
 import { ENLACE, EncabezadoDePagina, Seccion } from "@/components/admin/piezas";
 import {
   Avance,
   CifrasDeTucus,
   Codigos,
   Filtros,
-  Horarios,
   Indicador,
   Locales,
   SinDatos,
 } from "@/components/admin/tablero";
+import { Horarios } from "@/components/tablero/piezas";
 import { Barras } from "@/components/plataforma/barras";
 import { adminActual } from "@/lib/admin-datos";
 import { RUBROS } from "@/lib/etiquetas";
@@ -20,8 +20,8 @@ import { primero } from "@/lib/filtros-publicos";
 import {
   DIAS_DE_LA_SEMANA,
   leerPeriodo,
-  PERIODOS,
   textoDeEspera,
+  textosDelPeriodo,
   totalDe,
   tucusEntregados,
 } from "@/lib/tablero";
@@ -63,7 +63,7 @@ export default async function DatosDeAdmin({
   const { origen, atenciones, personas, codigos, horarios, postulaciones } = tablero;
   const total = totalDe(atenciones.actual);
   const entregados = tucusEntregados(tablero.tucus.actual);
-  const etiqueta = PERIODOS.find((periodo) => periodo.dias === dias)?.etiqueta ?? "";
+  const { ultimos, anteriores } = textosDelPeriodo(dias);
   const ocultos = tablero.locales.length - LOCALES_A_LA_VISTA;
   const sinMovimiento = tablero.localesAdheridos - tablero.localesConMovimiento;
 
@@ -71,7 +71,7 @@ export default async function DatosDeAdmin({
     <div className="space-y-6">
       <EncabezadoDePagina
         titulo="Datos"
-        bajada={`Cómo viene el programa en los últimos ${etiqueta}, comparado con los ${etiqueta} anteriores.`}
+        bajada={`Cómo viene el programa en ${ultimos}, comparado con ${anteriores}.`}
       />
 
       <Filtros ruta="/admin/datos" dias={dias} tablero={tablero} ahora={ahora} />

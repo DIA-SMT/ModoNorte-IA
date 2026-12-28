@@ -11,6 +11,7 @@ import {
   origenDelTablero,
   rangoDelTablero,
   textoDeEspera,
+  textosDelPeriodo,
   totalDe,
   variacion,
 } from "./tablero";
@@ -22,6 +23,14 @@ describe("el período", () => {
     for (const malo of [undefined, "", "90", "7 ", "-7", "1e1"]) {
       expect(leerPeriodo(malo)).toBe(30);
     }
+  });
+
+  it("se nombra en masculino los días y en femenino las semanas", () => {
+    expect(textosDelPeriodo(7)).toEqual({ ultimos: "los últimos 7 días", anteriores: "los 7 días anteriores" });
+    expect(textosDelPeriodo(84)).toEqual({
+      ultimos: "las últimas 12 semanas",
+      anteriores: "las 12 semanas anteriores",
+    });
   });
 
   it("cuenta hoy y arranca a la medianoche de Tucumán", () => {

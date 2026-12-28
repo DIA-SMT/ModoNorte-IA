@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 
 import { Prisma, type MotivoDeTucus } from "@prisma/client";
 
+import { esCuentaFicticia } from "@/lib/admin-reglas";
 import { esCodigo, generarCodigo, nombreDePila } from "@/lib/canjes";
 import { prisma } from "@/lib/db";
-import { esCorreoDeDemo } from "@/lib/demo-cuentas";
 import { esUuid } from "@/lib/filtros-publicos";
 import type { DatosDelLocalParaMigue } from "@/lib/migue";
 import { claveDeLibreta, HUELLA_INICIAL, huellaDeRenglon } from "@/lib/tucus-huella";
@@ -749,7 +749,7 @@ async function datosDeCarga(
     cliente: {
       id: persona.id,
       rol: persona.rol,
-      esDemo: esCorreoDeDemo(persona.email),
+      esFicticia: esCuentaFicticia(persona.email),
       congelado: persona.tucusCongeladosEn !== null,
     },
     presencia,

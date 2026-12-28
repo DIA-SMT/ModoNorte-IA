@@ -71,6 +71,16 @@ export function leerPeriodo(valor: string | undefined): DiasDelPeriodo {
   );
 }
 
+/** «los últimos 30 días» y «los 30 días anteriores», o en femenino las semanas. */
+export function textosDelPeriodo(dias: DiasDelPeriodo): {
+  ultimos: string;
+  anteriores: string;
+} {
+  return dias === 84
+    ? { ultimos: "las últimas 12 semanas", anteriores: "las 12 semanas anteriores" }
+    : { ultimos: `los últimos ${dias} días`, anteriores: `los ${dias} días anteriores` };
+}
+
 const DIA = 24 * 60 * 60 * 1000;
 
 /** Suma días a una fecha «2026-12-28», sin hora ni zona de por medio. */

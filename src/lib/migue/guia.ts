@@ -66,6 +66,7 @@ export const APPS: Record<AppMigue, { nombre: string; para: string; enlaces: Rea
       { href: "/negocios/panel/cupones", etiqueta: "Cupones" },
       { href: "/negocios/panel/cupones/nuevo", etiqueta: "Nuevo cupón" },
       { href: "/negocios/panel/tucus", etiqueta: "Regla y cartel QR" },
+      { href: "/negocios/panel/movimiento", etiqueta: "Movimiento" },
       { href: "/negocios/panel/canjes", etiqueta: "Historial de canjes" },
       { href: "/negocios/panel/local", etiqueta: "Ficha del local" },
       { href: "/cuenta/clave", etiqueta: "Mi contraseña" },
@@ -349,6 +350,27 @@ export const PANTALLAS: readonly PantallaMigue[] = [
     ],
   },
   {
+    id: "local-movimiento",
+    app: "local",
+    nombre: "Movimiento",
+    ruta: /^\/negocios\/panel\/movimiento/,
+    queEs: "Cómo viene el local: a cuánta gente atendiste, cuántos Tucus diste y cuántos te usaron, tus días y horarios con más movimiento y los beneficios más canjeados.",
+    preguntas: [
+      {
+        pregunta: "¿Qué cuenta como una atención?",
+        respuesta: "Cada vez que atendiste a alguien en tu mostrador: una compra con Tucus, un cupón canjeado o una visita sin compra. Si cargaste la compra y la visita juntas, es una sola. Lo que anulaste no cuenta.",
+      },
+      {
+        pregunta: "¿Con qué se compara?",
+        respuesta: "Con los mismos días de antes: si mirás 7 días, con los 7 anteriores hasta esta misma hora. Arriba elegís 7 días, 30 días o 12 semanas.",
+      },
+      {
+        pregunta: "¿Quién ve estos números?",
+        respuesta: "Vos, sólo los de tu local, y la Municipalidad. Los otros comerciantes no los ven.",
+      },
+    ],
+  },
+  {
     id: "local-canjes",
     app: "local",
     nombre: "Historial de canjes",
@@ -384,7 +406,7 @@ export const PANTALLAS: readonly PantallaMigue[] = [
     app: "local",
     nombre: "Inicio de Mi local",
     ruta: /^\/negocios\/panel/,
-    queEs: "El resumen del local: el estado del alta, los accesos a Cargar Tucus, Canjear, Mostrar QR y Nuevo cupón, y cómo vienen tus cupones.",
+    queEs: "El resumen del local: el estado del alta, los accesos a Cargar Tucus, Canjear, Mostrar QR y Nuevo cupón, los primeros pasos si recién empezás, y cómo vienen la semana y tus cupones.",
     preguntas: [
       {
         pregunta: "¿Cómo le cargo Tucus a un cliente?",

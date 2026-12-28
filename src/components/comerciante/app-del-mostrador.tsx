@@ -15,8 +15,8 @@ import { cn } from "@/lib/cn";
   vecino —fondo gris claro, bloque azul, tarjetas blancas, la barra flotante
   de abajo con un botón redondo en el medio— y sus propias funciones:
 
-  · Inicio: el local, cómo está el alta, accesos y todo lo demás (la regla y
-    el cartel del QR, el historial de canjes, la ficha, instalar, salir), como
+  · Inicio: el local, cómo está el alta, accesos y todo lo demás (el
+    movimiento, la regla y el cartel del QR, el historial de canjes, la ficha, instalar, salir), como
     el Perfil del vecino.
   · Caja: a quién cargarle Tucus.
   · En el medio, «Mostrar QR»: el QR de la caja en la pantalla.
@@ -95,6 +95,11 @@ const ICONOS = {
       <path d="M9 8.5h6M9 12h6M9 15.5h3.5" />
     </Icono>
   ),
+  movimiento: (
+    <Icono>
+      <path d="M4 20h16M7 16.5V11M12 16.5v-11M17 16.5V8.5" />
+    </Icono>
+  ),
   regla: <IconoQrDeCaja className="size-6" />,
   ficha: (
     <Icono>
@@ -133,14 +138,15 @@ const CUPONES: Seccion = {
 
 /**
  * Las de la barra de abajo. Las pantallas a las que se llega desde Inicio
- * (la regla, el historial, la ficha) dejan marcado Inicio, como en la app del
- * vecino.
+ * (el movimiento, la regla, el historial, la ficha) dejan marcado Inicio, como
+ * en la app del vecino.
  */
 const PESTANIAS: readonly (Seccion | null)[] = [
   {
     href: BASE,
     texto: "Inicio",
-    activa: (r) => r === BASE || bajo(r, `${BASE}/tucus`) || bajo(r, `${BASE}/canjes`) || bajo(r, `${BASE}/local`),
+    activa: (r) =>
+      r === BASE || ["movimiento", "tucus", "canjes", "local"].some((s) => bajo(r, `${BASE}/${s}`)),
     icono: ICONOS.inicio,
   },
   CAJA,
@@ -164,6 +170,7 @@ const SIN_APROBAR: readonly Seccion[] = [INICIO, FICHA, CUPONES];
 const LATERAL: readonly (readonly Seccion[])[] = [
   [INICIO, CAJA, CANJEAR, CUPONES],
   [
+    { href: `${BASE}/movimiento`, texto: "Movimiento", activa: (r) => bajo(r, `${BASE}/movimiento`), icono: ICONOS.movimiento },
     { href: `${BASE}/canjes`, texto: "Historial de canjes", activa: (r) => bajo(r, `${BASE}/canjes`), icono: ICONOS.canjes },
     { href: `${BASE}/tucus`, texto: "Regla y cartel QR", activa: (r) => bajo(r, `${BASE}/tucus`), icono: ICONOS.regla },
     FICHA,

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AccionConMotivo, AccionDirecta } from "@/components/admin/acciones";
-import { GraficoDeSaldos } from "@/components/admin/graficos";
+import { GraficoDeSaldos } from "@/components/tablero/graficos";
 import {
   Dato,
   ENLACE,

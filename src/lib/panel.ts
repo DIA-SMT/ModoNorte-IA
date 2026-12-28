@@ -202,6 +202,22 @@ export interface ResumenDelComercio {
 
 export const DIAS_POR_VENCER = 7;
 
+/** Qué hizo ya un local de lo que hay que hacer una sola vez, al empezar. */
+export async function yaEmpezo(
+  comercioId: string,
+): Promise<{ publico: boolean; cargo: boolean }> {
+  const [cupon, compra, visita] = await Promise.all([
+    // Pausado o finalizado también cuenta: alguna vez estuvo a la vista.
+    prisma.cupon.findFirst({
+      where: { comercioId, estado: { not: "BORRADOR" } },
+      select: { id: true },
+    }),
+    prisma.compraConTucus.findFirst({ where: { comercioId }, select: { id: true } }),
+    prisma.visita.findFirst({ where: { comercioId }, select: { id: true } }),
+  ]);
+  return { publico: cupon !== null, cargo: compra !== null || visita !== null };
+}
+
 /** Los números de la portada del panel. Cuatro cuentas chicas, en paralelo. */
 export async function resumenDelComercio(
   comercioId: string,

@@ -5,14 +5,20 @@ import type { ReactNode } from "react";
 import { cerrarSesion } from "@/actions/auth";
 import { AvisosDeCambios } from "@/components/comerciante/avisos-de-cambios";
 import { IconoQrDeCaja } from "@/components/comerciante/app-del-mostrador";
+import { PrimerosPasos } from "@/components/comerciante/primeros-pasos";
 import { ReenviarAlta } from "@/components/comerciante/reenviar-alta";
+import { SemanaDelLocal } from "@/components/comerciante/semana-del-local";
 import { InstalarApp } from "@/components/tucus/app/instalar-app";
 import { CurvasMunicipales, InicialDeLocal, Tarjeta, TituloDeBloque } from "@/components/tucus/billetera";
 import { cn } from "@/lib/cn";
 import { destinoParaCambiarClave } from "@/lib/destinos";
 import { ESTADOS_COMERCIO } from "@/lib/etiquetas";
 import { cambiosEsperando, cambiosNoPublicados } from "@/lib/revision-datos";
-import { contextoDelPanel, DIAS_POR_VENCER, fueSuspendido, resumenDelComercio } from "@/lib/panel";
+import { contextoDelPanel, DIAS_POR_VENCER, fueSuspendido, resumenDelComercio, yaEmpezo } from "@/lib/panel";
+import { conCambios } from "@/lib/revision-reglas";
+import { semanaDelLocal } from "@/lib/tablero-datos";
+import { textoDeRegla } from "@/lib/tucus";
+import { reglaVigente } from "@/lib/tucus-datos";
 
 // La plantilla del marco no alcanza a la página de su mismo nivel: el título va entero.
 export const metadata: Metadata = { title: { absolute: "Mi local" } };
@@ -109,14 +115,19 @@ const PILDORA_DE_ESTADO = {
  */
 export default async function InicioDeMiLocal() {
   const { sesion, comercio } = await contextoDelPanel();
-  const resumen = await resumenDelComercio(comercio.id, new Date());
+  const ahora = new Date();
+  const resumen = await resumenDelComercio(comercio.id, ahora);
   // Rechazar el alta y suspender un local ya aprobado dejan el mismo estado;
   // lo que cambia es qué se le dice al comerciante.
   const suspendido = comercio.estado === "RECHAZADO" && (await fueSuspendido(comercio.id));
   const aprobado = comercio.estado === "APROBADO";
   const [esperando, noPublicados] = aprobado
-    ? await Promise.all([cambiosEsperando(comercio.id), cambiosNoPublicados(comercio.id, new Date())])
+    ? await Promise.all([cambiosEsperando(comercio.id), cambiosNoPublicados(comercio.id, ahora)])
     : [[], []];
+  // Lo de un local que ya trabaja: antes de aprobarlo no hay ni caja ni público.
+  const marcha = aprobado
+    ? await Promise.all([yaEmpezo(comercio.id), semanaDelLocal(comercio.id, ahora), reglaVigente(comercio.id)])
+    : null;
 
   return (
     <>
@@ -244,6 +255,19 @@ export default async function InicioDeMiLocal() {
 
         <div className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8 lg:space-y-0">
           <div className="space-y-6">
+            {marcha && (
+              <>
+                <PrimerosPasos
+                  {...marcha[0]}
+                  // Con lo que mandó a revisar: ese paso ya lo dio.
+                  conHorarios={Boolean(conCambios(comercio, esperando).horarios?.trim())}
+                  regla={textoDeRegla(marcha[2])}
+                />
+                {/* Antes de la primera carga serían siete ceros. */}
+                {(marcha[0].cargo || resumen.canjes > 0) && <SemanaDelLocal {...marcha[1]} />}
+              </>
+            )}
+
             <section aria-labelledby="titulo-cupones">
               <TituloDeBloque enlace={{ href: `${BASE}/cupones`, texto: "Ver todos" }}>
                 <span id="titulo-cupones">Tus cupones</span>
@@ -271,7 +295,9 @@ export default async function InicioDeMiLocal() {
                       ? `${resumen.aLaVista} a la vista hoy.`
                       : resumen.borradores > 0
                         ? `Y ${resumen.borradores} en borrador.`
-                        : "Los cupones con Tucus los ven sólo tus clientes."}
+                        : resumen.publicados === 0
+                          ? "Todavía no tenés ninguno publicado."
+                          : "Los cupones con Tucus los ven sólo tus clientes."}
                 </p>
               </Tarjeta>
             </section>
@@ -291,9 +317,14 @@ export default async function InicioDeMiLocal() {
                 )}
                 {/* Un local suspendido puede tener canjes de antes. */}
                 {(aprobado || resumen.canjes > 0) && (
-                  <Fila href={`${BASE}/canjes`} detalle="Los cupones que confirmaste">
-                    Historial de canjes
-                  </Fila>
+                  <>
+                    <Fila href={`${BASE}/movimiento`} detalle="Gráficos de tus atenciones, clientes y Tucus">
+                      Movimiento
+                    </Fila>
+                    <Fila href={`${BASE}/canjes`} detalle="Los cupones que confirmaste">
+                      Historial de canjes
+                    </Fila>
+                  </>
                 )}
                 <Fila href={`${BASE}/local`} detalle="Lo que ven los vecinos de tu local">
                   Ficha del local

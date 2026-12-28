@@ -145,7 +145,8 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
         </h1>
       </div>
 
-      {primero(parametros.aviso) === "creado" && (
+      {/* El aviso queda en la URL: al publicarlo dejaría de ser cierto. */}
+      {primero(parametros.aviso) === "creado" && cupon.estado === "BORRADOR" && (
         <Alerta tipo="exito" titulo="Guardamos el borrador">
           Todavía no lo ve nadie. Revisalo y, cuando esté listo, publicalo.
         </Alerta>
@@ -189,8 +190,8 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
           <div>
             <dt className="text-sm text-slate-500">Canjes realizados</dt>
             <dd className="mt-1 text-4xl font-bold text-[#102641] tabular-nums">
-              {cupon.canjesRealizados}
-              <span className="ml-2 font-sans text-base font-normal tracking-normal text-slate-500">
+              {cupon.canjesRealizados}{" "}
+              <span className="ml-1 font-sans text-base font-normal tracking-normal text-slate-500">
                 {cupon.cupoTotal === null
                   ? "sin tope"
                   : `de ${cupon.cupoTotal}`}

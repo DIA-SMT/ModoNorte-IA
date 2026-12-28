@@ -34,6 +34,7 @@ describe("la guía de Migue en las apps", () => {
     ["/negocios/panel/cupones/nuevo", "local-nuevo-cupon"],
     ["/negocios/panel/cupones/123", "local-cupones"],
     ["/negocios/panel/tucus", "local-regla"],
+    ["/negocios/panel/movimiento", "local-movimiento"],
     ["/admin", "admin-resumen"],
     ["/admin/tucus/locales/1", "admin-tucus"],
     ["/negocios", null],

@@ -10,13 +10,35 @@ import { normalizarWhatsapp } from "@/lib/whatsapp";
  * números, fechas y casillas.
  */
 
-/** Texto obligatorio, ya recortado. */
+/**
+ * Texto obligatorio, ya recortado.
+ *
+ * Vacío y corto se dicen distinto: a quien no escribió nada no se le habla de
+ * cuántos caracteres faltan. Va en un `errorMap` y no como otra regla porque
+ * el formulario muestra juntos todos los errores de un campo.
+ */
 export function texto(min: number, max: number, etiqueta: string): z.ZodString {
   return z
-    .string({ required_error: `${etiqueta} es obligatorio.` })
+    .string({
+      errorMap: (error, { data, defaultError }) => {
+        if (data === undefined || data === "") {
+          // «El título» → «Completá el título.»
+          return {
+            message: `Completá ${etiqueta.charAt(0).toLowerCase()}${etiqueta.slice(1)}.`,
+          };
+        }
+        if (error.code === "too_small") {
+          return { message: `${etiqueta} debe tener al menos ${min} caracteres.` };
+        }
+        if (error.code === "too_big") {
+          return { message: `${etiqueta} no puede superar los ${max} caracteres.` };
+        }
+        return { message: defaultError };
+      },
+    })
     .trim()
-    .min(min, `${etiqueta} debe tener al menos ${min} caracteres.`)
-    .max(max, `${etiqueta} no puede superar los ${max} caracteres.`);
+    .min(min)
+    .max(max);
 }
 
 /** Texto opcional: la cadena vacía se guarda como `null`. */

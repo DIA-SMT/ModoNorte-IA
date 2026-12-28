@@ -13,6 +13,7 @@ import {
   rangoDelTablero,
   sinAtenciones,
   sinTucus,
+  totalDe,
   tucusEntregados,
   type CuentaDeTucus,
   type CuentaPorTipo,
@@ -26,13 +27,15 @@ import {
 } from "@/lib/tablero";
 
 /**
- * Las consultas de los tableros de la administración: Resumen, Datos, Tucus y
- * los gráficos de cada ficha.
+ * Las consultas de los tableros de la administración —Resumen, Datos, Tucus y
+ * los gráficos de cada ficha— y las del comerciante.
  *
  * A diferencia de `/datos`, que es público, acá los números van exactos y
- * local por local: lo ve sólo la Municipalidad. Por eso no se importa desde
- * ninguna página fuera de `/admin`. El único nombre de persona que sale es el
- * de los últimos movimientos, ya pasado por `nombreParaQuienMira`.
+ * local por local. Por eso fuera de `/admin` sólo se usan las de la última
+ * sección, `tableroDelLocal` y `semanaDelLocal`, y con el id del comercio que
+ * da `contextoDelPanel`: cada comerciante ve lo suyo y nada más. El único
+ * nombre de persona que sale es el de los últimos movimientos, ya pasado por
+ * `nombreParaQuienMira`.
  *
  * Lo anulado no cuenta en ningún lado.
  *
@@ -632,20 +635,24 @@ export async function serieDelLocal(
 ): Promise<TramoDeLaSerie[] | null> {
   if (quienMira.esDemo && !local.esEjemplo) return null;
   const rango = rangoDelTablero(ahora, PERIODO_INICIAL);
-  const suyo = deUnLocal(local.id);
-
   const [deAtenciones, deTucus] = await Promise.all([
-    prisma.$queryRaw<Array<FilaPorTipo & { dia: string }>>`
-      SELECT "tipo", to_char(${EN_TUCUMAN}, 'YYYY-MM-DD') AS "dia",
-             COUNT(*)::int AS "cantidad"
-      FROM ${atenciones(suyo, rango)} t GROUP BY 1, 2`,
-    prisma.$queryRaw<Array<FilaDeTucus & { dia: string }>>`
-      SELECT "rubro", to_char(${EN_TUCUMAN}, 'YYYY-MM-DD') AS "dia",
-             SUM("tucus")::int AS "cantidad"
-      FROM ${tucusMovidos(suyo, rango)} t GROUP BY 1, 2`,
+    atencionesPorDia(local.id, rango),
+    tucusPorDia(local.id, rango),
   ]);
   return armarSerie(deAtenciones, rango, deTucus);
 }
+
+const atencionesPorDia = (id: string, rango: RangoDelTablero) =>
+  prisma.$queryRaw<Array<FilaPorTipo & { dia: string }>>`
+    SELECT "tipo", to_char(${EN_TUCUMAN}, 'YYYY-MM-DD') AS "dia",
+           COUNT(*)::int AS "cantidad"
+    FROM ${atenciones(deUnLocal(id), rango)} t GROUP BY 1, 2`;
+
+const tucusPorDia = (id: string, rango: RangoDelTablero) =>
+  prisma.$queryRaw<Array<FilaDeTucus & { dia: string }>>`
+    SELECT "rubro", to_char(${EN_TUCUMAN}, 'YYYY-MM-DD') AS "dia",
+           SUM("tucus")::int AS "cantidad"
+    FROM ${tucusMovidos(deUnLocal(id), rango)} t GROUP BY 1, 2`;
 
 /**
  * Cómo fue cambiando el saldo de una cuenta. Quién la puede ver lo decide
@@ -663,5 +670,139 @@ export async function saldosDeLaCuenta(
   return {
     serie: armarSerie([], rango),
     saldos: armarSaldos(cambios, rango, cuenta.saldo),
+  };
+}
+
+// --------------------------------------------------------------------------
+// Lo que ve cada comerciante de su propio local
+// --------------------------------------------------------------------------
+
+export interface TableroDelLocal {
+  rango: RangoDelTablero;
+  atenciones: { actual: CuentaPorTipo; anterior: CuentaPorTipo };
+  clientes: {
+    /** Personas distintas que atendió. */
+    actual: number;
+    anterior: number;
+    /** De las de ahora, las que nunca habían pasado por este local. */
+    nuevos: number;
+  };
+  importeCentavos: number;
+  tucus: {
+    actual: CuentaDeTucus;
+    /** Los que sus clientes tienen hoy para usar. */
+    enCirculacion: number;
+    cuentasConSaldo: number;
+  };
+  serie: TramoDeLaSerie[];
+  horarios: MapaDeHorarios;
+  /** Los más canjeados del período. */
+  beneficios: Array<{ id: string; titulo: string; canjes: number }>;
+}
+
+/** El tablero de un comerciante. `comercioId` sale de su sesión. */
+export async function tableroDelLocal(
+  comercioId: string,
+  ahora: Date,
+  dias: DiasDelPeriodo,
+): Promise<TableroDelLocal> {
+  const rango = rangoDelTablero(ahora, dias);
+  const suyo = deUnLocal(comercioId);
+  const actual = atenciones(suyo, rango);
+  const anterior = atenciones(suyo, rango.anterior);
+  const desdeSiempre = atenciones(suyo, { desde: new Date(0), hasta: rango.hasta });
+
+  const [
+    porDia,
+    tiposAntes,
+    clientesAhora,
+    clientesAntes,
+    nuevos,
+    porHora,
+    compras,
+    deTucus,
+    saldos,
+    beneficios,
+  ] = await Promise.all([
+    atencionesPorDia(comercioId, rango),
+    prisma.$queryRaw<FilaPorTipo[]>`
+      SELECT "tipo", COUNT(*)::int AS "cantidad"
+      FROM ${anterior} t GROUP BY 1`,
+    prisma.$queryRaw<Array<{ cantidad: number }>>`
+      SELECT COUNT(DISTINCT "usuarioId")::int AS "cantidad" FROM ${actual} t`,
+    prisma.$queryRaw<Array<{ cantidad: number }>>`
+      SELECT COUNT(DISTINCT "usuarioId")::int AS "cantidad" FROM ${anterior} t`,
+    prisma.$queryRaw<Array<{ cantidad: number }>>`
+      SELECT COUNT(*)::int AS "cantidad" FROM (
+        SELECT "usuarioId" FROM ${desdeSiempre} t
+        GROUP BY 1 HAVING MIN("en") >= ${enUtc(rango.desde)}
+      ) n`,
+    prisma.$queryRaw<Array<{ dia: number; hora: number; cantidad: number }>>`
+      SELECT EXTRACT(ISODOW FROM ${EN_TUCUMAN})::int AS "dia",
+             EXTRACT(HOUR FROM ${EN_TUCUMAN})::int AS "hora",
+             COUNT(*)::int AS "cantidad"
+      FROM ${actual} t GROUP BY 1, 2`,
+    prisma.compraConTucus.aggregate({
+      where: {
+        comercioId,
+        anuladaEn: null,
+        creadoEn: { gte: rango.desde, lte: rango.hasta },
+      },
+      _sum: { importeCentavos: true },
+    }),
+    tucusPorDia(comercioId, rango),
+    prisma.saldoDeTucus.aggregate({
+      where: { comercioId, saldo: { gt: 0 } },
+      _sum: { saldo: true },
+      _count: { _all: true },
+    }),
+    prisma.$queryRaw<TableroDelLocal["beneficios"]>`
+      SELECT k."id"::text AS "id", k."titulo", COUNT(*)::int AS "canjes"
+      FROM "canjes" j
+      JOIN "cupones" k ON k."id" = j."cuponId"
+      WHERE j."estado" = 'CANJEADO' AND k."comercioId" = ${comercioId}::uuid
+        AND j."canjeadoEn" >= ${enUtc(rango.desde)}
+        AND j."canjeadoEn" <= ${enUtc(rango.hasta)}
+      GROUP BY k."id"
+      ORDER BY 3 DESC, k."titulo" ASC
+      LIMIT 5`,
+  ]);
+
+  return {
+    rango,
+    atenciones: { actual: juntar(porDia), anterior: juntar(tiposAntes) },
+    clientes: {
+      actual: clientesAhora[0]?.cantidad ?? 0,
+      anterior: clientesAntes[0]?.cantidad ?? 0,
+      nuevos: nuevos[0]?.cantidad ?? 0,
+    },
+    importeCentavos: compras._sum.importeCentavos ?? 0,
+    tucus: {
+      actual: juntarTucus(deTucus),
+      enCirculacion: saldos._sum.saldo ?? 0,
+      cuentasConSaldo: saldos._count._all,
+    },
+    serie: armarSerie(porDia, rango, deTucus),
+    horarios: armarMapaDeHorarios(porHora),
+    beneficios,
+  };
+}
+
+/** Los últimos 7 días de un local, para el Inicio del comerciante. */
+export async function semanaDelLocal(
+  comercioId: string,
+  ahora: Date,
+): Promise<{ total: number; anterior: number; serie: TramoDeLaSerie[] }> {
+  const rango = rangoDelTablero(ahora, 7);
+  const [porDia, antes] = await Promise.all([
+    atencionesPorDia(comercioId, rango),
+    prisma.$queryRaw<Array<{ cantidad: number }>>`
+      SELECT COUNT(*)::int AS "cantidad"
+      FROM ${atenciones(deUnLocal(comercioId), rango.anterior)} t`,
+  ]);
+  return {
+    total: totalDe(juntar(porDia)),
+    anterior: antes[0]?.cantidad ?? 0,
+    serie: armarSerie(porDia, rango),
   };
 }
