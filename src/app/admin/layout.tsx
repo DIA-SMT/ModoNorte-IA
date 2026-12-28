@@ -6,6 +6,8 @@ import { CascaronPlataforma } from "@/components/plataforma/marco";
 import { SesionEnBarra } from "@/components/plataforma/sesion-en-barra";
 import { adminActual } from "@/lib/admin-datos";
 import { prisma } from "@/lib/db";
+import { contarPostulacionesPendientes } from "@/lib/postulaciones-datos";
+import { contarCambiosEsperando } from "@/lib/revision-datos";
 
 export const metadata: Metadata = {
   title: {
@@ -37,9 +39,11 @@ export default async function LayoutDeAdmin({
   children: ReactNode;
 }) {
   const sesion = await adminActual();
-  const pendientes = await prisma.comercio.count({
-    where: { estado: "PENDIENTE" },
-  });
+  const [pendientes, cambios, postulaciones] = await Promise.all([
+    prisma.comercio.count({ where: { estado: "PENDIENTE" } }),
+    contarCambiosEsperando(sesion),
+    contarPostulacionesPendientes(sesion),
+  ]);
 
   return (
     <CascaronPlataforma
@@ -55,7 +59,11 @@ export default async function LayoutDeAdmin({
           Administración de MODO NORTE+
         </p>
         <div className="mt-6">
-          <NavegacionAdmin pendientes={pendientes} />
+          <NavegacionAdmin
+            postulaciones={postulaciones}
+            pendientes={pendientes}
+            cambios={cambios}
+          />
         </div>
       </div>
 

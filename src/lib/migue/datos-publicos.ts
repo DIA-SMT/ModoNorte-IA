@@ -17,6 +17,7 @@ export const PAGINAS_PARA_MIGUE = [
   { ruta: "/", nombre: "Inicio", para: "la historia del Mercado, el nuevo edificio, MODO NORTE+ y los Tucus" },
   { ruta: "/beneficios", nombre: "Beneficios", para: "los cupones y promociones de los locales" },
   { ruta: "/locales", nombre: "Locales", para: "el directorio de locales del Mercado" },
+  { ruta: "/negocios/postular", nombre: "Postular mi local", para: "el formulario para sumar un local" },
   { ruta: "/negocios", nombre: "Negocios", para: "cómo un comercio se suma a MODO NORTE+" },
   { ruta: "/datos", nombre: "Datos", para: "el tablero de indicadores agregados del programa" },
   { ruta: "/ingresar", nombre: "Ingresar", para: "entrar con una cuenta" },
@@ -84,8 +85,8 @@ export const FICHAS_DEL_SITIO: ReadonlyArray<{ tema: string; texto: string; enla
   {
     tema: "Sumar un comercio",
     texto:
-      "Es gratis. Hoy la cuenta de cada local la crea la Dirección de Inteligencia Artificial de la Municipalidad: da el correo de ingreso y una clave temporal (más adelante se va a poder entrar con CiDiTuc). Después se entra, se cambia la clave por una propia y se completa la ficha del local (nombre, rubro, ubicación, horarios y contacto). La Municipalidad revisa el alta antes de publicarla; mientras tanto se pueden preparar cupones en borrador. Con el alta aprobada, el local aparece en el directorio y publica sus beneficios.",
-    enlace: "/negocios",
+      "Es gratis y no hace falta tener una cuenta. Hay que postularse con un formulario corto: los datos de quien responde (nombre, DNI o CUIL, correo y WhatsApp) y los del local (nombre, rubro y descripción; si ya tiene un puesto, cuál). La Municipalidad revisa la postulación y responde al WhatsApp que dejó la persona; postularse no asegura un lugar. Si la acepta, le pasa una clave temporal y el local aparece en el directorio. Después se entra, se cambia la clave por una propia y se suman el logo, las fotos, los horarios y los beneficios.",
+    enlace: "/negocios/postular",
   },
   {
     tema: "Herramientas para comerciantes",

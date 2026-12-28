@@ -140,6 +140,20 @@ export default async function ActividadDeAdmin({
                               Una cuenta que ya no existe
                             </span>
                           )
+                        ) : registro.accion === "ACEPTAR_POSTULACION" ||
+                          registro.accion === "RECHAZAR_POSTULACION" ? (
+                          registro.postulacion ? (
+                            <Link
+                              href={`/admin/postulaciones/${registro.postulacion.id}`}
+                              className="font-medium text-tinta-900 underline-offset-4 hover:underline"
+                            >
+                              {registro.postulacion.nombre}
+                            </Link>
+                          ) : (
+                            <span className="text-slate-500">
+                              Una postulación que ya no existe
+                            </span>
+                          )
                         ) : registro.comercio ? (
                           <Link
                             href={`/admin/comercios/${registro.comercio.id}`}

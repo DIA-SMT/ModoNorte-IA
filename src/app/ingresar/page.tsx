@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { AccesosDemo } from "@/components/auth/accesos-demo";
 import { BotonCidituc } from "@/components/auth/boton-cidituc";
 import { FormularioIngreso } from "@/components/auth/formulario-ingreso";
+import { AlTopeAlSalir } from "@/components/plataforma/al-tope-al-salir";
 import { Encabezado } from "@/components/sitio/encabezado";
 import { Pie } from "@/components/sitio/pie";
 import { Alerta } from "@/components/ui/alerta";
@@ -37,6 +38,10 @@ const ERRORES_CIDITUC: Record<string, string> = {
     "Tu cuenta de CiDiTuc no tiene un número de documento válido. Revisalo en ciudaddigital.smt.gob.ar y volvé a entrar.",
   "cidituc-sin-cuenta":
     "Te identificamos en CiDiTuc pero no pudimos abrir tu cuenta acá. Volvé a intentar en unos minutos.",
+  "cidituc-acceso-vencido":
+    "Pasó demasiado tiempo desde que tocaste el botón en CiDiTuc. Volvé a tocarlo o ingresá desde acá.",
+  "cidituc-sesion":
+    "Te identificamos en CiDiTuc pero no pudimos abrir tu sesión. Volvé a intentar en unos minutos.",
   "cidituc-cuenta-administracion":
     "Ese correo corresponde a una cuenta de administración, que no se abre con CiDiTuc. Ingresá con tu correo y tu contraseña, en «Comercios y administración».",
 };
@@ -95,6 +100,7 @@ export default async function PaginaIngresar({
 
   return (
     <>
+      <AlTopeAlSalir />
       <Encabezado solido />
       <main className="bg-papel-50">
         <div className="mx-auto max-w-7xl px-5 pt-36 pb-28 sm:px-8 sm:pt-44">

@@ -47,7 +47,7 @@ type Generada = NonNullable<EstadoDeClaveGenerada["generada"]>;
  * Al aparecer toma el foco: quien usa teclado o lector de pantalla se entera
  * de que la clave está ahí sin tener que buscarla.
  */
-function ClaveGenerada({
+export function ClaveGenerada({
   generada,
   titulo,
   alDescartar,
@@ -145,7 +145,7 @@ function ClaveGenerada({
  * devuelve un error, y habría que volver a escribir nombre y correo por un
  * correo repetido.
  */
-function useAccionConClave(
+export function useAccionConClave(
   accion: (
     estado: EstadoDeClaveGenerada,
     datos: FormData,

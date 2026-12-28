@@ -19,7 +19,7 @@ import { email, texto } from "@/lib/validations/comunes";
  * verificador: es la identidad con la que esa persona va a entrar a ESTA
  * cuenta por CiDiTuc, y un dígito cambiado se la abriría a otra.
  */
-const documentoOpcional = z
+export const documentoOpcional = z
   .string()
   .trim()
   .max(20, "El documento es demasiado largo.")

@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cerrarSesion } from "@/actions/auth";
+import { AvisosDeCambios } from "@/components/comerciante/avisos-de-cambios";
 import { IconoQrDeCaja } from "@/components/comerciante/app-del-mostrador";
 import { ReenviarAlta } from "@/components/comerciante/reenviar-alta";
 import { InstalarApp } from "@/components/tucus/app/instalar-app";
@@ -10,6 +11,7 @@ import { CurvasMunicipales, InicialDeLocal, Tarjeta, TituloDeBloque } from "@/co
 import { cn } from "@/lib/cn";
 import { destinoParaCambiarClave } from "@/lib/destinos";
 import { ESTADOS_COMERCIO } from "@/lib/etiquetas";
+import { cambiosEsperando, cambiosNoPublicados } from "@/lib/revision-datos";
 import { contextoDelPanel, DIAS_POR_VENCER, fueSuspendido, resumenDelComercio } from "@/lib/panel";
 
 // La plantilla del marco no alcanza a la página de su mismo nivel: el título va entero.
@@ -112,6 +114,9 @@ export default async function InicioDeMiLocal() {
   // lo que cambia es qué se le dice al comerciante.
   const suspendido = comercio.estado === "RECHAZADO" && (await fueSuspendido(comercio.id));
   const aprobado = comercio.estado === "APROBADO";
+  const [esperando, noPublicados] = aprobado
+    ? await Promise.all([cambiosEsperando(comercio.id), cambiosNoPublicados(comercio.id, new Date())])
+    : [[], []];
 
   return (
     <>
@@ -150,7 +155,7 @@ export default async function InicioDeMiLocal() {
               La Municipalidad revisa los datos y, cuando apruebe el alta, tu local aparece en el
               Mercado y podés cargar Tucus y canjear cupones. Mientras tanto podés{" "}
               <Link href={`${BASE}/local`} className="font-semibold underline">
-                completar la ficha
+                sumar el logo, las fotos y los horarios
               </Link>{" "}
               y{" "}
               <Link href={`${BASE}/cupones`} className="font-semibold underline">
@@ -191,6 +196,8 @@ export default async function InicioDeMiLocal() {
             <ReenviarAlta />
           </Tarjeta>
         )}
+
+        <AvisosDeCambios esperando={esperando.map((cambio) => cambio.seccion)} noPublicados={noPublicados} />
 
         {aprobado && (
           <section aria-label="Accesos" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -277,12 +284,17 @@ export default async function InicioDeMiLocal() {
           <div className="space-y-6">
             <Tarjeta className="overflow-hidden p-0">
               <ul className="divide-y divide-slate-100">
-                <Fila href={`${BASE}/tucus`} detalle="Cuántos Tucus da tu local y el cartel para imprimir">
-                  Regla y cartel QR
-                </Fila>
-                <Fila href={`${BASE}/canjes`} detalle="Los cupones que confirmaste">
-                  Historial de canjes
-                </Fila>
+                {aprobado && (
+                  <Fila href={`${BASE}/tucus`} detalle="Cuántos Tucus da tu local y el cartel para imprimir">
+                    Regla y cartel QR
+                  </Fila>
+                )}
+                {/* Un local suspendido puede tener canjes de antes. */}
+                {(aprobado || resumen.canjes > 0) && (
+                  <Fila href={`${BASE}/canjes`} detalle="Los cupones que confirmaste">
+                    Historial de canjes
+                  </Fila>
+                )}
                 <Fila href={`${BASE}/local`} detalle="Lo que ven los vecinos de tu local">
                   Ficha del local
                 </Fila>

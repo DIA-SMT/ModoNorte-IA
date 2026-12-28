@@ -2,8 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 
+import {
+  accionDeAdmin,
+  MENSAJE_CAMBIO,
+  motivoSchema,
+  versionSchema,
+} from "@/lib/accion-de-admin";
 import {
   cambiarPausaMunicipal,
   crearCuentaInvitada,
@@ -12,8 +17,6 @@ import {
 } from "@/lib/admin-datos";
 import {
   DECISIONES_DE_COMERCIO,
-  MOTIVO_MAXIMO,
-  MOTIVO_MINIMO,
   puedeGestionarCuentas,
   type DecisionDeComercio,
 } from "@/lib/admin-reglas";
@@ -21,7 +24,6 @@ import { hashearPassword } from "@/lib/auth/password";
 import { generarClaveTemporal } from "@/lib/clave-temporal";
 import type { EstadoDeClaveGenerada } from "@/lib/claves";
 import { esRutaInternaSegura } from "@/lib/destinos";
-import { esControlDeFlujoDeNext } from "@/lib/errores";
 import {
   camposDeTexto,
   estadoDeError,
@@ -30,7 +32,7 @@ import {
 } from "@/lib/form";
 import { crearLimiteDeRitmo } from "@/lib/limite-de-ritmo";
 import { requerirAdmin } from "@/lib/session";
-import { texto, uuid } from "@/lib/validations/comunes";
+import { uuid } from "@/lib/validations/comunes";
 import {
   CAMPOS_DE_CUENTA_NUEVA,
   cuentaNuevaSchema,
@@ -68,36 +70,6 @@ import {
 const RUTA_COMERCIOS = "/admin/comercios";
 const RUTA_CUPONES = "/admin/cupones";
 
-const MENSAJE_ERROR =
-  "No pudimos completar la operación. Probá de nuevo en un momento.";
-
-const MENSAJE_CAMBIO =
-  "Alguien más cambió esto mientras lo tenías abierto, así que no se aplicó nada. Recargá la página para ver cómo quedó.";
-
-/**
- * Envuelve el cuerpo de una acción de administración.
- *
- * No usa `ejecutarAccion` (src/lib/form.ts) a propósito: aquélla devuelve el
- * `message` de los errores que no son de la base, y acá no se devuelve el
- * texto de ninguna excepción. Queda en el log; a la pantalla va un mensaje
- * fijo. Los `redirect()` suben, que es como funcionan.
- */
-async function accionDeAdmin<Estado extends EstadoFormulario>(
-  cuerpo: () => Promise<Estado>,
-): Promise<Estado | EstadoFormulario> {
-  try {
-    return await cuerpo();
-  } catch (error) {
-    if (esControlDeFlujoDeNext(error)) throw error;
-    console.error("[admin]", error);
-    return estadoDeError(MENSAJE_ERROR);
-  }
-}
-
-const motivoSchema = z.object({
-  motivo: texto(MOTIVO_MINIMO, MOTIVO_MAXIMO, "El motivo"),
-});
-
 // --------------------------------------------------------------------------
 // Comercios
 // --------------------------------------------------------------------------
@@ -133,7 +105,7 @@ async function decidir(
   return accionDeAdmin(async () => {
     const admin = await requerirAdmin();
 
-    const campos = camposDeTexto(datos, ["id", "motivo"]);
+    const campos = camposDeTexto(datos, ["id", "motivo", "version"]);
 
     const id = uuid.safeParse(campos.id);
     if (!id.success) return estadoDeError("No encontramos ese comercio.");
@@ -148,6 +120,7 @@ async function decidir(
     const resultado = await decidirSobreComercio({
       comercioId: id.data,
       decision,
+      version: versionSchema.safeParse(campos.version).data ?? null,
       motivo,
       adminId: admin.id,
       // El administrador de demostración sólo decide sobre locales de

@@ -37,9 +37,14 @@ export interface LlamadaHerramienta {
   function: { name: string; arguments: string };
 }
 
+/** Un mensaje con imagen: sólo lo usa la revisión de fichas (src/lib/revision-con-migue.ts). */
+export type ParteDeMensaje =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
+
 export type MensajeModelo =
   | { role: "system"; content: string }
-  | { role: "user"; content: string }
+  | { role: "user"; content: string | ParteDeMensaje[] }
   | { role: "assistant"; content: string | null; tool_calls?: LlamadaHerramienta[] }
   | { role: "tool"; tool_call_id: string; content: string };
 
@@ -109,7 +114,7 @@ function esLlamada(valor: unknown): valor is LlamadaHerramienta {
  */
 export async function pedirAlModelo(
   conexion: ConexionModelo,
-  pedido: { mensajes: MensajeModelo[]; herramientas?: DefinicionHerramienta[]; maxTokens: number },
+  pedido: { mensajes: MensajeModelo[]; herramientas?: DefinicionHerramienta[]; maxTokens: number; temperatura?: number },
 ): Promise<RespuestaModelo | null> {
   if (!conexion.clave) return null;
   const enviar = conexion.fetch ?? fetch;
@@ -126,7 +131,7 @@ export async function pedirAlModelo(
       body: JSON.stringify({
         model: conexion.modelo,
         max_tokens: pedido.maxTokens,
-        temperature: 0.2,
+        temperature: pedido.temperatura ?? 0.2,
         stream: false,
         provider: { data_collection: "deny" },
         messages: pedido.mensajes,

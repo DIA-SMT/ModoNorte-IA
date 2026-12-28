@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { NumeroVivo } from "@/components/admin/numero-vivo";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 
@@ -52,7 +53,7 @@ export function Cifra({
     <div className="bg-white p-6 sm:p-7">
       <dt className="text-sm text-slate-500">{rotulo}</dt>
       <dd className="titulo mt-3 text-5xl text-tinta-900 tabular-nums">
-        {valor.toLocaleString("es-AR")}
+        <NumeroVivo valor={valor} />
       </dd>
       {nota && <p className="mt-2 text-sm text-slate-500">{nota}</p>}
     </div>

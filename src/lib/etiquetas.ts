@@ -3,6 +3,7 @@ import type {
   EstadoCanje,
   EstadoComercio,
   EstadoCupon,
+  EstadoDePostulacion,
   Planta,
   Rol,
   Rubro,
@@ -69,6 +70,15 @@ export const TONO_ESTADO_COMERCIO: Record<EstadoComercio, TonoBadge> = {
   APROBADO: "verde",
   RECHAZADO: "rojo",
 };
+
+export const ESTADOS_DE_POSTULACION: Record<EstadoDePostulacion, string> = {
+  PENDIENTE: "Para revisar",
+  ACEPTADA: "Aceptada",
+  RECHAZADA: "Rechazada",
+};
+
+export const TONO_ESTADO_DE_POSTULACION: Record<EstadoDePostulacion, TonoBadge> =
+  { PENDIENTE: "amarillo", ACEPTADA: "verde", RECHAZADA: "rojo" };
 
 export const ESTADOS_CUPON: Record<EstadoCupon, string> = {
   BORRADOR: "Borrador",
@@ -150,6 +160,11 @@ export const ACCIONES_DE_ADMIN: Record<AccionDeAdmin, string> = {
   REVERTIR_COMPRA: "Revirtió una compra",
   BLOQUEAR_VISITAS: "Pausó las cargas de Tucus de un local",
   DESBLOQUEAR_VISITAS: "Reanudó las cargas de Tucus de un local",
+  APROBAR_CAMBIO: "Publicó un cambio de la ficha",
+  RECHAZAR_CAMBIO: "No publicó un cambio de la ficha",
+  BAJAR_CAMBIO: "Bajó un cambio que había publicado Migue",
+  ACEPTAR_POSTULACION: "Aceptó una postulación",
+  RECHAZAR_POSTULACION: "Rechazó una postulación",
 };
 
 export const TONO_ACCION_DE_ADMIN: Record<AccionDeAdmin, TonoBadge> = {
@@ -167,4 +182,9 @@ export const TONO_ACCION_DE_ADMIN: Record<AccionDeAdmin, TonoBadge> = {
   REVERTIR_COMPRA: "rojo",
   BLOQUEAR_VISITAS: "rojo",
   DESBLOQUEAR_VISITAS: "verde",
+  APROBAR_CAMBIO: "verde",
+  RECHAZAR_CAMBIO: "rojo",
+  BAJAR_CAMBIO: "rojo",
+  ACEPTAR_POSTULACION: "verde",
+  RECHAZAR_POSTULACION: "rojo",
 };

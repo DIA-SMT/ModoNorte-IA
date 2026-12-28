@@ -3,7 +3,6 @@ import type {
   InputHTMLAttributes,
   ReactNode,
   SelectHTMLAttributes,
-  TextareaHTMLAttributes,
 } from "react";
 
 import { cn } from "@/lib/cn";
@@ -101,7 +100,7 @@ export function Entrada({ name, errores, className, ...props }: PropsEntrada) {
   );
 }
 
-interface PropsAreaTexto extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+interface PropsAreaTexto extends ComponentProps<"textarea"> {
   name: string;
   errores?: string[];
 }

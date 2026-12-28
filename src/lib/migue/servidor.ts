@@ -19,7 +19,7 @@ import type { DependenciasTope } from "./tope";
  * resuelve al importar: `next build` importa esto sin entorno ni base.
  */
 
-function conexionModelo(): ConexionModelo {
+export function conexionModelo(): ConexionModelo {
   const c = configMigue();
   return { clave: c.clave, modelo: c.modelo, url: c.url, referer: c.referer };
 }
@@ -29,6 +29,22 @@ function dependenciasTope(): DependenciasTope | null {
   const c = configMigue();
   if (!c.secreto) return null;
   return { base: prisma, secreto: c.secreto, topes: { persona: c.topePersona, global: c.topeGlobal } };
+}
+
+/**
+ * El tope de las otras tareas que usan el modelo (escribir una descripción,
+ * revisar un cambio): propio por persona, para que no le gasten las preguntas
+ * del chat, y el mismo global por hora, que es el techo de gasto de todo. Sin
+ * secreto, `null`: no se llama al modelo.
+ */
+export function topeDeTarea(porPersona: number): DependenciasTope | null {
+  const tope = dependenciasTope();
+  return tope && { ...tope, topes: { ...tope.topes, persona: porPersona } };
+}
+
+/** ¿Hay con qué llamar al modelo? Para no ofrecer un botón que no va a andar. */
+export function hayModelo(): boolean {
+  return Boolean(conexionModelo().clave && dependenciasTope());
 }
 
 /**

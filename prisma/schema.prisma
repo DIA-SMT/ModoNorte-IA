@@ -174,6 +174,61 @@ enum AccionDeAdmin {
   BLOQUEAR_VISITAS
   /// El local vuelve a poder sumar visitas. Lleva `comercioId`.
   DESBLOQUEAR_VISITAS
+  /// Se publica un cambio de la ficha de un local ya aprobado. Lleva
+  /// `comercioId`.
+  APROBAR_CAMBIO
+  /// El cambio no se publica. Con motivo; lleva `comercioId`.
+  RECHAZAR_CAMBIO
+  /// Se baja del sitio un cambio que había publicado Migue. Con motivo; lleva
+  /// `comercioId`.
+  BAJAR_CAMBIO
+  /// Se acepta una postulación: en el mismo acto nacen la cuenta y el local ya
+  /// aprobado. Lleva `postulacionId`, `usuarioId` y `comercioId`.
+  ACEPTAR_POSTULACION
+  /// La postulación no se acepta. Con motivo; lleva `postulacionId`.
+  RECHAZAR_POSTULACION
+}
+
+/// En qué quedó una postulación.
+enum EstadoDePostulacion {
+  PENDIENTE
+  ACEPTADA
+  RECHAZADA
+}
+
+/// Las partes de la ficha de un local, para revisar los cambios de a una: así
+/// una foto no espera a que alguien mire el nombre. Qué campos lleva cada una
+/// está en `src/lib/revision-reglas.ts`.
+enum SeccionDeFicha {
+  /// Nombre, rubro, planta y número. La mira siempre una persona.
+  IDENTIDAD
+  /// WhatsApp, teléfono, Instagram y sitio web. La mira siempre una persona:
+  /// es a donde va a escribir el vecino.
+  CONTACTO
+  /// Descripción y horarios.
+  TEXTOS
+  LOGO
+  PORTADA
+}
+
+/// En qué quedó un cambio de la ficha de un local aprobado.
+enum EstadoDeCambio {
+  /// Esperando la revisión. El vecino sigue viendo lo anterior.
+  PENDIENTE
+  /// Publicado, por una persona o por Migue (`CambioDeFicha.porMigue`).
+  APROBADO
+  /// No se publicó. Lleva `motivo`.
+  RECHAZADO
+  /// Lo había publicado Migue y una persona lo bajó. Lleva `motivo`.
+  BAJADO
+}
+
+/// Lo que opinó Migue al mirar un cambio.
+enum VeredictoDeMigue {
+  /// Tiene que ver con el local: se puede publicar.
+  BIEN
+  /// Lo tiene que mirar una persona. Lleva `motivoMigue`.
+  MIRAR
 }
 
 // -------------------------------- Modelos ----------------------------------
@@ -269,6 +324,12 @@ model Usuario {
 
   /// Lo que hizo desde el panel municipal (sólo ADMIN).
   registrosDeAdmin RegistroDeAdmin[] @relation("RegistrosDelAdmin")
+
+  /// Los cambios de fichas que revisó (sólo ADMIN).
+  cambiosRevisados CambioDeFicha[] @relation("CambiosRevisados")
+
+  /// Las postulaciones que revisó (sólo ADMIN).
+  postulacionesRevisadas Postulacion[] @relation("PostulacionesRevisadas")
 
   /// Las cuentas que creó por invitación (sólo ADMIN).
   cuentasCreadas Usuario[] @relation("CuentasCreadas")
@@ -378,10 +439,18 @@ model Comercio {
   /// cambiar (el cartel impreso deja de servir). Nulo = todavía no tiene.
   codigoDeCaja String? @unique
 
+  /// Hasta cuándo los cambios de su ficha los aprueba sólo una persona, aunque
+  /// a Migue le parezcan bien. Se pone al bajar algo que Migue había publicado
+  /// (`DIAS_POR_PERSONA` en `src/lib/revision-reglas.ts`).
+  revisionPorPersonaHasta DateTime?
+
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
   cupones Cupon[]
+
+  /// La postulación de la que nació, si nació de una.
+  postulacion Postulacion?
 
   /// Las visitas de vecinos que el local confirmó.
   visitas Visita[]
@@ -404,9 +473,61 @@ model Comercio {
   /// Las decisiones municipales sobre este local y sobre sus cupones.
   registrosDeAdmin RegistroDeAdmin[]
 
+  /// Los cambios de su ficha desde que está aprobado.
+  cambiosDeFicha CambioDeFicha[]
+
   @@index([estado])
   @@index([rubro])
   @@map("comercios")
+}
+
+/// Un cambio en la ficha de un local **ya aprobado**, que se revisa antes de
+/// publicarse. Mientras tanto `Comercio` conserva lo aprobado, que es lo que
+/// ven los vecinos.
+///
+/// Un local pendiente o rechazado no usa esto: su ficha no la ve nadie, así que
+/// se guarda directo y se revisa entera con el alta.
+///
+/// A lo sumo hay uno PENDIENTE por local y sección (índice único parcial, en la
+/// migración: Prisma no lo modela). Si el comerciante vuelve a cambiar lo
+/// mismo antes de la revisión, se reemplaza.
+model CambioDeFicha {
+  id String @id @db.Uuid
+
+  comercioId String   @db.Uuid
+  comercio   Comercio @relation(fields: [comercioId], references: [id], onDelete: Cascade)
+
+  seccion SeccionDeFicha
+
+  /// Sólo los campos que cambian, con su valor nuevo: `{"nombre": "…"}`. Se
+  /// valida al leerlo (`leerDatosDeCambio`).
+  datos    Json
+  /// Los mismos campos, como estaban publicados. Se guarda al publicar, y es a
+  /// lo que se vuelve si se baja.
+  anterior Json?
+
+  estado EstadoDeCambio @default(PENDIENTE)
+  /// Por qué no se publicó, o por qué se bajó. Lo lee el comerciante.
+  motivo String?
+
+  /// Lo publicó Migue, sin que lo mirara una persona.
+  porMigue       Boolean           @default(false)
+  veredictoMigue VeredictoDeMigue?
+  /// Qué vio Migue, para quien revisa. El comerciante no lo ve.
+  motivoMigue    String?
+
+  /// Cuándo lo mandó el comerciante. Se renueva si lo reemplaza: es además la
+  /// versión que se revisa. Quien decide manda la que tenía a la vista, y si
+  /// entretanto cambió no se aplica nada.
+  enviadoEn DateTime @default(now())
+
+  revisadoEn    DateTime?
+  revisadoPorId String?   @db.Uuid
+  revisadoPor   Usuario?  @relation("CambiosRevisados", fields: [revisadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([estado, enviadoEn])
+  @@index([comercioId, seccion, enviadoEn])
+  @@map("cambios_de_ficha")
 }
 
 model Cupon {
@@ -566,6 +687,10 @@ model RegistroDeAdmin {
   compraId String?         @db.Uuid
   compra   CompraConTucus? @relation(fields: [compraId], references: [id], onDelete: SetNull)
 
+  /// La postulación sobre la que se decidió. `SetNull`, como las demás.
+  postulacionId String?      @db.Uuid
+  postulacion   Postulacion? @relation(fields: [postulacionId], references: [id], onDelete: SetNull)
+
   /// Obligatorio al rechazar, suspender y pausar; nulo en el resto.
   motivo String?
 
@@ -576,6 +701,55 @@ model RegistroDeAdmin {
   /// Para el historial de revisión en el detalle de un comercio.
   @@index([comercioId])
   @@map("registros_de_admin")
+}
+
+/// Alguien de afuera que quiere tener su local en MODO NORTE+.
+///
+/// La manda cualquiera desde `/negocios/postular`, **sin cuenta**: mientras
+/// CiDiTuc no esté habilitado, es la única puerta para quien todavía no tiene
+/// una. No crea nada hasta que la Municipalidad la acepta; ahí nacen juntos la
+/// cuenta y el local (`src/lib/postulaciones-datos.ts`).
+///
+/// Lo que dice lo escribió la persona y nadie lo verificó: el documento y el
+/// correo los confirma quien la revisa. Nada de esto se publica desde acá.
+model Postulacion {
+  id String @id @db.Uuid
+
+  /// Quién se postula.
+  responsable String
+  /// DNI o CUIL, sólo dígitos.
+  documento   String
+  email       String
+  /// Normalizado para `wa.me`: es por donde se le contesta.
+  whatsapp    String
+
+  /// El local.
+  nombre      String
+  rubro       Rubro
+  descripcion String
+  instagram   String?
+  /// Dónde está, si ya tiene un puesto. El lugar definitivo lo pone quien
+  /// acepta.
+  planta      Planta?
+  numeroLocal String?
+
+  estado        EstadoDePostulacion @default(PENDIENTE)
+  motivo        String?
+  revisadoEn    DateTime?
+  revisadoPorId String?             @db.Uuid
+  revisadoPor   Usuario?            @relation("PostulacionesRevisadas", fields: [revisadoPorId], references: [id], onDelete: SetNull)
+
+  /// El local que nació de aceptarla.
+  comercioId String?   @unique @db.Uuid
+  comercio   Comercio? @relation(fields: [comercioId], references: [id], onDelete: SetNull)
+
+  creadoEn DateTime @default(now())
+
+  registrosDeAdmin RegistroDeAdmin[]
+
+  @@index([estado, creadoEn])
+  @@index([email])
+  @@map("postulaciones")
 }
 
 // --------------------------------- Tucus -----------------------------------

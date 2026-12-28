@@ -91,6 +91,12 @@ export function Hero() {
                   ↓
                 </span>
               </Link>
+              <Link
+                href="/locales"
+                className="inline-flex items-center rounded-full border border-white/40 px-7 py-3.5 text-sm font-semibold text-white transition-all duration-500 ease-[var(--ease-salida)] hover:-translate-y-0.5 hover:bg-white hover:text-tinta-950 focus-visible:outline-white"
+              >
+                Ver los locales
+              </Link>
             </div>
           </div>
         </div>

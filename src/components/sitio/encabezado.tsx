@@ -11,6 +11,7 @@ const ENLACES = [
   { href: "/#nuevo-mercado", texto: "El nuevo mercado" },
   { href: "/#modo-norte", texto: "Modo Norte+" },
   { href: "/#tucus", texto: "Tucus" },
+  { href: "/locales", texto: "Locales" },
 ];
 
 interface Props {

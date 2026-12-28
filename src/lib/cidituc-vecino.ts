@@ -122,6 +122,24 @@ function seEnganchaPorCorreo(cuenta: {
   );
 }
 
+/**
+ * Quién es la persona de esta cuenta según CiDiTuc, o `null` si la cuenta no
+ * viene de ahí (las que creó la Dirección a mano no tienen documento).
+ *
+ * `dni` es para mostrárselo a ella misma: sale del CUIL cuando CiDiTuc manda
+ * uno.
+ */
+export async function identidadDeCidituc(
+  usuarioId: string,
+): Promise<{ nombre: string; dni: string } | null> {
+  const cuenta = await prisma.usuario.findUnique({
+    where: { id: usuarioId },
+    select: { nombre: true, documento: true },
+  });
+  if (!cuenta?.documento) return null;
+  return { nombre: cuenta.nombre, dni: claveDeDocumento(cuenta.documento) };
+}
+
 /** ¿Es el error de Prisma por una restricción única (P2002)? */
 function esChoqueDeUnicidad(error: unknown): boolean {
   return (

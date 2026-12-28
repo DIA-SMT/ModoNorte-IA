@@ -15,6 +15,7 @@ import {
   type CifraPublica,
 } from "@/lib/indicadores";
 import { indicadoresPublicos } from "@/lib/indicadores-datos";
+import { leerSesion } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "MODO NORTE+ Datos",
@@ -83,7 +84,10 @@ function exacta(valor: number): CifraPublica {
 
 export default async function Datos() {
   const ahora = new Date();
-  const indicadores = await indicadoresPublicos(ahora);
+  const [indicadores, sesion] = await Promise.all([
+    indicadoresPublicos(ahora),
+    leerSesion(),
+  ]);
   const hayPrograma = indicadores.origen !== "vacio";
   const deEjemplo = indicadores.origen === "ejemplos";
 
@@ -96,6 +100,16 @@ export default async function Datos() {
       bajada="Indicadores agregados sobre el uso de beneficios y la actividad de los comercios adheridos. La información individual de clientes y negocios se mantiene bajo acceso restringido: acá sólo hay cuentas."
       aviso={deEjemplo ? "numeros-de-ejemplo" : "ninguno"}
     >
+      {/* La administración llega acá desde el menú buscando su tablero. */}
+      {sesion?.rol === "ADMIN" && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-municipal-200 bg-municipal-50 px-6 py-5">
+          <p className="text-tinta-900">
+            Ésta es la versión pública. En la administración tenés el tablero
+            completo, día por día y local por local.
+          </p>
+          <BotonLink href="/admin/datos">Abrir el tablero</BotonLink>
+        </div>
+      )}
       {hayPrograma ? (
         <>
           <dl className="grid gap-px overflow-hidden rounded-3xl bg-tinta-900/10 sm:grid-cols-2 lg:grid-cols-4">
@@ -124,7 +138,7 @@ export default async function Datos() {
               <Indicador
                 rotulo="Canjeados en 30 días"
                 cifra={indicadores.canjesUltimos30}
-                nota="Los últimos 30 días corridos."
+                nota="Los últimos 30 días, contando hoy."
               />
             </Revelar>
           </dl>

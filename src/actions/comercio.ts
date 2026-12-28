@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { abrirSesion, instanteDeInvalidacion } from "@/lib/auth/sesion";
+import { identidadDeCidituc } from "@/lib/cidituc-vecino";
 import { prisma } from "@/lib/db";
 import { destinoSegunRol } from "@/lib/destinos";
 import {
@@ -19,6 +20,8 @@ import {
 import { LADO_LOGO, LADO_PORTADA } from "@/lib/imagenes";
 import { crearLimiteDeRitmo } from "@/lib/limite-de-ritmo";
 import { contextoDeAccion, MENSAJE_SIN_PERMISO } from "@/lib/panel";
+import { pedirRevisionDeMigue } from "@/lib/revision-con-migue";
+import { guardarFicha } from "@/lib/revision-datos";
 import { obtenerSesion } from "@/lib/session";
 import { generarSlugUnico } from "@/lib/slug";
 import {
@@ -27,8 +30,10 @@ import {
   guardarImagenOpcional,
 } from "@/lib/storage";
 import {
+  altaConResponsableSchema,
   altaDeComercioSchema,
   CAMPOS_DE_FICHA,
+  CAMPOS_DEL_ALTA,
   fichaDeComercioSchema,
   type FichaDeComercio,
 } from "@/lib/validations/comercio";
@@ -48,16 +53,19 @@ const DIEZ_MINUTOS = 10 * 60 * 1000;
 /**
  * Tope de pedidos de alta por cuenta.
  *
- * Cada envío puede traer dos imágenes de 5 MB que pasan por `sharp`: sin tope,
- * una cuenta sola alcanza para tener ocupado al servidor. Cinco en diez
- * minutos sobra para quien se equivocó en un campo y vuelve a enviar.
+ * Cinco en diez minutos sobra para quien se equivocó en un campo y vuelve a
+ * enviar.
  */
 const superaTopeDeAltas = crearLimiteDeRitmo({
   ventanaMs: DIEZ_MINUTOS,
   maximo: 5,
 });
 
-/** Lo mismo para la edición de la ficha, más holgado: se edita de a poco. */
+/**
+ * Lo mismo para la edición de la ficha, más holgado: se edita de a poco. Cada
+ * envío puede traer dos imágenes de 5 MB que pasan por `sharp`: sin tope, una
+ * cuenta sola alcanza para tener ocupado al servidor.
+ */
 const superaTopeDeEdiciones = crearLimiteDeRitmo({
   ventanaMs: DIEZ_MINUTOS,
   maximo: 30,
@@ -150,6 +158,11 @@ function esChoqueDeUnicidad(error: unknown): boolean {
 /**
  * Pide el alta de un local.
  *
+ * Quién responde por el local sale de la cuenta de CiDiTuc, que ya lo verificó:
+ * no se pregunta, y si el formulario trae algo en ese campo, no se lee. Las
+ * cuentas que creó la Dirección a mano no tienen documento, y a ésas sí se les
+ * pide.
+ *
  * En una sola transacción crea el comercio en PENDIENTE y, si la cuenta era
  * VECINO, la pasa a COMERCIANTE. El rol no publica nada —eso lo hace la
  * aprobación municipal, que mira `Comercio.estado`—: lo único que habilita es
@@ -175,16 +188,22 @@ export async function pedirAltaDeComercio(
       );
     }
 
-    const validacion = altaDeComercioSchema.safeParse({
-      ...camposDeTexto(datos, CAMPOS_DE_FICHA),
+    const identidad = await identidadDeCidituc(sesion.id);
+
+    const campos = {
+      ...camposDeTexto(datos, CAMPOS_DEL_ALTA),
       aceptaCondiciones: datos.get("aceptaCondiciones"),
-    });
+    };
+    const validacion = identidad
+      ? altaDeComercioSchema
+          .transform((alta) => ({ ...alta, responsable: identidad.nombre }))
+          .safeParse(campos)
+      : altaConResponsableSchema.safeParse(campos);
     if (!validacion.success) return estadoDesdeZod(validacion.error);
 
     const { aceptaCondiciones: _aceptadas, ...ficha } = validacion.data;
 
-    // Después de validar y antes del trabajo caro (imágenes y base): un error
-    // de tipeo no gasta un intento.
+    // Después de validar: un error de tipeo no gasta un intento.
     if (superaTopeDeAltas(sesion.id)) return estadoDeError(MENSAJE_TOPE);
 
     const yaTiene = await prisma.comercio.findUnique({
@@ -193,26 +212,15 @@ export async function pedirAltaDeComercio(
     });
     if (yaTiene) return entrarConComercio(sesion.id);
 
-    // El id se genera acá para poder guardar las imágenes en su carpeta antes
-    // de que el comercio exista.
-    const comercioId = randomUUID();
-
-    const guardado = await guardarImagenes(datos, comercioId);
-    if (!guardado.ok) return guardado.estado;
-
     try {
       await crearComercio(
         sesion.id,
-        comercioId,
-        { ...ficha, ...guardado.imagenes },
+        { ...ficha, horarios: null, cuit: null },
         // Lo que nace de una cuenta de demostración nace marcado. Sale de la
         // sesión —que se leyó de la base—, no de nada que mande el formulario.
         sesion.esDemo,
       );
     } catch (error) {
-      // La transacción no escribió nada: lo que quedó en el disco sobra.
-      await descartar(guardado.imagenes);
-
       // Doble envío: mientras se procesaba este pedido, otro igual ya creó el
       // comercio de esta cuenta (`usuarioId` es único). No es un error para la
       // persona: su alta está hecha, y se la lleva al panel.
@@ -250,8 +258,7 @@ export async function pedirAltaDeComercio(
  */
 async function crearComercio(
   usuarioId: string,
-  comercioId: string,
-  datos: FichaDeComercio & ImagenesDeFicha,
+  datos: FichaDeComercio,
   /**
    * El alta la pide una cuenta de demostración: el comercio nace con
    * `esEjemplo`. Así se puede probar el circuito «pedir el alta → aprobarla»
@@ -276,7 +283,7 @@ async function crearComercio(
     prisma.comercio.create({
       data: {
         ...datos,
-        id: comercioId,
+        id: randomUUID(),
         slug,
         usuarioId,
         estado: "PENDIENTE",
@@ -355,10 +362,12 @@ export async function entrarAlPanel(): Promise<void> {
  *  · El `slug`. Sale del nombre con el que se pidió el alta y queda fijo: los
  *    enlaces que el comerciante ya compartió no se rompen por corregir una
  *    tilde.
- *  · El `estado`. La Municipalidad aprueba el alta, no cada edición: un local
- *    aprobado sigue aprobado y sus cambios se publican en el acto. Uno
- *    rechazado tampoco vuelve solo a revisión por guardar: para eso está
- *    «volver a enviar», que es una decisión aparte.
+ *  · El `estado`. Un local aprobado sigue aprobado y a la vista, con lo que
+ *    ya estaba publicado: lo nuevo espera la revisión aparte (`guardarFicha`,
+ *    en src/lib/revision-datos.ts). Uno rechazado tampoco vuelve solo a
+ *    revisión por guardar: para eso está «volver a enviar», que es una decisión
+ *    aparte.
+ *  · El responsable, si la cuenta es de CiDiTuc: es quien dice CiDiTuc.
  */
 export async function guardarFichaDelLocal(
   _estado: EstadoFormulario,
@@ -369,9 +378,11 @@ export async function guardarFichaDelLocal(
     if (!contexto) return estadoDeError(MENSAJE_SIN_PERMISO);
     const { sesion, comercio } = contexto;
 
-    const validacion = fichaDeComercioSchema.safeParse(
-      camposDeTexto(datos, CAMPOS_DE_FICHA),
-    );
+    const identidad = await identidadDeCidituc(sesion.id);
+    const validacion = fichaDeComercioSchema.safeParse({
+      ...camposDeTexto(datos, CAMPOS_DE_FICHA),
+      ...(identidad ? { responsable: comercio.responsable } : {}),
+    });
     if (!validacion.success) return estadoDesdeZod(validacion.error);
 
     if (superaTopeDeEdiciones(sesion.id)) return estadoDeError(MENSAJE_TOPE);
@@ -386,42 +397,64 @@ export async function guardarFichaDelLocal(
     const quitarPortada =
       datos.get("quitarPortada") === "on" && !nuevas.imagenPortada;
 
+    const { responsable, cuit, ...publica } = validacion.data;
+
+    let guardada;
     try {
-      await prisma.comercio.update({
-        where: { id: comercio.id },
-        data: {
-          ...validacion.data,
-          ...(nuevas.logo ? { logo: nuevas.logo } : {}),
-          ...(quitarLogo ? { logo: null } : {}),
-          ...(nuevas.imagenPortada
-            ? { imagenPortada: nuevas.imagenPortada }
-            : {}),
-          ...(quitarPortada ? { imagenPortada: null } : {}),
-        },
-        select: { id: true },
+      guardada = await guardarFicha({
+        comercioId: comercio.id,
+        // `enPantalla` son las imágenes que la persona tenía a la vista: las
+        // publicadas, o las que ya había mandado y esperan.
+        propuesta: (enPantalla) => ({
+          ...publica,
+          logo: nuevas.logo ?? (quitarLogo ? null : enPantalla.logo),
+          imagenPortada:
+            nuevas.imagenPortada ??
+            (quitarPortada ? null : enPantalla.imagenPortada),
+        }),
+        privados: { responsable, cuit },
+        ahora: new Date(),
       });
     } catch (error) {
       await descartar(nuevas);
       throw error;
     }
-
-    // Recién ahora, con la ficha ya guardada, se borran los archivos que
-    // dejaron de usarse. Al revés —borrar y después guardar—, una falla de la
-    // base dejaría al local apuntando a una imagen que ya no existe. Las rutas
-    // viejas salen de la base, no del formulario.
-    await descartar({
-      logo: nuevas.logo || quitarLogo ? comercio.logo : null,
-      imagenPortada:
-        nuevas.imagenPortada || quitarPortada ? comercio.imagenPortada : null,
-    });
+    if (!guardada) {
+      await descartar(nuevas);
+      return estadoDeError(MENSAJE_SIN_PERMISO);
+    }
 
     revalidarLoPublico(comercio.slug);
-    return estadoDeExito(
-      comercio.estado === "APROBADO"
-        ? "Guardamos los cambios. Ya se ven en la página de tu local."
-        : "Guardamos los cambios.",
-    );
+    if (guardada.como === "directo") {
+      return estadoDeExito("Guardamos los cambios.");
+    }
+
+    pedirRevisionDeMigue(guardada.nuevos);
+    revalidatePath("/admin", "layout");
+    return estadoDeExito(mensajeDeRevision(guardada));
   });
+}
+
+/** Qué se le dice a quien guardó la ficha de un local publicado. */
+function mensajeDeRevision({
+  nuevos,
+  enRevision,
+  seQuitoAlgo,
+}: {
+  nuevos: readonly string[];
+  enRevision: readonly unknown[];
+  seQuitoAlgo: boolean;
+}): string {
+  const quitado = seQuitoAlgo
+    ? " Lo que quitaste ya no se ve en la página de tu local."
+    : "";
+  if (nuevos.length > 0) {
+    return `Recibimos los cambios. Los revisamos antes de publicarlos; mientras tanto, los vecinos siguen viendo lo que ya estaba.${quitado}`;
+  }
+  if (enRevision.length > 0) {
+    return `Guardado. Lo que ya habías mandado sigue en revisión.${quitado}`;
+  }
+  return `Guardamos los cambios.${quitado}`;
 }
 
 /**

@@ -22,7 +22,18 @@ import { useFormularioConEstado } from "@/lib/formulario-cliente";
  * de «quitar»: si quedaran puestos, el próximo «Guardar» volvería a subir la
  * misma foto.
  */
-export function FormularioFicha({ valores }: { valores: ValoresDeFicha }) {
+export function FormularioFicha({
+  valores,
+  conAyudaDeIA,
+  dniDelResponsable,
+  seRevisa,
+}: {
+  valores: ValoresDeFicha;
+  conAyudaDeIA: boolean;
+  dniDelResponsable: string | null;
+  /** Con el local publicado, guardar es mandar a revisión. */
+  seRevisa: boolean;
+}) {
   const { estado, enviando, propsDeFormulario, refDeMensaje } =
     useFormularioConEstado(guardarFichaDelLocal);
   const formulario = useRef<HTMLFormElement>(null);
@@ -44,7 +55,12 @@ export function FormularioFicha({ valores }: { valores: ValoresDeFicha }) {
         )}
       </div>
 
-      <CamposDeFicha valores={valores} errores={estado.errores}>
+      <CamposDeFicha
+        valores={valores}
+        errores={estado.errores}
+        conAyudaDeIA={conAyudaDeIA}
+        dniDelResponsable={dniDelResponsable}
+      >
         {valores.logoUrl ? (
           <Casilla
             name="quitarLogo"
@@ -65,8 +81,14 @@ export function FormularioFicha({ valores }: { valores: ValoresDeFicha }) {
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <BotonEnvio tamanio="lg" enviando={enviando}>
-          Guardar cambios
+          {seRevisa ? "Enviar los cambios" : "Guardar cambios"}
         </BotonEnvio>
+        {seRevisa && (
+          <p className="text-sm text-slate-500">
+            Los revisamos antes de publicarlos. Lo que quites se saca en el
+            momento.
+          </p>
+        )}
       </div>
     </form>
   );

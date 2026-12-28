@@ -7,6 +7,7 @@ import {
 } from "@/lib/admin-reglas";
 import { prisma } from "@/lib/db";
 import { esUuid } from "@/lib/filtros-publicos";
+import { desdeHaceDias } from "@/lib/tablero";
 import {
   claveDeLibreta,
   verificarLibreta,
@@ -34,7 +35,6 @@ import {
 
 /** Cuántos días para atrás miran las señales y el resumen por local. */
 export const DIAS_DE_AUDITORIA = 30;
-const DIA = 24 * 60 * 60 * 1000;
 
 /** Tope de visitas que se analizan de una vez. Si hay más, se miran las más
  *  recientes y la pantalla lo dice. */
@@ -44,7 +44,7 @@ const MAXIMO_DE_VISITAS = 20_000;
 const MAXIMO_DE_RENGLONES = 100_000;
 
 function desdeElPeriodo(ahora: Date): Date {
-  return new Date(ahora.getTime() - DIAS_DE_AUDITORIA * DIA);
+  return desdeHaceDias(ahora, DIAS_DE_AUDITORIA);
 }
 
 const RENGLON_PARA_VERIFICAR = {
@@ -79,48 +79,16 @@ async function saldosPorLocal(
   return porCuenta;
 }
 
-// --------------------------------------------------------------------------
-// Las cifras
-// --------------------------------------------------------------------------
-
-export interface CifrasDeTucus {
-  /** La suma de los saldos de todas las cuentas en todos los locales. */
-  enCirculacion: number;
-  cuentasConTucus: number;
-  visitasDelPeriodo: number;
-  comprasDelPeriodo: number;
-  /** Los Tucus que dieron las compras del período. */
-  tucusPorCompras: number;
+/** Cuántas cuentas están congeladas y cuántos locales no pueden cargar. */
+export async function frenosDeTucus(): Promise<{
   cuentasCongeladas: number;
-  localesBloqueados: number;
-}
-
-export async function cifrasDeTucus(ahora: Date): Promise<CifrasDeTucus> {
-  const [saldos, compras, cuentasConTucus, visitas, congeladas, bloqueados] =
-    await Promise.all([
-      prisma.saldoDeTucus.aggregate({ _sum: { saldo: true } }),
-      prisma.compraConTucus.aggregate({
-        where: { creadoEn: { gte: desdeElPeriodo(ahora) }, anuladaEn: null },
-        _count: { _all: true },
-        _sum: { tucus: true },
-      }),
-      prisma.usuario.count({ where: { saldosDeTucus: { some: { saldo: { not: 0 } } } } }),
-      prisma.visita.count({
-        where: { creadoEn: { gte: desdeElPeriodo(ahora) }, anuladaEn: null },
-      }),
-      prisma.usuario.count({ where: { tucusCongeladosEn: { not: null } } }),
-      prisma.comercio.count({ where: { visitasBloqueadas: true } }),
-    ]);
-
-  return {
-    enCirculacion: saldos._sum.saldo ?? 0,
-    cuentasConTucus,
-    visitasDelPeriodo: visitas,
-    comprasDelPeriodo: compras._count._all,
-    tucusPorCompras: compras._sum.tucus ?? 0,
-    cuentasCongeladas: congeladas,
-    localesBloqueados: bloqueados,
-  };
+  localesEnPausa: number;
+}> {
+  const [cuentasCongeladas, localesEnPausa] = await Promise.all([
+    prisma.usuario.count({ where: { tucusCongeladosEn: { not: null } } }),
+    prisma.comercio.count({ where: { visitasBloqueadas: true } }),
+  ]);
+  return { cuentasCongeladas, localesEnPausa };
 }
 
 // --------------------------------------------------------------------------
