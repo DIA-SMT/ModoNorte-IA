@@ -148,7 +148,7 @@ function datos(cambios: Partial<DatosParaCargar> = {}): DatosParaCargar {
   return {
     vendedor: { usuarioId: "vendedor" },
     comercio: { estado: "APROBADO", esEjemplo: false, cargasBloqueadas: false },
-    cliente: { id: "clienta", rol: "VECINO", esDemo: false, congelado: false },
+    cliente: { id: "clienta", rol: "VECINO", esFicticia: false, congelado: false },
     presencia: { llegadaEn: new Date(AHORA.getTime() - 60_000), atendidaEn: null },
     ...cambios,
   };
@@ -178,14 +178,14 @@ describe("cargar Tucus", () => {
   });
 
   it("no al propio vendedor ni a una cuenta municipal", () => {
-    expect(motivo({ cliente: { id: "vendedor", rol: "COMERCIANTE", esDemo: false, congelado: false } })).toBe(
+    expect(motivo({ cliente: { id: "vendedor", rol: "COMERCIANTE", esFicticia: false, congelado: false } })).toBe(
       "propio",
     );
-    expect(motivo({ cliente: { id: "x", rol: "ADMIN", esDemo: false, congelado: false } })).toBe("es-admin");
+    expect(motivo({ cliente: { id: "x", rol: "ADMIN", esFicticia: false, congelado: false } })).toBe("es-admin");
   });
 
   it("la demostración y lo real no se mezclan", () => {
-    expect(motivo({ cliente: { id: "x", rol: "VECINO", esDemo: true, congelado: false } })).toBe(
+    expect(motivo({ cliente: { id: "x", rol: "VECINO", esFicticia: true, congelado: false } })).toBe(
       "no-corresponde",
     );
     expect(motivo({ comercio: { estado: "APROBADO", esEjemplo: true, cargasBloqueadas: false } })).toBe(
@@ -202,7 +202,7 @@ describe("cargar Tucus", () => {
   });
 
   it("no a una cuenta congelada", () => {
-    expect(motivo({ cliente: { id: "x", rol: "VECINO", esDemo: false, congelado: true } })).toBe(
+    expect(motivo({ cliente: { id: "x", rol: "VECINO", esFicticia: false, congelado: true } })).toBe(
       "en-revision",
     );
   });

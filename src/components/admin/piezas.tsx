@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { NumeroVivo } from "@/components/admin/numero-vivo";
+import { NumeroVivo } from "@/components/tablero/numero-vivo";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 

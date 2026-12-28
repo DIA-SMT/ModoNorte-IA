@@ -9,7 +9,7 @@ import {
   suspenderComercio,
 } from "@/actions/admin";
 import { AccionConMotivo, AccionDirecta } from "@/components/admin/acciones";
-import { GraficoDeAtenciones } from "@/components/admin/graficos";
+import { GraficoDeAtenciones } from "@/components/tablero/graficos";
 import {
   Cifra,
   Dato,

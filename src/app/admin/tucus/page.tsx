@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ExploradorDeTucus } from "@/components/admin/explorador-de-tucus";
-import { GraficoDeSaldos } from "@/components/admin/graficos";
+import { GraficoDeSaldos } from "@/components/tablero/graficos";
 import {
   ENLACE,
   EncabezadoDePagina,

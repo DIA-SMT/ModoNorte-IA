@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AccionConMotivo, AccionDirecta } from "@/components/admin/acciones";
-import { GraficoDeTucus } from "@/components/admin/graficos";
+import { GraficoDeTucus } from "@/components/tablero/graficos";
 import {
   Dato,
   ENLACE,

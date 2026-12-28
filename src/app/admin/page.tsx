@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { GraficoDeAtenciones, GraficoDeTucus } from "@/components/admin/graficos";
+import { GraficoDeAtenciones, GraficoDeTucus } from "@/components/tablero/graficos";
 import { ENLACE, EncabezadoDePagina, Seccion } from "@/components/admin/piezas";
 import {
   CifrasDeTucus,

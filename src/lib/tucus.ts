@@ -289,7 +289,7 @@ export interface DatosParaCargar {
   vendedor: { usuarioId: string };
   comercio: { estado: EstadoComercio; esEjemplo: boolean; cargasBloqueadas: boolean };
   /** A quién se le carga. */
-  cliente: { id: string; rol: Rol; esDemo: boolean; congelado: boolean };
+  cliente: { id: string; rol: Rol; esFicticia: boolean; congelado: boolean };
   /** Su escaneo del QR de esta caja, si lo hay. */
   presencia: { llegadaEn: Date; atendidaEn: Date | null } | null;
 }
@@ -312,7 +312,9 @@ export function puedeCargar(
   if (datos.comercio.cargasBloqueadas) return { ok: false, motivo: "cargas-bloqueadas" };
   if (datos.cliente.id === datos.vendedor.usuarioId) return { ok: false, motivo: "propio" };
   if (datos.cliente.rol === "ADMIN") return { ok: false, motivo: "es-admin" };
-  if (datos.cliente.esDemo !== datos.comercio.esEjemplo) {
+  // En los dos sentidos: una cuenta de prueba en un local real ensuciaría sus
+  // números, y una persona real no puede juntar puntos en un local inventado.
+  if (datos.cliente.esFicticia !== datos.comercio.esEjemplo) {
     return { ok: false, motivo: "no-corresponde" };
   }
   if (!enCaja(datos.presencia, ahora)) return { ok: false, motivo: "no-esta-en-caja" };
@@ -366,7 +368,7 @@ export function textoDeNoCargar(motivo: MotivoDeNoCargar): {
       return {
         titulo: "No se le puede cargar en este local",
         texto:
-          "Las cuentas de demostración suman sólo en los locales de ejemplo, y las reales sólo en los reales.",
+          "Las cuentas de prueba suman sólo en los locales de ejemplo, y las reales sólo en los reales.",
       };
     case "visitas-apagadas":
       return {

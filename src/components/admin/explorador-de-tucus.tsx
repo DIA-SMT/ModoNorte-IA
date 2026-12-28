@@ -8,8 +8,8 @@ import {
   AZUL,
   GraficoDeTucus,
   VERDE,
-} from "@/components/admin/graficos";
-import { NumeroVivo } from "@/components/admin/numero-vivo";
+} from "@/components/tablero/graficos";
+import { NumeroVivo } from "@/components/tablero/numero-vivo";
 import { ENLACE } from "@/components/admin/piezas";
 import { cn } from "@/lib/cn";
 import {

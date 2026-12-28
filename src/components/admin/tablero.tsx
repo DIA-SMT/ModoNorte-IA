@@ -1,19 +1,16 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { NumeroVivo } from "@/components/admin/numero-vivo";
 import { ENLACE } from "@/components/admin/piezas";
+import { NumeroVivo } from "@/components/tablero/numero-vivo";
+import { Comparacion } from "@/components/tablero/piezas";
 import { cn } from "@/lib/cn";
 import { RUBROS } from "@/lib/etiquetas";
 import { fechaYHora } from "@/lib/fechas";
 import {
-  DIAS_DE_LA_SEMANA,
-  nivelDeCalor,
   PERIODOS,
   tucusEntregados,
-  variacion,
   type DiasDelPeriodo,
-  type MapaDeHorarios,
   type OrigenDelTablero,
 } from "@/lib/tablero";
 import type { Tablero } from "@/lib/tablero-datos";
@@ -21,7 +18,8 @@ import { conSigno, formatearTucus, textoDelMovimiento } from "@/lib/tucus";
 
 /**
  * Las tarjetas del tablero, que comparten el Resumen y Datos. Son de servidor;
- * los gráficos que responden al puntero están en `graficos.tsx`.
+ * los gráficos que responden al puntero están en `components/tablero`, que usa
+ * también el panel del comerciante.
  */
 
 const numero = (valor: number) => valor.toLocaleString("es-AR");
@@ -129,8 +127,6 @@ export function Indicador({
   nota: ReactNode;
   children?: ReactNode;
 }) {
-  const cambio = antes === undefined ? null : variacion(valor, antes);
-
   return (
     <div className="flex flex-col rounded-3xl border border-tinta-900/10 bg-white p-5 sm:p-6">
       <dt className="text-sm text-slate-600">{rotulo}</dt>
@@ -138,24 +134,7 @@ export function Indicador({
         <span className="titulo text-4xl text-tinta-900 sm:text-5xl">
           <NumeroVivo valor={valor} />
         </span>
-        {cambio && (
-          <span
-            className={cn(
-              "rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap",
-              cambio.sentido === "sube" && "bg-emerald-50 text-emerald-800",
-              cambio.sentido === "baja" && "bg-red-50 text-red-800",
-              cambio.sentido === "igual" && "bg-slate-100 text-slate-700",
-            )}
-          >
-            {cambio.sentido !== "igual" && (
-              <span aria-hidden="true">
-                {cambio.sentido === "sube" ? "▲ " : "▼ "}
-              </span>
-            )}
-            {cambio.texto}
-            <span className="sr-only"> respecto del período anterior</span>
-          </span>
-        )}
+        {antes !== undefined && <Comparacion actual={valor} anterior={antes} />}
       </dd>
       {children}
       <dd className="mt-auto pt-3 text-sm text-slate-500">{nota}</dd>
@@ -175,69 +154,6 @@ export function Avance({ parte, todo }: { parte: number; todo: number }) {
         style={{ width: `${Math.min(100, porciento(parte, todo))}%` }}
       />
     </dd>
-  );
-}
-
-const CALOR = [
-  "bg-slate-50 text-slate-400",
-  "bg-municipal-100 text-tinta-900",
-  "bg-municipal-300 text-tinta-900",
-  "bg-municipal-500 text-white",
-  "bg-municipal-700 text-white",
-] as const;
-
-/**
- * Qué días y a qué hora se mueve el Mercado. Es una tabla de verdad, con el
- * número escrito en cada celda: el color ayuda a encontrar, no hace falta
- * para leer.
- */
-export function Horarios({ mapa }: { mapa: MapaDeHorarios }) {
-  return (
-    <div className="-mx-1 overflow-x-auto px-1">
-      <table className="w-full table-fixed border-separate border-spacing-0.5 text-center text-xs tabular-nums">
-        <thead>
-          <tr className="text-slate-500">
-            <th scope="col" className="w-10 text-left font-normal sm:w-20">
-              <span className="sr-only">Día</span>
-            </th>
-            {mapa.franjas.map((franja) => (
-              <th key={franja} scope="col" className="pb-1.5 font-normal whitespace-nowrap">
-                {/* En el celular va sólo la hora en que empieza. */}
-                <span aria-hidden="true" className="sm:hidden">{franja} h</span>
-                <span className="sr-only sm:not-sr-only">
-                  {franja} a {franja + 2}
-                </span>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {mapa.filas.map((fila, dia) => (
-            <tr key={DIAS_DE_LA_SEMANA[dia]}>
-              <th scope="row" className="pr-1 text-left text-sm sm:pr-2 font-normal text-slate-600">
-                <span aria-hidden="true" className="sm:hidden">
-                  {DIAS_DE_LA_SEMANA[dia]?.slice(0, 3)}
-                </span>
-                <span className="sr-only sm:not-sr-only">
-                  {DIAS_DE_LA_SEMANA[dia]}
-                </span>
-              </th>
-              {fila.map((valor, i) => (
-                <td
-                  key={mapa.franjas[i]}
-                  className={cn(
-                    "h-9 rounded-md font-medium",
-                    CALOR[nivelDeCalor(valor, mapa.maximo)],
-                  )}
-                >
-                  {valor === 0 ? "·" : numero(valor)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
 
