@@ -52,7 +52,7 @@ export default async function BeneficiosEnLaApp({ searchParams }: { searchParams
   return (
     <>
       <EncabezadoDePantalla titulo="Beneficios" />
-      <div className="space-y-4 px-5 lg:max-w-3xl lg:px-0">
+      <div className="space-y-4 px-4 lg:max-w-3xl lg:px-0">
         <p className="px-1 text-sm leading-relaxed text-slate-600">
           Descuentos de los locales del Mercado, y los que canjeás con tus Tucus en los locales donde ya sos
           cliente. Pedí el cupón cuando estés en el local: el código vale 10 minutos.
@@ -73,7 +73,7 @@ export default async function BeneficiosEnLaApp({ searchParams }: { searchParams
           />
           <button
             type="submit"
-            className="h-12 shrink-0 rounded-2xl bg-[#145ACB] px-5 font-semibold text-white transition-colors hover:bg-[#0F4BAE]"
+            className="h-12 shrink-0 rounded-2xl bg-[#145ACB] px-4 font-semibold text-white transition-colors hover:bg-[#0F4BAE]"
           >
             Buscar
           </button>

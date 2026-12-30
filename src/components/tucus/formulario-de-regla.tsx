@@ -42,8 +42,8 @@ export function FormularioDeRegla({ pesosPorTucu, tucusPorVisita }: Props) {
   const valido = valor !== null && valor >= 1 && valor <= 100_000;
 
   return (
-    <form action={guardarReglaDelLocal} className="space-y-5">
-      <div className="grid gap-5 sm:grid-cols-2">
+    <form action={guardarReglaDelLocal} className="space-y-6">
+      <div className="grid gap-6 sm:grid-cols-2">
         <div>
           <label htmlFor="pesos" className="text-sm font-medium text-tinta-900">
             Pesos de compra por cada Tucu
@@ -61,7 +61,7 @@ export function FormularioDeRegla({ pesosPorTucu, tucusPorVisita }: Props) {
               autoComplete="off"
               required
               aria-describedby="ayuda-pesos"
-              className="h-11 w-full min-w-0 bg-transparent px-2 text-lg tabular-nums focus:outline-none"
+              className="h-12 w-full min-w-0 bg-transparent px-2 text-lg tabular-nums focus:outline-none"
             />
           </div>
           <p id="ayuda-pesos" className="mt-1 text-xs text-slate-500">
@@ -81,7 +81,7 @@ export function FormularioDeRegla({ pesosPorTucu, tucusPorVisita }: Props) {
             autoComplete="off"
             required
             aria-describedby="ayuda-visita"
-            className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3 text-lg tabular-nums focus:border-municipal-500 focus:outline-none"
+            className="mt-1 h-12 w-full rounded-xl border border-slate-300 px-3 text-lg tabular-nums focus:border-municipal-500 focus:outline-none"
           />
           <p id="ayuda-visita" className="mt-1 text-xs text-slate-500">
             De 0 a 50. Una vez por día y por persona. Con 0, el local no da Tucus por visita.

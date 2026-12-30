@@ -146,9 +146,9 @@ export function LlegadaACaja({ codigo }: { codigo: string }) {
   if (estado.tipo === "error") {
     return (
       <Tarjeta>
-        <h1 className="titulo text-3xl text-tinta-900">{estado.titulo}</h1>
+        <h1 className="titulo text-3xl text-[#102641]">{estado.titulo}</h1>
         <p className="mt-3 leading-relaxed text-slate-600">{estado.texto}</p>
-        <Link href="/mis-tucus" className="mt-6 inline-block font-semibold text-municipal-700">
+        <Link href="/mis-tucus" className="mt-6 inline-block font-semibold text-[#145ACB]">
           Ir a Mis Tucus →
         </Link>
       </Tarjeta>
@@ -168,10 +168,10 @@ export function LlegadaACaja({ codigo }: { codigo: string }) {
           height={112}
           className="mx-auto size-24 drop-shadow-md"
         />
-        <p className="mt-5 text-sm font-semibold tracking-wide text-[#087350] uppercase">
+        <p className="mt-6 text-sm font-semibold tracking-wide text-[#087350] uppercase">
           {estado.local.nombre}
         </p>
-        <h1 className="titulo mt-2 text-4xl leading-tight text-[#0b3d2e] sm:text-5xl">
+        <h1 className="titulo mt-2 text-4xl text-[#0b3d2e] sm:text-5xl">
           Sumaste {tucus(estado.tucus)}
         </h1>
         <p className="mt-3 text-lg text-[#0b3d2e]/80">
@@ -193,7 +193,7 @@ export function LlegadaACaja({ codigo }: { codigo: string }) {
   if (estado.tipo === "vencida") {
     return (
       <Tarjeta>
-        <h1 className="titulo text-3xl text-tinta-900">Se pasó el tiempo</h1>
+        <h1 className="titulo text-3xl text-[#102641]">Se pasó el tiempo</h1>
         <p className="mt-3 leading-relaxed text-slate-600">
           Pasaron 15 minutos y la caja de {estado.local.nombre} no te cargó
           nada. Si todavía estás ahí, avisale de nuevo.
@@ -201,7 +201,7 @@ export function LlegadaACaja({ codigo }: { codigo: string }) {
         <button
           type="button"
           onClick={() => void avisar()}
-          className="mt-6 h-14 w-full rounded-2xl bg-municipal-500 text-lg font-semibold text-white hover:bg-municipal-600"
+          className="mt-6 h-14 w-full rounded-2xl bg-[#145ACB] text-lg font-semibold text-white hover:bg-[#0F4BAE]"
         >
           Avisar de nuevo
         </button>
@@ -211,15 +211,15 @@ export function LlegadaACaja({ codigo }: { codigo: string }) {
 
   return (
     <Tarjeta>
-      <p className="text-sm font-semibold tracking-wide text-municipal-600 uppercase">
+      <p className="text-sm font-semibold tracking-wide text-[#145ACB] uppercase">
         Estás en la caja
       </p>
-      <h1 className="titulo mt-2 text-4xl text-tinta-900">{estado.local.nombre}</h1>
+      <h1 className="titulo mt-2 text-4xl text-[#102641]">{estado.local.nombre}</h1>
       <p className="mt-4 text-lg leading-relaxed text-slate-700">
         Avisale a quien te atiende: te ve en su pantalla y te carga los Tucus
         de tu compra.
       </p>
-      <div aria-live="polite" className="mt-6 flex items-center gap-3 rounded-2xl bg-papel-50 px-4 py-3">
+      <div aria-live="polite" className="mt-6 flex items-center gap-3 rounded-2xl vidrio-hundido px-4 py-3">
         <span aria-hidden="true" className="size-3 animate-pulse rounded-full bg-emerald-500" />
         <span className="text-slate-700">Esperando la carga…</span>
         <span className="ml-auto font-mono text-sm text-slate-500 tabular-nums">
@@ -235,7 +235,7 @@ export function LlegadaACaja({ codigo }: { codigo: string }) {
 
 function Tarjeta({ children }: { children: React.ReactNode }) {
   return (
-    <section className="rounded-3xl border border-tinta-900/10 bg-white p-6 shadow-[0_10px_30px_-20px_rgb(5_23_55/0.35)] sm:p-8">
+    <section className="vidrio rounded-3xl p-6 sm:p-8">
       {children}
     </section>
   );

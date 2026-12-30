@@ -111,7 +111,7 @@ export function FormularioCupon({
       <form
         {...propsDeFormulario}
         noValidate
-        className="min-w-0 space-y-8 rounded-[22px] bg-white p-5 sm:p-7"
+        className="min-w-0 space-y-8 vidrio rounded-3xl p-4 sm:p-8"
       >
         {cuponId && <input type="hidden" name="id" value={cuponId} />}
 
@@ -141,7 +141,7 @@ export function FormularioCupon({
           </Alerta>
         )}
 
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-6 sm:grid-cols-2">
           <Campo
             htmlFor="titulo"
             etiqueta="Título"
@@ -295,7 +295,7 @@ export function FormularioCupon({
         </div>
 
         {!soloLectura && (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <BotonEnvio tamanio="lg" enviando={enviando}>
               {cuponId ? "Guardar cambios" : "Guardar borrador"}
             </BotonEnvio>

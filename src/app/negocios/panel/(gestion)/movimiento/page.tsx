@@ -37,9 +37,9 @@ function Dato({
   nota: string;
 }) {
   return (
-    <div className="flex flex-col rounded-[22px] bg-white p-4 lg:p-5">
+    <div className="flex flex-col vidrio rounded-3xl p-4 lg:p-4">
       <dt className="text-sm leading-tight text-slate-600">{rotulo}</dt>
-      <dd className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+      <dd className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-2">
         <span className="text-3xl leading-none font-bold text-[#102641] tabular-nums lg:text-4xl">
           <NumeroVivo valor={valor} />
         </span>
@@ -98,7 +98,7 @@ export default async function MovimientoDelLocal({
   return (
     <>
       <EncabezadoDePantalla titulo="Movimiento" volverA="/negocios/panel" />
-      <div className="space-y-6 px-5 lg:px-0">
+      <div className="space-y-6 px-4 lg:px-0">
         <div className="space-y-4">
           <nav aria-label="Período">
             <ul className="flex rounded-2xl bg-white p-1 lg:w-fit">
@@ -109,7 +109,7 @@ export default async function MovimientoDelLocal({
                     scroll={false}
                     aria-current={periodo.dias === dias ? "true" : undefined}
                     className={cn(
-                      "flex h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold whitespace-nowrap transition-colors lg:px-6",
+                      "flex h-12 items-center justify-center rounded-xl px-3 text-sm font-semibold whitespace-nowrap transition-colors lg:px-6",
                       periodo.dias === dias
                         ? "bg-[#145ACB] text-white"
                         : "text-slate-600 hover:text-[#102641]",
@@ -225,7 +225,7 @@ export default async function MovimientoDelLocal({
                             {formatearNumero(canjes)} {canjes === 1 ? "canje" : "canjes"}
                           </span>
                         </div>
-                        <span aria-hidden="true" className="mt-2 block h-2 rounded-full bg-[#F3F5F9]">
+                        <span aria-hidden="true" className="mt-2 block h-2 rounded-full vidrio-hundido">
                           <span
                             className="block h-full rounded-full bg-[#145ACB]"
                             style={{ width: `${(canjes / masCanjeado) * 100}%` }}

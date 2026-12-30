@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
 
 import { anularCarga, cargarVisitaEnCaja } from "@/actions/tucus";
 import { AlTope } from "@/components/canje/al-tope";
@@ -15,10 +14,10 @@ import {
   CONTENIDO,
   ResultadoEnMostrador,
 } from "@/components/comerciante/mostrador";
+import { FOTO_DEL_MERCADO, Portada } from "@/components/tucus/app/escena";
 import { CargaDeCompra } from "@/components/tucus/carga-de-compra";
 import { RefrescoAutomatico } from "@/components/tucus/refresco-automatico";
 import {
-  CurvasMunicipales,
   EncabezadoDePantalla,
   iniciales,
   Tarjeta,
@@ -29,6 +28,7 @@ import { BotonEnvio } from "@/components/ui/boton-envio";
 import { nombreDePila } from "@/lib/canjes";
 import { horaDelDia } from "@/lib/fechas";
 import { primero } from "@/lib/filtros-publicos";
+import { urlPublica } from "@/lib/media";
 import { contextoDelPanel } from "@/lib/panel";
 import {
   formatearPesos,
@@ -120,59 +120,6 @@ const AVISOS: Record<string, { tipo: "exito" | "advertencia"; texto: string }> =
   },
 };
 
-function Trazo({ children }: { children: ReactNode }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-6">
-      {children}
-    </svg>
-  );
-}
-
-/** Los cuatro accesos redondos del bloque azul, como en la app del vecino. */
-const ACCESOS = [
-  {
-    href: "/negocios/panel/qr",
-    texto: "Mostrar QR",
-    icono: (
-      <Trazo>
-        <rect x="4" y="4" width="6" height="6" rx="1" />
-        <rect x="14" y="4" width="6" height="6" rx="1" />
-        <rect x="4" y="14" width="6" height="6" rx="1" />
-        <path d="M14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5zM14 20h1M20 14v1" />
-      </Trazo>
-    ),
-  },
-  {
-    href: "/negocios/panel/canjear",
-    texto: "Canjear",
-    icono: (
-      <Trazo>
-        <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z" />
-        <path d="M14 6v12" strokeDasharray="2 2" />
-      </Trazo>
-    ),
-  },
-  {
-    href: "/negocios/panel/tucus",
-    texto: "Regla",
-    icono: (
-      <Trazo>
-        <path d="M5 4h14v16H5zM8.5 8h7M8.5 12h7M8.5 16h4" />
-      </Trazo>
-    ),
-  },
-  {
-    href: "/negocios/panel/cupones",
-    texto: "Cupones",
-    icono: (
-      <Trazo>
-        <path d="M4 4h7.2L20 12.8 12.8 20 4 11.2z" />
-        <circle cx="8.3" cy="8.3" r="1.4" />
-      </Trazo>
-    ),
-  },
-] as const;
-
 function hace(desde: Date, ahora: Date): string {
   const minutos = Math.floor((ahora.getTime() - desde.getTime()) / 60_000);
   if (minutos < 1) return "recién";
@@ -190,15 +137,15 @@ async function Recientes({ comercioId, ahora }: { comercioId: string; ahora: Dat
         <span id="recientes">Últimas 24 horas</span>
       </TituloDeBloque>
       <Tarjeta className="py-1">
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-[#145ACB]/10">
           {cargas.map((carga) => (
-            <li key={carga.id} className="flex items-center gap-3 py-3.5">
+            <li key={carga.id} className="flex items-center gap-3 py-4">
               <span
                 aria-hidden="true"
                 className={
                   carga.anuladaEn
-                    ? "grid size-11 shrink-0 place-items-center rounded-full bg-slate-100 text-lg font-bold text-slate-400"
-                    : "grid size-11 shrink-0 place-items-center rounded-full bg-[#EAF7F3] text-lg font-bold text-[#087350]"
+                    ? "grid size-12 shrink-0 place-items-center rounded-full bg-slate-100 text-lg font-bold text-slate-400"
+                    : "grid size-12 shrink-0 place-items-center rounded-full bg-[#EAF7F3] text-lg font-bold text-[#087350]"
                 }
               >
                 {carga.tipo === "compra" ? "$" : "+"}
@@ -228,7 +175,7 @@ async function Recientes({ comercioId, ahora }: { comercioId: string; ahora: Dat
                     campos={{ id: carga.id, tipo: carga.tipo }}
                     confirmacion={`¿Anular esta carga de ${carga.nombre}? Se le descuentan ${formatearTucus(carga.tucus)}.`}
                     variante="fantasma"
-                    className="-mr-2 h-auto px-2 py-0.5 text-xs text-slate-500"
+                    className="-mr-3 px-3 text-xs text-slate-500"
                   >
                     Anular
                   </BotonConfirmar>
@@ -262,8 +209,8 @@ function VolverALaCaja({ texto = "Volver a la caja" }: { texto?: string }) {
  *
  * Tres pantallas en la misma dirección: el inicio con la lista (sin
  * parámetros), la carga (`?cliente=`) y el comprobante (`?listo=`). Tiene el
- * dibujo de la app de Tucus del vecino: el bloque azul con lo cargado hoy,
- * tarjetas blancas y la barra de abajo del mostrador.
+ * dibujo de la app de Tucus del vecino: la foto con lo cargado hoy,
+ * las hojas de vidrio y la barra de abajo del mostrador.
  */
 export default async function Caja({ searchParams }: { searchParams: Promise<Parametros> }) {
   const [{ sesion, comercio }, parametros] = await Promise.all([
@@ -279,7 +226,7 @@ export default async function Caja({ searchParams }: { searchParams: Promise<Par
     return (
       <>
         <EncabezadoDePantalla titulo="Caja" volverA="/negocios/panel" />
-        <div className="space-y-7">
+        <div className="space-y-8">
           <div className={CONTENIDO}>
             <Aviso tono="advertencia" titulo={titulo}>
               {texto}
@@ -306,30 +253,30 @@ export default async function Caja({ searchParams }: { searchParams: Promise<Par
           <AlTope clave={`listo:${listo}`} />
           <EncabezadoDePantalla titulo="" volverA={RUTA} />
           <h1 className="sr-only">Compra cargada</h1>
-          <div className="space-y-7">
+          <div className="space-y-8">
             <div className={`${CONTENIDO} space-y-4 lg:max-w-lg`}>
               <ResultadoEnMostrador tono="exito" titulo={`+${formatearTucus(total)}`}>
                 <p className="text-lg font-semibold">para {comprobante.nombre}</p>
                 <dl className="mx-auto mt-4 max-w-xs divide-y divide-[#087350]/15 rounded-2xl bg-white/70 text-left text-sm">
                   {comprobante.importeCentavos !== null && (
-                    <div className="flex justify-between gap-3 px-4 py-2.5">
+                    <div className="flex justify-between gap-3 px-4 py-2">
                       <dt>Compra de {formatearPesos(comprobante.importeCentavos)}</dt>
                       <dd className="font-semibold">+{NUMERO.format(comprobante.tucus)}</dd>
                     </div>
                   )}
                   {comprobante.visita && (
-                    <div className="flex justify-between gap-3 px-4 py-2.5">
+                    <div className="flex justify-between gap-3 px-4 py-2">
                       <dt>Visita de hoy</dt>
                       <dd className="font-semibold">+{NUMERO.format(comprobante.visita.tucus)}</dd>
                     </div>
                   )}
                   {comprobante.numeroDeTicket && (
-                    <div className="flex justify-between gap-3 px-4 py-2.5">
+                    <div className="flex justify-between gap-3 px-4 py-2">
                       <dt>Ticket</dt>
                       <dd className="font-mono">{comprobante.numeroDeTicket}</dd>
                     </div>
                   )}
-                  <div className="flex justify-between gap-3 px-4 py-2.5">
+                  <div className="flex justify-between gap-3 px-4 py-2">
                     <dt>Ahora tiene en tu local</dt>
                     <dd className="font-semibold">{formatearTucus(comprobante.saldoNuevo)}</dd>
                   </div>
@@ -359,7 +306,7 @@ export default async function Caja({ searchParams }: { searchParams: Promise<Par
         <AlTope clave="visita" />
         <EncabezadoDePantalla titulo="" volverA={RUTA} />
         <h1 className="sr-only">Visita cargada</h1>
-        <div className="space-y-7">
+        <div className="space-y-8">
           <div className={`${CONTENIDO} space-y-4 lg:max-w-lg`}>
             <ResultadoEnMostrador
               tono="exito"
@@ -501,65 +448,47 @@ export default async function Caja({ searchParams }: { searchParams: Promise<Par
       <RefrescoAutomatico />
       <h1 className="sr-only">Caja de {comercio.nombre}</h1>
 
-      {/* El bloque azul de arriba, como en la app del vecino: termina en las
-          curvas celeste y amarilla, y en la computadora es una tarjeta. */}
-      <div className="relative overflow-hidden bg-[#145ACB] px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-20 text-white lg:rounded-[28px] lg:px-10 lg:pt-8 lg:pb-20">
-        <CurvasMunicipales />
-        <div className="flex items-center gap-3">
+      <Portada
+        foto={urlPublica(comercio.imagenPortada) ?? FOTO_DEL_MERCADO}
+        className="px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-16 lg:px-8 lg:pt-8"
+      >
+        <div className="flex items-center gap-4">
           <span
             aria-hidden="true"
-            className="grid size-12 shrink-0 place-items-center rounded-full bg-white/20 text-base font-semibold"
+            className="vidrio-noche grid size-12 shrink-0 place-items-center rounded-full font-semibold"
           >
             {iniciales(sesion.nombre)}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-lg leading-tight font-semibold">Hola, {nombreDePila(sesion.nombre)}</p>
-            <p className="truncate text-sm text-white/75">{comercio.nombre}</p>
+            <p className="truncate font-semibold">Hola, {nombreDePila(sesion.nombre)}</p>
+            <p className="truncate text-sm text-white/90">{comercio.nombre}</p>
           </div>
         </div>
 
-        <div className="mt-8 text-center lg:text-left xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end xl:gap-10">
-          <div>
-            <p className="text-sm">Cargaste hoy</p>
-            <p className="mt-3 flex items-baseline justify-center gap-2 lg:justify-start">
-              <span className="text-6xl leading-none font-bold tracking-tight tabular-nums">
-                {NUMERO.format(resumen.tucus)}
-              </span>
-              <span className="text-lg font-semibold text-white/85">TUCUS</span>
+        {/* Sin accesos, que ya están en la barra: acá lo urgente es la lista. */}
+        <div className="vidrio-noche mt-12 rounded-[32px] p-4 lg:mt-24 lg:max-w-lg lg:p-6">
+          <div className="p-2 lg:p-0">
+            <p className="text-sm text-white/90">Cargaste hoy</p>
+            <p className="mt-2 flex items-baseline gap-2">
+              <span className="text-6xl font-bold tracking-tight tabular-nums">{NUMERO.format(resumen.tucus)}</span>
+              <span className="font-semibold">Tucus</span>
             </p>
-            <p className="mt-6 inline-flex max-w-full items-center gap-2 rounded-full bg-[#0D3F94] py-1.5 pr-4 pl-1.5 text-sm">
-              <span className="rounded-full bg-[#F5D90A] px-2.5 py-1 text-xs font-bold whitespace-nowrap text-[#102641]">
-                {NUMERO.format(resumen.compras)} {resumen.compras === 1 ? "compra" : "compras"}
-              </span>
-              <span className="truncate">
-                y {NUMERO.format(resumen.visitas)} {resumen.visitas === 1 ? "visita" : "visitas"} hoy
-              </span>
+            <p className="mt-2 text-sm">
+              {NUMERO.format(resumen.compras)} {resumen.compras === 1 ? "compra" : "compras"} y{" "}
+              {NUMERO.format(resumen.visitas)} {resumen.visitas === 1 ? "visita" : "visitas"}
             </p>
           </div>
-
-          <ul className="mt-8 grid grid-cols-4 gap-2 lg:max-w-[26rem] xl:mt-0 xl:w-[26rem]">
-            {ACCESOS.map((a) => (
-              <li key={a.href}>
-                <Link href={a.href} className="flex flex-col items-center gap-2 text-sm">
-                  <span className="grid size-14 place-items-center rounded-full bg-white/20 transition-colors hover:bg-white/30">
-                    {a.icono}
-                  </span>
-                  {a.texto}
-                </Link>
-              </li>
-            ))}
-          </ul>
         </div>
-      </div>
+      </Portada>
 
-      <div className="relative -mt-3 space-y-7 lg:mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:space-y-0">
+      <div className="mt-6 space-y-8 lg:mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:space-y-0">
         <div className={`${CONTENIDO} space-y-4`}>
           {aviso && <Aviso tono={aviso.tipo}>{aviso.texto}</Aviso>}
 
-          <Tarjeta className="shadow-[0_8px_24px_-16px_rgb(16_38_65/0.5)]">
+          <Tarjeta>
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-bold text-[#102641]">En caja ahora</h2>
-              <span className="flex items-center gap-1.5 text-xs text-slate-500">
+              <span className="flex items-center gap-2 text-xs text-slate-500">
                 <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-emerald-500" />
                 Se actualiza sola
               </span>
@@ -583,12 +512,12 @@ export default async function Caja({ searchParams }: { searchParams: Promise<Par
                 </p>
               </div>
             ) : (
-              <ul className="mt-2 divide-y divide-slate-100">
+              <ul className="mt-2 divide-y divide-[#145ACB]/10">
                 {enCaja.map((persona) => (
                   <li key={persona.usuarioId}>
                     <Link
                       href={`${RUTA}?cliente=${persona.usuarioId}`}
-                      className="flex items-center gap-3 py-3.5"
+                      className="flex items-center gap-3 py-4"
                     >
                       <Avatar id={persona.usuarioId} nombre={persona.nombre} />
                       <span className="min-w-0 flex-1">

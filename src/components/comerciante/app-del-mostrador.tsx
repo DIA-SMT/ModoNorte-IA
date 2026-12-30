@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
 /*
   «Mi local», la app del comerciante: todo el panel, del mostrador a los
   cupones, con el mismo dibujo y la misma lógica que la app de Tucus del
-  vecino —fondo gris claro, bloque azul, tarjetas blancas, la barra flotante
+  vecino —la luz de fondo, la foto de arriba, las hojas de vidrio, la barra flotante
   de abajo con un botón redondo en el medio— y sus propias funciones:
 
   · Inicio: el local, cómo está el alta, accesos y todo lo demás (el
@@ -193,14 +193,14 @@ export function PestaniasDelLocal({ estado }: { estado: EstadoComercio }) {
       data-barra-inferior=""
       className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden print:hidden"
     >
-      <ul className="flex items-center justify-between rounded-[28px] border border-white/70 bg-white/85 px-2 py-1.5 shadow-[0_12px_32px_-12px_rgb(16_38_65/0.45)] backdrop-blur-xl">
+      <ul className="flex items-center justify-between vidrio-flotante gap-1 rounded-[32px] p-2">
         {(estado === "APROBADO" ? PESTANIAS : SIN_APROBAR).map((s) =>
           s === null ? (
-            <li key="qr" className="-mt-7">
+            <li key="qr" className="-mt-8 px-1">
               <Link
                 href={RUTA_QR}
                 aria-label="Mostrar el QR de la caja"
-                className="grid size-[60px] place-items-center rounded-full border-4 border-white bg-[#F5D90A] text-[#102641] shadow-[0_10px_24px_-8px_rgb(192_149_3/0.9)] transition-transform active:scale-95"
+                className="resplandor grid size-16 place-items-center rounded-full bg-[#F5D90A] text-[#102641] ring-4 ring-white transition-transform active:scale-95"
               >
                 <IconoQrDeCaja className="size-7" />
               </Link>
@@ -211,8 +211,8 @@ export function PestaniasDelLocal({ estado }: { estado: EstadoComercio }) {
                 href={s.href}
                 aria-current={s.activa(ruta) ? "page" : undefined}
                 className={cn(
-                  "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium transition-colors",
-                  s.activa(ruta) ? "text-[#102641]" : "text-slate-500 hover:text-[#102641]",
+                  "flex min-h-12 flex-col items-center justify-center rounded-3xl text-xs font-medium transition-colors",
+                  s.activa(ruta) ? "bg-[#145ACB]/10 text-[#145ACB]" : "text-slate-600 hover:text-[#102641]",
                 )}
               >
                 {s.icono}
@@ -240,19 +240,19 @@ export function BarraLateralDelLocal({
   const aprobado = estado === "APROBADO";
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200/80 bg-white px-4 py-6 lg:flex print:hidden">
+    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r border-white/80 bg-white/60 px-4 py-6 lg:flex print:hidden">
       <div className="flex items-center gap-3 px-2">
         {inicial}
         <div className="min-w-0">
           <p className="line-clamp-2 leading-tight font-semibold break-words text-[#102641]">{local}</p>
-          <p className="mt-0.5 text-xs whitespace-nowrap text-slate-500">Mi local · MODO NORTE+</p>
+          <p className="mt-1 text-xs whitespace-nowrap text-slate-500">Mi local · MODO NORTE+</p>
         </div>
       </div>
 
       {aprobado && (
         <Link
           href={RUTA_QR}
-          className="mt-6 flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#F5D90A] font-semibold text-[#102641] transition-colors hover:bg-[#E6CB06]"
+          className="mt-6 flex h-12 shrink-0 items-center justify-center gap-2 resplandor rounded-2xl bg-[#F5D90A] font-semibold text-[#102641] transition-colors hover:bg-[#E6CB06]"
         >
           <IconoQrDeCaja className="size-5" />
           Mostrar QR de la caja
@@ -272,7 +272,7 @@ export function BarraLateralDelLocal({
                   href={s.href}
                   aria-current={s.activa(ruta) ? "page" : undefined}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition-colors",
+                    "flex items-center gap-3 rounded-xl px-3 py-2 font-medium transition-colors",
                     s.activa(ruta)
                       ? "bg-[#145ACB]/10 text-[#145ACB]"
                       : "text-slate-600 hover:bg-slate-100 hover:text-[#102641]",
@@ -288,16 +288,16 @@ export function BarraLateralDelLocal({
       ))}
 
       <div className="mt-auto space-y-1 pt-6">
-        <Link href="/mis-tucus" className="flex rounded-xl px-3 py-2.5 text-sm text-slate-500 hover:text-[#102641]">
+        <Link href="/mis-tucus" className="flex rounded-xl px-3 py-2 text-sm text-slate-500 hover:text-[#102641]">
           Mis Tucus de cliente
         </Link>
-        <Link href="/" className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-slate-500 hover:text-[#102641]">
+        <Link href="/" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-500 hover:text-[#102641]">
           <span aria-hidden="true">←</span> Volver al sitio del Mercado
         </Link>
         <form action={cerrarSesion}>
           <button
             type="submit"
-            className="flex w-full rounded-xl px-3 py-2.5 text-sm font-medium text-rose-700 hover:bg-rose-50"
+            className="flex w-full rounded-xl px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50"
           >
             Salir
           </button>

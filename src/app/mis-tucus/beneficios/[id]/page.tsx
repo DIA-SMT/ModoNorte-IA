@@ -37,7 +37,7 @@ const BOTON =
 
 function Dato({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
-    <div className="rounded-2xl bg-[#F3F5F9] px-4 py-3">
+    <div className="rounded-2xl vidrio-hundido px-4 py-3">
       <dt className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{rotulo}</dt>
       <dd className="mt-1 font-semibold text-[#102641]">{children}</dd>
     </div>
@@ -46,7 +46,7 @@ function Dato({ rotulo, children }: { rotulo: string; children: ReactNode }) {
 
 function Aviso({ titulo, children }: { titulo?: string; children: ReactNode }) {
   return (
-    <div role="status" className="rounded-[18px] bg-amber-50 px-5 py-4 text-sm leading-relaxed text-amber-900">
+    <div role="status" className="rounded-2xl bg-amber-50 px-4 py-4 text-sm leading-relaxed text-amber-900">
       {titulo && <p className="font-semibold">{titulo}</p>}
       {children}
     </div>
@@ -109,7 +109,7 @@ export default async function BeneficioEnLaApp({ params, searchParams }: Props) 
   return (
     <>
       <EncabezadoDePantalla titulo="" volverA="/mis-tucus/beneficios" />
-      <div className="space-y-4 px-5 lg:grid lg:max-w-4xl lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-6 lg:space-y-0 lg:px-0">
+      <div className="space-y-4 px-4 lg:grid lg:max-w-4xl lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-6 lg:space-y-0 lg:px-0">
         <div className="space-y-4">
           <Tarjeta className="p-6">
             <div className="flex items-start justify-between gap-4">
@@ -119,10 +119,10 @@ export default async function BeneficioEnLaApp({ params, searchParams }: Props) 
               </p>
               <Sello grande>{cupon.sello}</Sello>
             </div>
-            <h1 className="mt-3 text-3xl leading-tight font-bold break-words text-[#102641]">{cupon.titulo}</h1>
+            <h1 className="mt-3 text-3xl font-bold break-words text-[#102641]">{cupon.titulo}</h1>
             <p className="mt-3 leading-relaxed text-slate-600">{cupon.detalle}</p>
 
-            <dl className="mt-5 grid grid-cols-2 gap-2">
+            <dl className="mt-6 grid grid-cols-2 gap-2">
               <div className="col-span-2">
                 <Dato rotulo="Vigencia">{textoHasta(cupon.vigenteHasta, ahora, { conHora: true })}</Dato>
               </div>
@@ -226,7 +226,7 @@ export default async function BeneficioEnLaApp({ params, searchParams }: Props) 
           {comercioId && (
             <Link
               href={`/mis-tucus/local/${comercioId}`}
-              className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[#145ACB]"
+              className="mt-3 inline-flex min-h-12 items-center text-sm font-semibold text-[#145ACB]"
             >
               Ver el local →
             </Link>

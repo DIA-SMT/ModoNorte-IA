@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { BOTON_PRINCIPAL } from "@/components/comerciante/mostrador";
 import { visibilidadDelCupon } from "@/components/comerciante/visibilidad";
+import { Sello } from "@/components/tucus/app/cupones";
 import { EncabezadoDePantalla, formatearNumero, Tarjeta } from "@/components/tucus/billetera";
 import { Alerta } from "@/components/ui/alerta";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +29,7 @@ export default async function CuponesDelPanel({
   return (
     <>
       <EncabezadoDePantalla titulo="Cupones" volverA="/negocios/panel" />
-      <div className="space-y-5 px-5 lg:px-0">
+      <div className="space-y-6 px-4 lg:px-0">
         <div className="flex flex-wrap items-center justify-between gap-3 px-1">
           <p className="min-w-0 flex-1 basis-56 text-sm leading-relaxed text-slate-600">
             Los beneficios de tu local: de regalo para todos, o para que tus clientes los canjeen con
@@ -74,18 +75,13 @@ export default async function CuponesDelPanel({
               return (
                 <li
                   key={cupon.id}
-                  className="relative rounded-[22px] bg-white p-4 transition-shadow has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[#145ACB] hover:shadow-[0_12px_28px_-18px_rgb(16_38_65/0.45)]"
+                  className="relative vidrio rounded-3xl p-4 transition-shadow has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[#145ACB] hover:shadow-[0_12px_28px_-18px_rgb(16_38_65/0.45)]"
                 >
                   <div className="flex items-start gap-3">
-                    <span
-                      aria-hidden="true"
-                      className="grid size-14 shrink-0 -rotate-6 place-items-center rounded-full bg-[#F5D90A] px-1 text-center text-sm leading-none font-bold break-words text-[#102641]"
-                    >
-                      {cupon.sello}
-                    </span>
+                    <Sello>{cupon.sello}</Sello>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Badge tono={TONO_ESTADO_CUPON[cupon.estado]} conPunto>
                           {ESTADOS_CUPON[cupon.estado]}
                         </Badge>
@@ -93,8 +89,8 @@ export default async function CuponesDelPanel({
                         <span
                           className={
                             cupon.tucusPorCanje === null
-                              ? "rounded-full bg-[#EAF7F3] px-2.5 py-0.5 text-xs font-semibold text-[#087350]"
-                              : "rounded-full bg-[#145ACB]/10 px-2.5 py-0.5 text-xs font-semibold text-[#145ACB]"
+                              ? "rounded-full bg-[#EAF7F3] px-2 py-1 text-xs font-semibold text-[#087350]"
+                              : "rounded-full bg-[#145ACB]/10 px-2 py-1 text-xs font-semibold text-[#145ACB]"
                           }
                         >
                           {cupon.tucusPorCanje === null
@@ -103,13 +99,13 @@ export default async function CuponesDelPanel({
                         </span>
                       </div>
 
-                      <h2 className="mt-2 text-lg leading-snug font-bold break-words text-[#102641]">
+                      <h2 className="mt-2 text-lg font-bold break-words text-[#102641]">
                         {/* El enlace es el título y su `::after` cubre la
                             tarjeta: se puede tocar en cualquier lado y un lector
                             de pantalla anuncia sólo el título. */}
                         <Link
                           href={`/negocios/panel/cupones/${cupon.id}`}
-                          className="outline-none after:absolute after:inset-0 after:rounded-[22px]"
+                          className="outline-none after:absolute after:inset-0 after:rounded-3xl"
                         >
                           {cupon.titulo}
                         </Link>

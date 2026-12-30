@@ -79,7 +79,7 @@ export function FormularioFicha({
         )}
       </CamposDeFicha>
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <BotonEnvio tamanio="lg" enviando={enviando}>
           {seRevisa ? "Enviar los cambios" : "Guardar cambios"}
         </BotonEnvio>

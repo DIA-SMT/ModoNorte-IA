@@ -1,23 +1,22 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
-import { fechaYHora } from "@/lib/fechas";
+import { fechaYHora, horaDelDia } from "@/lib/fechas";
 import { conSigno, textoDelMovimiento } from "@/lib/tucus";
 import type { RenglonDeLibreta } from "@/lib/tucus-datos";
 
 /*
   Las piezas de la app de Tucus, con el lenguaje de las billeteras virtuales:
-  arriba un bloque de color con el saldo, tarjetas blancas de radio grande y
-  cada local con su propio color, como una tarjeta de puntos.
+  arriba una foto completa con el saldo sobre un vidrio, hojas de vidrio para el
+  contenido y cada local con su foto y su propio color. Las capas, la
+  cuadrícula y la escala de letra están explicadas en `src/app/apps.css`.
 
   El amarillo de la Municipalidad (#F5D90A, el `acento-400` del sitio) va
   en poco y en lo que importa: el botón de escanear, la «hoja» delante de los
-  títulos y las curvas del bloque azul, como en los portales municipales.
+  títulos y las curvas de la portada, como en los portales municipales.
 */
-
-/** El amarillo municipal y el texto que va encima (contraste 12:1). */
-export const AMARILLO = "#F5D90A";
 
 /**
  * La «hoja» amarilla: un pétalo inclinado que va delante de los títulos. Es la
@@ -32,25 +31,6 @@ export function Hoja({ className }: { className?: string }) {
         className,
       )}
     />
-  );
-}
-
-/**
- * Las curvas de abajo de un bloque azul, celeste y amarilla. Van adentro de un
- * contenedor `relative`; el color de la última es el del fondo de la página.
- */
-export function CurvasMunicipales({ fondo = "#F3F5F9", className }: { fondo?: string; className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 400 48"
-      preserveAspectRatio="none"
-      className={cn("pointer-events-none absolute inset-x-0 bottom-0 h-10 w-full", className)}
-    >
-      <path d="M0 22C90 2 190 4 270 16s100 14 130 4v28H0z" fill="#2EB1FF" />
-      <path d="M0 30C100 12 200 14 280 26s90 12 120 4v18H0z" fill="#F5D90A" />
-      <path d="M0 38C110 22 210 24 290 34s80 10 110 4v10H0z" fill={fondo} />
-    </svg>
   );
 }
 
@@ -92,51 +72,65 @@ export function InicialDeLocal({ id, nombre, className }: { id: string; nombre: 
     <span
       aria-hidden="true"
       style={{ backgroundColor: colorDeLocal(id) }}
-      className={cn("grid size-11 shrink-0 place-items-center rounded-full text-lg font-bold text-white", className)}
+      className={cn("grid size-12 shrink-0 place-items-center rounded-full text-lg font-bold text-white", className)}
     >
       {(nombreCorto(nombre)[0] ?? "?").toUpperCase()}
     </span>
   );
 }
 
-/** La tarjeta de puntos de un local: su color, su nombre y el saldo. */
+/**
+ * La tarjeta de un local: su foto completa (o su color, si no tiene), el
+ * nombre y, al pie, el saldo sobre un vidrio.
+ */
 export function TarjetaDeLocal({
   id,
   nombre,
   saldo,
+  foto,
   regla,
   compacta = false,
 }: {
   id: string;
   nombre: string;
   saldo: number;
+  foto: string | null;
   regla?: string;
   compacta?: boolean;
 }) {
+  const color = colorDeLocal(id);
   return (
     <Link
       href={`/mis-tucus/local/${id}`}
-      style={{ backgroundColor: colorDeLocal(id) }}
+      style={{ backgroundColor: color, boxShadow: `0 16px 32px -16px ${color}` }}
       className={cn(
-        "relative flex flex-col justify-between overflow-hidden rounded-[22px] p-4 text-white transition-transform active:scale-[0.98]",
-        compacta ? "h-32 w-40 shrink-0 snap-start lg:w-auto" : "min-h-36",
+        "relative flex flex-col justify-between overflow-hidden rounded-3xl p-2 text-white transition-transform active:scale-[0.98]",
+        compacta ? "h-48 w-40 shrink-0 snap-start lg:w-auto" : "h-48",
       )}
     >
-      {/* Un dibujo suave de fondo, para que no sea un bloque plano. */}
+      {foto && (
+        <Image
+          src={foto}
+          alt=""
+          fill
+          sizes={compacta ? "(min-width: 64rem) 16rem, 10rem" : "(min-width: 64rem) 22rem, 26rem"}
+          className="object-cover"
+        />
+      )}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -right-8 -bottom-10 size-36 rounded-full border-[18px] border-white/10"
+        className="absolute inset-0"
+        style={{
+          background: foto
+            ? `linear-gradient(180deg, color-mix(in srgb, ${color} 45%, rgb(5 18 48 / 0.85)) 0, rgb(5 18 48 / 0.25) 60%, rgb(5 18 48 / 0.5))`
+            : "radial-gradient(90% 70% at 100% 0%, rgb(255 255 255 / 0.2), transparent 70%)",
+        }}
       />
-      <span className={cn("relative font-semibold leading-snug", compacta ? "line-clamp-2 text-sm" : "text-lg")}>
-        {nombre}
-      </span>
-      <span className="relative">
-        <span className={cn("block leading-none font-bold tabular-nums", compacta ? "text-3xl" : "text-4xl")}>
-          {NUMERO.format(saldo)}
-        </span>
-        <span className="mt-1 block text-xs font-medium tracking-wide text-white/80">
-          TUCUS{regla ? ` · ${regla}` : ""}
-        </span>
+      <span className={cn("relative line-clamp-3 p-2 font-semibold", compacta ? "text-sm" : "text-lg")}>{nombre}</span>
+      <span className="vidrio-noche relative flex flex-wrap items-baseline gap-x-2 rounded-2xl px-3 py-2">
+        <span className="text-3xl font-bold tabular-nums">{NUMERO.format(saldo)}</span>
+        <span className="text-xs font-medium">Tucus</span>
+        {regla && <span className="ml-auto text-xs">{regla}</span>}
       </span>
     </Link>
   );
@@ -147,10 +141,13 @@ export function FilaDeMovimiento({
   movimiento,
   ahora,
   conLocal = true,
+  soloHora = false,
 }: {
   movimiento: RenglonDeLibreta;
   ahora: Date;
   conLocal?: boolean;
+  /** En una lista agrupada por día, el día ya está en el título. */
+  soloHora?: boolean;
 }) {
   const positivo = movimiento.cantidad > 0;
   const que = textoDelMovimiento(movimiento.motivo, movimiento.local, movimiento.importeCentavos);
@@ -158,7 +155,7 @@ export function FilaDeMovimiento({
     <li>
       <Link
         href={`/mis-tucus/movimientos/${movimiento.id}`}
-        className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-3.5 transition-colors hover:bg-slate-50 active:bg-slate-100"
+        className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-4 transition-colors hover:bg-[#145ACB]/5 active:bg-slate-100"
       >
         {conLocal && movimiento.comercioId && movimiento.local ? (
           <InicialDeLocal id={movimiento.comercioId} nombre={movimiento.local} />
@@ -166,7 +163,7 @@ export function FilaDeMovimiento({
           <span
             aria-hidden="true"
             className={cn(
-              "grid size-11 shrink-0 place-items-center rounded-full text-lg font-bold",
+              "grid size-12 shrink-0 place-items-center rounded-full text-lg font-bold",
               positivo ? "bg-[#EAF7F3] text-[#087350]" : "bg-rose-50 text-rose-700",
             )}
           >
@@ -179,7 +176,7 @@ export function FilaDeMovimiento({
           </p>
           <p className="text-sm leading-snug text-slate-500">
             {conLocal && movimiento.local && `${que} · `}
-            {fechaYHora(movimiento.creadoEn, ahora)}
+            {soloHora ? `${horaDelDia(movimiento.creadoEn)} h` : fechaYHora(movimiento.creadoEn, ahora)}
           </p>
         </div>
         <div className="shrink-0 text-right">
@@ -196,9 +193,9 @@ export function FilaDeMovimiento({
   );
 }
 
-/** Una tarjeta blanca de la app. */
+/** Una hoja de vidrio: la superficie donde va el contenido. */
 export function Tarjeta({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("rounded-[22px] bg-white p-5", className)}>{children}</section>;
+  return <section className={cn("vidrio rounded-3xl p-4", className)}>{children}</section>;
 }
 
 /** El título de un bloque, con un enlace opcional a la derecha («Ver todo»). */
@@ -245,7 +242,7 @@ export function EncabezadoDePantalla({
         href={volverA}
         aria-label="Volver"
         className={cn(
-          "grid size-11 place-items-center rounded-full transition-colors",
+          "grid size-12 place-items-center rounded-full transition-colors",
           // En la computadora las secciones están en la barra lateral: volver al inicio de cada app sobra.
           (volverA === "/mis-tucus" || volverA === "/negocios/panel") && "lg:hidden",
           oscuro ? "text-white hover:bg-white/15" : "text-[#102641] hover:bg-slate-200/70",
@@ -256,7 +253,7 @@ export function EncabezadoDePantalla({
         </svg>
       </Link>
       {titulo && (
-        <h1 className={cn("text-xl font-bold lg:text-3xl", oscuro ? "text-white" : "text-[#102641]")}>{titulo}</h1>
+        <h1 className={cn("text-2xl font-bold tracking-tight", oscuro ? "text-white" : "text-[#102641]")}>{titulo}</h1>
       )}
     </header>
   );

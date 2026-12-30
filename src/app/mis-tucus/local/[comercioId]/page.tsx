@@ -1,10 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 
 import { FilaDeCupon } from "@/components/tucus/app/cupones";
+import { LuzAmbiental, Portada } from "@/components/tucus/app/escena";
 import { etiquetaDePrecio } from "@/components/tucus/app/precio-en-tucus";
 import {
   colorDeLocal,
-  CurvasMunicipales,
   EncabezadoDePantalla,
   FilaDeMovimiento,
   formatearNumero,
@@ -17,6 +17,7 @@ import { cuposSiSonPocos } from "@/lib/cupones";
 import { destinoSegunRol } from "@/lib/destinos";
 import { RUBROS, ubicacionDeLocal } from "@/lib/etiquetas";
 import { textoHasta } from "@/lib/fechas";
+import { urlPublica } from "@/lib/media";
 import { requerirSesion } from "@/lib/session";
 import { formatearWhatsapp, linkWhatsapp, mensajeConsultaComercio } from "@/lib/whatsapp";
 import { textoDeRegla, textoDeVisita } from "@/lib/tucus";
@@ -56,25 +57,22 @@ export default async function MisTucusEnUnLocal({
 
   return (
     <>
-      <div style={{ backgroundColor: color }} className="relative overflow-hidden pb-14 text-white lg:rounded-[28px] lg:pb-16">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -bottom-24 size-72 rounded-full border-[36px] border-white/10"
-        />
+      <LuzAmbiental color={color} />
+      <Portada foto={ficha ? urlPublica(ficha.imagenPortada) : null} color={color} className="pb-16">
         <EncabezadoDePantalla titulo="" volverA="/mis-tucus/locales" oscuro />
-        <div className="relative px-6 lg:px-10">
-          <h1 className="text-2xl leading-tight font-bold break-words">{comercio.nombre}</h1>
-          <p className="mt-6 flex items-baseline gap-2">
-            <span className="text-6xl leading-none font-bold tabular-nums">{formatearNumero(saldo)}</span>
-            <span className="text-lg font-semibold text-white/85">TUCUS</span>
-          </p>
-          <p className="mt-2 text-sm text-white/85">Son de este local y se usan acá.</p>
+        <div className="px-4 pt-16 lg:max-w-lg lg:px-8 lg:pt-8">
+          <div className="vidrio-noche rounded-[32px] p-6">
+            <h1 className="text-lg font-bold break-words">{comercio.nombre}</h1>
+            <p className="mt-4 flex items-baseline gap-2">
+              <span className="text-6xl font-bold tracking-tight tabular-nums">{formatearNumero(saldo)}</span>
+              <span className="font-semibold">Tucus</span>
+            </p>
+            <p className="mt-2 text-sm text-white/90">Son de este local y se usan acá.</p>
+          </div>
         </div>
-        <CurvasMunicipales className="lg:hidden" />
-        <CurvasMunicipales fondo={color} className="hidden opacity-90 lg:block" />
-      </div>
+      </Portada>
 
-      <div className="space-y-7 px-5 pt-5 lg:px-0 lg:pt-8 xl:grid xl:grid-cols-[22rem_minmax(0,1fr)] xl:items-start xl:gap-8 xl:space-y-0">
+      <div className="space-y-8 px-4 pt-6 lg:px-0 lg:pt-8 xl:grid xl:grid-cols-[22rem_minmax(0,1fr)] xl:items-start xl:gap-8 xl:space-y-0">
         <Tarjeta className="grid grid-cols-2 gap-4">
           <div>
             <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Comprando</p>
@@ -85,7 +83,7 @@ export default async function MisTucusEnUnLocal({
             <p className="mt-1 font-semibold text-[#102641]">{textoDeVisita(regla)}</p>
           </div>
           {ficha && (
-            <div className="col-span-2 space-y-1.5 border-t border-slate-100 pt-4 text-sm text-slate-600">
+            <div className="col-span-2 space-y-2 border-t border-slate-100 pt-4 text-sm text-slate-600">
               <p>
                 <span className="font-semibold text-[#102641]">{RUBROS[ficha.rubro]}</span> ·{" "}
                 {ubicacionDeLocal(ficha.planta, ficha.numeroLocal)}
@@ -99,13 +97,13 @@ export default async function MisTucusEnUnLocal({
                       href={linkWhatsapp(whatsapp, mensajeConsultaComercio(ficha.nombre))}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-full bg-[#EAF7F3] px-3 py-1.5 font-semibold text-[#087350]"
+                      className="rounded-full bg-[#EAF7F3] px-3 py-2 font-semibold text-[#087350]"
                     >
                       WhatsApp {formatearWhatsapp(whatsapp)}
                     </a>
                   )}
                   {telefono && (
-                    <a href={telefono.href} className="rounded-full bg-[#145ACB]/10 px-3 py-1.5 font-semibold text-[#145ACB]">
+                    <a href={telefono.href} className="rounded-full bg-[#145ACB]/10 px-3 py-2 font-semibold text-[#145ACB]">
                       Llamar {telefono.texto}
                     </a>
                   )}
@@ -149,7 +147,7 @@ export default async function MisTucusEnUnLocal({
             {movimientos.length === 0 ? (
               <p className="py-4 text-sm text-slate-600">Todavía no hay movimientos en este local.</p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-[#145ACB]/10">
                 {movimientos.map((m) => (
                   <FilaDeMovimiento key={m.id} movimiento={m} ahora={ahora} conLocal={false} />
                 ))}

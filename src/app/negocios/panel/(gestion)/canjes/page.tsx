@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { anularCanje } from "@/actions/canjes";
 import { AlTope } from "@/components/canje/al-tope";
+import { Sello } from "@/components/tucus/app/cupones";
 import { EncabezadoDePantalla, Tarjeta } from "@/components/tucus/billetera";
 import { Alerta, type TipoAlerta } from "@/components/ui/alerta";
 import { Badge } from "@/components/ui/badge";
@@ -71,7 +72,7 @@ export default async function CanjesDelPanel({
   return (
     <>
     <EncabezadoDePantalla titulo="Historial de canjes" volverA="/negocios/panel" />
-    <div className="space-y-5 px-5 lg:px-0">
+    <div className="space-y-6 px-4 lg:px-0">
       <p className="px-1 text-sm leading-relaxed text-slate-600">
         Cada cupón que confirmaste en el mostrador. Si te equivocaste, podés anular un canje dentro de
         las 24 horas: si era con Tucus, se le devuelven al vecino.
@@ -102,16 +103,9 @@ export default async function CanjesDelPanel({
             {listado.canjes.map((canje) => (
               <li
                 key={canje.id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[22px] bg-white p-4"
+                className="flex flex-wrap items-center gap-x-4 gap-y-3 vidrio rounded-3xl p-4"
               >
-                <span
-                  aria-hidden="true"
-                  className={`grid size-12 shrink-0 -rotate-6 place-items-center rounded-full px-1 text-center text-xs leading-none font-bold break-words text-[#102641] ${
-                    canje.estado === "CANJEADO" ? "bg-[#F5D90A]" : "bg-slate-200"
-                  }`}
-                >
-                  {canje.cupon.sello}
-                </span>
+                <Sello apagado={canje.estado !== "CANJEADO"}>{canje.cupon.sello}</Sello>
 
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="font-bold break-words text-[#102641]">

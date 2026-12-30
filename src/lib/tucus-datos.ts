@@ -6,6 +6,7 @@ import { esCuentaFicticia } from "@/lib/admin-reglas";
 import { esCodigo, generarCodigo, nombreDePila } from "@/lib/canjes";
 import { prisma } from "@/lib/db";
 import { esUuid } from "@/lib/filtros-publicos";
+import { urlPublica } from "@/lib/media";
 import type { DatosDelLocalParaMigue } from "@/lib/migue";
 import { claveDeLibreta, HUELLA_INICIAL, huellaDeRenglon } from "@/lib/tucus-huella";
 import {
@@ -495,6 +496,8 @@ export interface SaldoEnUnLocal {
   comercioId: string;
   nombre: string;
   saldo: number;
+  /** Su foto de portada, si está aprobado y cargó una. */
+  foto: string | null;
 }
 
 export interface Billetera {
@@ -516,7 +519,11 @@ export async function billeteraDelUsuario(usuarioId: string): Promise<Billetera>
     }),
     prisma.saldoDeTucus.findMany({
       where: { usuarioId },
-      select: { comercioId: true, saldo: true, comercio: { select: { nombre: true } } },
+      select: {
+        comercioId: true,
+        saldo: true,
+        comercio: { select: { nombre: true, estado: true, imagenPortada: true } },
+      },
     }),
     prisma.movimientoDeTucus.findMany({
       where: { usuarioId, comercioId: { not: null } },
@@ -527,7 +534,13 @@ export async function billeteraDelUsuario(usuarioId: string): Promise<Billetera>
   ]);
 
   const locales = saldos
-    .map((s) => ({ comercioId: s.comercioId, nombre: s.comercio.nombre, saldo: s.saldo }))
+    .map((s) => ({
+      comercioId: s.comercioId,
+      nombre: s.comercio.nombre,
+      saldo: s.saldo,
+      // La de un local suspendido no se muestra, igual que en el directorio.
+      foto: s.comercio.estado === "APROBADO" ? urlPublica(s.comercio.imagenPortada) : null,
+    }))
     .sort((a, b) => b.saldo - a.saldo || a.nombre.localeCompare(b.nombre, "es"));
   const movimientos = filas.map(aRenglon);
   const novedad =

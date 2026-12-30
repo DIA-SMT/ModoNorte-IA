@@ -9,10 +9,12 @@ import { PrimerosPasos } from "@/components/comerciante/primeros-pasos";
 import { ReenviarAlta } from "@/components/comerciante/reenviar-alta";
 import { SemanaDelLocal } from "@/components/comerciante/semana-del-local";
 import { InstalarApp } from "@/components/tucus/app/instalar-app";
-import { CurvasMunicipales, InicialDeLocal, Tarjeta, TituloDeBloque } from "@/components/tucus/billetera";
+import { FOTO_DEL_MERCADO, Portada } from "@/components/tucus/app/escena";
+import { InicialDeLocal, Tarjeta, TituloDeBloque } from "@/components/tucus/billetera";
 import { cn } from "@/lib/cn";
 import { destinoParaCambiarClave } from "@/lib/destinos";
 import { ESTADOS_COMERCIO } from "@/lib/etiquetas";
+import { urlPublica } from "@/lib/media";
 import { cambiosEsperando, cambiosNoPublicados } from "@/lib/revision-datos";
 import { contextoDelPanel, DIAS_POR_VENCER, fueSuspendido, resumenDelComercio, yaEmpezo } from "@/lib/panel";
 import { conCambios } from "@/lib/revision-reglas";
@@ -43,22 +45,22 @@ function Acceso({
     <Link
       href={href}
       className={cn(
-        "flex min-h-28 flex-col justify-between rounded-[22px] p-4 transition-transform active:scale-[0.98]",
-        destacado ? "bg-[#F5D90A] text-[#102641]" : "bg-white text-[#102641] hover:bg-white/80",
+        "flex min-h-32 flex-col justify-between gap-4 rounded-3xl p-4 transition-transform active:scale-[0.98]",
+        destacado ? "bg-[#145ACB] text-white shadow-[0_16px_32px_-16px_#145ACB]" : "vidrio text-[#102641]",
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
           "grid size-10 place-items-center rounded-full",
-          destacado ? "bg-white/70" : "bg-[#145ACB]/10 text-[#145ACB]",
+          destacado ? "vidrio-luz" : "bg-[#145ACB]/10 text-[#145ACB]",
         )}
       >
         {icono}
       </span>
       <span>
         <span className="block font-bold">{titulo}</span>
-        <span className={cn("block text-xs", destacado ? "text-[#102641]/75" : "text-slate-500")}>{detalle}</span>
+        <span className={cn("block text-xs", destacado ? "text-white/90" : "text-slate-500")}>{detalle}</span>
       </span>
     </Link>
   );
@@ -75,7 +77,7 @@ function Trazo({ children }: { children: ReactNode }) {
 /** Una cifra de los cupones, con un enlace opcional debajo. */
 function Cifra({ rotulo, valor, enlace }: { rotulo: string; valor: number; enlace?: { href: string; texto: string } }) {
   return (
-    <div className="rounded-[18px] bg-[#F3F5F9] p-3">
+    <div className="rounded-2xl vidrio-hundido p-3">
       <dt className="text-xs leading-tight text-slate-500">{rotulo}</dt>
       <dd className="mt-1 text-2xl font-bold text-[#102641] tabular-nums">{valor.toLocaleString("es-AR")}</dd>
       {enlace && (
@@ -90,7 +92,7 @@ function Cifra({ rotulo, valor, enlace }: { rotulo: string; valor: number; enlac
 function Fila({ href, children, detalle }: { href: string; children: ReactNode; detalle?: string }) {
   return (
     <li>
-      <Link href={href} className="flex min-h-14 items-center gap-3 px-5 py-3 transition-colors hover:bg-slate-50">
+      <Link href={href} className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-[#145ACB]/5">
         <span className="min-w-0 flex-1">
           <span className="block font-semibold text-[#102641]">{children}</span>
           {detalle && <span className="block text-sm text-slate-500">{detalle}</span>}
@@ -131,34 +133,41 @@ export default async function InicioDeMiLocal() {
 
   return (
     <>
-      <div className="relative overflow-hidden bg-[#145ACB] px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-16 text-white lg:rounded-[28px] lg:px-10 lg:pt-8 lg:pb-16">
-        <CurvasMunicipales />
-        <div className="relative flex items-center gap-4">
-          <InicialDeLocal id={comercio.id} nombre={comercio.nombre} className="size-14 text-2xl ring-4 ring-white/25" />
-          <div className="min-w-0">
-            <p className="text-sm text-white/75">Mi local</p>
-            <h1 className="text-2xl leading-tight font-bold break-words lg:text-3xl">{comercio.nombre}</h1>
+      <Portada
+        foto={(aprobado && urlPublica(comercio.imagenPortada)) || FOTO_DEL_MERCADO}
+        className="px-4 pt-[max(8rem,env(safe-area-inset-top))] pb-16 lg:px-8 lg:pt-32"
+      >
+        <div className="vidrio-noche rounded-[32px] p-4 lg:max-w-lg lg:p-6">
+          <div className="flex items-center gap-4">
+            <InicialDeLocal id={comercio.id} nombre={comercio.nombre} className="size-14 text-2xl" />
+            <div className="min-w-0">
+              <p className="text-sm text-white/90">Mi local</p>
+              <h1 className="text-2xl font-bold tracking-tight break-words">{comercio.nombre}</h1>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span
+              className={cn(
+                "inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold",
+                PILDORA_DE_ESTADO[comercio.estado],
+              )}
+            >
+              <span aria-hidden="true" className="size-2 rounded-full bg-current" />
+              {suspendido ? "Suspendido" : ESTADOS_COMERCIO[comercio.estado]}
+            </span>
+            {aprobado && (
+              <Link
+                href={`/locales/${comercio.slug}`}
+                className="inline-flex min-h-8 items-center text-sm font-semibold text-white hover:underline"
+              >
+                Ver mi página en el sitio →
+              </Link>
+            )}
           </div>
         </div>
-        <div className="relative mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold",
-              PILDORA_DE_ESTADO[comercio.estado],
-            )}
-          >
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-            {suspendido ? "Suspendido" : ESTADOS_COMERCIO[comercio.estado]}
-          </span>
-          {aprobado && (
-            <Link href={`/locales/${comercio.slug}`} className="text-sm font-semibold text-white/85 hover:text-white">
-              Ver mi página en el sitio →
-            </Link>
-          )}
-        </div>
-      </div>
+      </Portada>
 
-      <div className="space-y-6 px-5 pt-5 lg:px-0 lg:pt-8">
+      <div className="space-y-6 px-4 pt-6 lg:px-0 lg:pt-8">
         {comercio.estado === "PENDIENTE" && (
           <Tarjeta className="bg-[#FFF8CC] text-[#3d3300]">
             <h2 className="text-lg font-bold">Tu local está en revisión</h2>
@@ -216,6 +225,7 @@ export default async function InicioDeMiLocal() {
               href={`${BASE}/caja`}
               titulo="Cargar Tucus"
               detalle="A quien está en la caja"
+              destacado
               icono={
                 <Trazo>
                   <path d="M12 5v14M5 12h14" />
@@ -237,7 +247,6 @@ export default async function InicioDeMiLocal() {
               titulo="Mostrar QR"
               detalle="El de la caja, en pantalla"
               icono={<IconoQrDeCaja className="size-5" />}
-              destacado
             />
             <Acceso
               href={`${BASE}/cupones/nuevo`}
@@ -309,7 +318,7 @@ export default async function InicioDeMiLocal() {
 
           <div className="space-y-6">
             <Tarjeta className="overflow-hidden p-0">
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-[#145ACB]/10">
                 {aprobado && (
                   <Fila href={`${BASE}/tucus`} detalle="Cuántos Tucus da tu local y el cartel para imprimir">
                     Regla y cartel QR

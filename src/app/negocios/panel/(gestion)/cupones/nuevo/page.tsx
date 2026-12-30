@@ -16,7 +16,7 @@ export default async function NuevoCupon() {
   return (
     <>
     <EncabezadoDePantalla titulo="Nuevo cupón" volverA="/negocios/panel/cupones" />
-    <div className="space-y-5 px-5 lg:px-0">
+    <div className="space-y-6 px-4 lg:px-0">
       <p className="px-1 text-sm leading-relaxed text-slate-600">
         Se guarda como borrador: nadie lo ve hasta que lo publiques.
       </p>

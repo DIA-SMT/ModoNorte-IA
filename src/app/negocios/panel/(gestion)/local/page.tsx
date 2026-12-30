@@ -31,7 +31,7 @@ export default async function MiLocal() {
   return (
     <>
     <EncabezadoDePantalla titulo="Ficha del local" volverA="/negocios/panel" />
-    <div className="max-w-4xl space-y-5 px-5 lg:px-0">
+    <div className="max-w-4xl space-y-6 px-4 lg:px-0">
       <div className="px-1">
         <p className="text-sm leading-relaxed text-slate-600">
           La ficha que ven los vecinos y los datos para la revisión municipal.
@@ -74,7 +74,7 @@ export default async function MiLocal() {
         </Alerta>
       )}
 
-      <div className="rounded-[22px] bg-white p-5 sm:p-7">
+      <div className="vidrio rounded-3xl p-4 sm:p-8">
         <FormularioFicha
           conAyudaDeIA={hayModelo()}
           dniDelResponsable={identidad?.dni ?? null}

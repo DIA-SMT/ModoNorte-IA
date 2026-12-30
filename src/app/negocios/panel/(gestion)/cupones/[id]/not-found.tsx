@@ -9,7 +9,7 @@ import { IconoEtiqueta } from "@/components/ui/iconos";
  */
 export default function CuponNoEncontrado() {
   return (
-    <div className="px-5 pt-[max(1.5rem,env(safe-area-inset-top))] lg:px-0 lg:pt-0">
+    <div className="px-4 pt-[max(1.5rem,env(safe-area-inset-top))] lg:px-0 lg:pt-0">
     <EstadoVacio
       icono={IconoEtiqueta}
       titulo="No encontramos ese cupón"

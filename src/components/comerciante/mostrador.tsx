@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 
 /*
   Las piezas de las pantallas del mostrador (la caja y «Canjear»), con el
-  lenguaje de la app de Tucus del vecino: tarjetas blancas de radio grande,
+  lenguaje de la app de Tucus del vecino: hojas de vidrio,
   azul #145ACB para lo que se toca, verde para lo que salió bien.
 */
 
@@ -19,7 +19,7 @@ export const BOTON_SECUNDARIO =
   "flex h-12 w-full items-center justify-center rounded-2xl bg-[#145ACB]/10 font-semibold text-[#145ACB] transition-colors hover:bg-[#145ACB]/15";
 
 /** El contenido de cada pantalla: con margen en el celular, a lo ancho en la computadora. */
-export const CONTENIDO = "px-5 lg:px-0";
+export const CONTENIDO = "px-4 lg:px-0";
 
 /** Las iniciales de una persona en un círculo de color, siempre el mismo para la misma persona. */
 export function Avatar({ id, nombre, className }: { id: string; nombre: string; className?: string }) {
@@ -27,7 +27,7 @@ export function Avatar({ id, nombre, className }: { id: string; nombre: string; 
     <span
       aria-hidden="true"
       style={{ backgroundColor: colorDeLocal(id) }}
-      className={cn("grid size-11 shrink-0 place-items-center rounded-full text-base font-bold text-white", className)}
+      className={cn("grid size-12 shrink-0 place-items-center rounded-full text-base font-bold text-white", className)}
     >
       {iniciales(nombre)}
     </span>
@@ -50,7 +50,7 @@ export function Aviso({
     <div
       role={tono === "advertencia" ? "alert" : "status"}
       className={cn(
-        "rounded-[18px] px-5 py-4 text-sm leading-relaxed",
+        "rounded-2xl px-4 py-4 text-sm leading-relaxed",
         tono === "exito" ? "bg-[#EAF7F3] text-[#0b3d2e]" : "bg-amber-50 text-amber-900",
         className,
       )}
@@ -83,7 +83,7 @@ export function ResultadoEnMostrador({
     <section
       role={exito ? "status" : "alert"}
       className={cn(
-        "rounded-[28px] px-6 py-8 text-center",
+        "rounded-[32px] px-6 py-8 text-center",
         exito ? "bg-[#EAF7F3] ring-1 ring-[#087350]/20" : "bg-rose-50 ring-1 ring-rose-700/15",
       )}
     >
@@ -113,7 +113,7 @@ export function ResultadoEnMostrador({
           </svg>
         </span>
       )}
-      <p className={cn("mt-4 text-3xl leading-tight font-bold", exito ? "text-[#0b3d2e]" : "text-rose-950")}>
+      <p className={cn("mt-4 text-3xl font-bold", exito ? "text-[#0b3d2e]" : "text-rose-950")}>
         {titulo}
       </p>
       {children && (

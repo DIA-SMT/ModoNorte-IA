@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 import { BarraDeLaApp, BarraLateral } from "@/components/tucus/app/barra-de-la-app";
+import { LuzAmbiental } from "@/components/tucus/app/escena";
 import { AlertaDeInstalacion, CapturaDeInstalacion } from "@/components/tucus/app/instalar-app";
 import { CAPTURA_TEMPRANA_DE_INSTALACION } from "@/lib/instalacion";
 
@@ -31,11 +32,12 @@ export const viewport: Viewport = {
 
 export default function AppDeTucus({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-dvh bg-[#F3F5F9] lg:flex">
+    <div className="app-mercado min-h-dvh lg:flex">
+      <LuzAmbiental />
       {/* Antes que nada: el aviso de «se puede instalar» puede llegar antes que la app. */}
       <script dangerouslySetInnerHTML={{ __html: CAPTURA_TEMPRANA_DE_INSTALACION }} />
       <BarraLateral />
-      <main className="relative mx-auto min-h-dvh w-full max-w-md pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:max-w-6xl lg:px-10 lg:py-8">
+      <main className="relative mx-auto min-h-dvh w-full max-w-md pb-[calc(8rem+env(safe-area-inset-bottom))] lg:max-w-6xl lg:px-10 lg:py-8">
         {children}
       </main>
       <BarraDeLaApp />

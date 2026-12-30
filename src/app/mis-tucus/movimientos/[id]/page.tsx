@@ -103,12 +103,12 @@ export default async function DetalleDeMovimiento({ params }: { params: Promise<
   return (
     <>
       <EncabezadoDePantalla titulo="Detalle" volverA="/mis-tucus/actividad" />
-      <div className="space-y-4 px-5 lg:max-w-xl lg:px-0">
+      <div className="space-y-4 px-4 lg:max-w-xl lg:px-0">
         {/* El comprobante: arriba el local y la cantidad grande. */}
         <Tarjeta className="relative overflow-hidden px-0 pt-0 pb-2">
           <div
             style={{ backgroundColor: m.comercio ? colorDeLocal(m.comercio.id) : "#145ACB" }}
-            className="relative flex flex-col items-center px-5 pt-6 pb-14 text-center text-white"
+            className="relative flex flex-col items-center px-4 pt-6 pb-14 text-center text-white"
           >
             <span
               aria-hidden="true"
@@ -130,12 +130,12 @@ export default async function DetalleDeMovimiento({ params }: { params: Promise<
             ))}
           </div>
 
-          <div className="px-5">
+          <div className="px-4">
             <div className="flex items-center gap-3 pt-2">
               {m.comercio ? (
                 <InicialDeLocal id={m.comercio.id} nombre={m.comercio.nombre} />
               ) : (
-                <span className="grid size-11 place-items-center rounded-full bg-[#145ACB] font-bold text-white">M</span>
+                <span className="grid size-12 place-items-center rounded-full bg-[#145ACB] font-bold text-white">M</span>
               )}
               <div className="min-w-0">
                 <p className="truncate font-semibold text-[#102641]">{local}</p>
@@ -192,7 +192,7 @@ export default async function DetalleDeMovimiento({ params }: { params: Promise<
         {m.relacionado && (
           <Link
             href={`/mis-tucus/movimientos/${m.relacionado.id}`}
-            className="flex items-center gap-3 rounded-[22px] bg-white p-4 transition-colors hover:bg-slate-50"
+            className="flex items-center gap-3 vidrio rounded-3xl p-4 transition-colors hover:bg-[#145ACB]/5"
           >
             <Hoja />
             <span className="min-w-0 flex-1 text-sm leading-snug">

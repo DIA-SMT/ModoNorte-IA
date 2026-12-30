@@ -22,8 +22,10 @@ export type VarianteBoton =
 
 export type TamanioBoton = "sm" | "md" | "lg";
 
+// `boton` no pinta nada: es la marca con la que las dos apps lo agrandan para
+// el dedo (src/app/apps.css). En `campo.tsx`, lo mismo con `entrada`.
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors " +
+  "boton inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-60";
 
 const VARIANTES: Record<VarianteBoton, string> = {
