@@ -130,7 +130,7 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
   return (
     <>
     <EncabezadoDePantalla titulo="Cupón" volverA="/negocios/panel/cupones" />
-    <div className="space-y-5 px-5 lg:px-0">
+    <div className="space-y-6 px-4 lg:px-0">
       <div className="px-1">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tono={TONO_ESTADO_CUPON[cupon.estado]} conPunto>
@@ -140,7 +140,7 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
             <Badge tono="rojo">Pausado por la Municipalidad</Badge>
           )}
         </div>
-        <h1 className="mt-3 text-2xl leading-tight font-bold break-words text-[#102641] lg:text-3xl">
+        <h1 className="mt-3 text-2xl font-bold break-words text-[#102641] lg:text-3xl">
           {cupon.titulo}
         </h1>
       </div>
@@ -172,7 +172,7 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
       <Tarjeta>
         <h2 className="text-lg font-bold text-[#102641]">Publicación</h2>
 
-        <dl className="mt-5 grid gap-x-10 gap-y-5 sm:grid-cols-[1.6fr_1fr]">
+        <dl className="mt-6 grid gap-x-10 gap-y-6 sm:grid-cols-[1.6fr_1fr]">
           <div>
             <dt className="text-sm text-slate-500">Qué ve hoy el público</dt>
             <dd className="mt-1 leading-relaxed font-medium text-[#102641]">
@@ -200,7 +200,7 @@ export default async function PaginaDelCupon({ params, searchParams }: Props) {
           </div>
         </dl>
 
-        <div className="mt-6 border-t border-slate-100 pt-5">
+        <div className="mt-6 border-t border-slate-100 pt-6">
           <AccionesDelCupon
             cuponId={cupon.id}
             acciones={accionesPara(cupon, comercio.estado)}

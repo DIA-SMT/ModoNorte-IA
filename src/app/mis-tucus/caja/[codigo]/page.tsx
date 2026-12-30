@@ -31,7 +31,7 @@ export default async function EnLaCaja({ params }: { params: Promise<{ codigo: s
   return (
     <>
       <EncabezadoDePantalla titulo="En la caja" />
-      <div className="px-5 pt-2 lg:max-w-lg lg:px-0">
+      <div className="px-4 pt-2 lg:max-w-lg lg:px-0">
         <LlegadaACaja codigo={codigo.slice(0, 64)} />
       </div>
     </>

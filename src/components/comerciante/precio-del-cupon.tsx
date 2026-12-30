@@ -90,7 +90,7 @@ export function PrecioDelCupon({ valor, alCambiar, errores, fijo, cupon, migueCo
               <span
                 aria-hidden="true"
                 className={cn(
-                  "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2",
+                  "mt-1 grid size-5 shrink-0 place-items-center rounded-full border-2",
                   elegida ? "border-municipal-500" : "border-slate-300",
                 )}
               >
@@ -98,7 +98,7 @@ export function PrecioDelCupon({ valor, alCambiar, errores, fijo, cupon, migueCo
               </span>
               <span>
                 <span className="block font-semibold text-tinta-900">{opcion.titulo}</span>
-                <span className="mt-0.5 block text-sm leading-snug text-slate-600">{opcion.texto}</span>
+                <span className="mt-1 block text-sm leading-snug text-slate-600">{opcion.texto}</span>
               </span>
             </button>
           );
@@ -168,7 +168,7 @@ function Migue({
   }
 
   return (
-    <div className="rounded-2xl bg-[#F3F5F9] p-4">
+    <div className="rounded-2xl vidrio-hundido p-4">
       <div className="flex items-center gap-3">
         <Image
           src="/tucus/migue.webp"
@@ -181,7 +181,7 @@ function Migue({
           <p className="flex flex-wrap items-center gap-2 font-semibold text-tinta-900">
             Migue te ayuda con el precio
             {!conectado && (
-              <span className="rounded-full bg-acento-100 px-2 py-0.5 text-xs font-semibold text-tinta-900">
+              <span className="rounded-full bg-acento-100 px-2 py-1 text-xs font-semibold text-tinta-900">
                 Próximamente
               </span>
             )}
@@ -197,7 +197,7 @@ function Migue({
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="min-w-0 flex-1 basis-40">
           <span className="text-sm font-medium text-tinta-900">¿Cuánto vale el beneficio? <span className="font-normal text-slate-500">(opcional)</span></span>
-          <span className="mt-1.5 flex items-center rounded-xl border border-tinta-900/15 bg-white px-3 focus-within:border-municipal-500">
+          <span className="mt-2 flex items-center rounded-xl border border-tinta-900/15 bg-white px-3 focus-within:border-municipal-500">
             <span aria-hidden="true" className="text-slate-500">$</span>
             <input
               value={valorEnPesos}
@@ -205,7 +205,7 @@ function Migue({
               inputMode="decimal"
               placeholder="12.500"
               disabled={!conectado}
-              className="min-w-0 flex-1 bg-transparent px-2 py-2.5 outline-none disabled:cursor-not-allowed"
+              className="min-w-0 flex-1 bg-transparent px-2 py-2 outline-none disabled:cursor-not-allowed"
             />
           </span>
         </label>
@@ -213,7 +213,7 @@ function Migue({
           type="button"
           onClick={preguntar}
           disabled={!conectado || pensando}
-          className="min-h-11 rounded-full bg-municipal-500 px-5 font-semibold text-white transition-colors hover:bg-municipal-600 disabled:cursor-not-allowed disabled:bg-slate-300"
+          className="min-h-12 rounded-full bg-municipal-500 px-4 font-semibold text-white transition-colors hover:bg-municipal-600 disabled:cursor-not-allowed disabled:bg-slate-300"
         >
           {pensando ? "Migue está pensando…" : "Pedirle un estimado"}
         </button>
@@ -236,7 +236,7 @@ function Migue({
             <button
               type="button"
               onClick={() => alUsar(estado.estimado.tucus)}
-              className="mt-3 min-h-11 rounded-full bg-acento-400 px-5 font-semibold text-tinta-950 transition-colors hover:bg-acento-300"
+              className="mt-3 min-h-12 rounded-full bg-acento-400 px-4 font-semibold text-tinta-950 transition-colors hover:bg-acento-300"
             >
               Usar {estado.estimado.tucus.toLocaleString("es-AR")} Tucus
             </button>

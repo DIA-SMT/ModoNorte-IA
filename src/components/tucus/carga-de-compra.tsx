@@ -96,7 +96,7 @@ export function CargaDeCompra({
         <input type="hidden" name="visita" value={deLaVisita > 0 ? "1" : "0"} />
 
         <h2 className="text-xl font-bold text-[#102641]">Revisá antes de confirmar</h2>
-        <dl className="divide-y divide-slate-200/70 rounded-2xl bg-[#F3F5F9]">
+        <dl className="divide-y divide-slate-200/70 rounded-2xl vidrio-hundido">
           {[
             ["Cliente", cliente.nombre],
             ["Importe de la compra", `$${PESOS.format(pesos)}`],
@@ -132,7 +132,7 @@ export function CargaDeCompra({
             autoCapitalize="characters"
             spellCheck={false}
             aria-describedby="ayuda-ticket"
-            className="mt-1 block h-12 w-full rounded-2xl bg-[#F3F5F9] px-4 font-mono text-lg uppercase ring-2 ring-transparent focus:ring-[#145ACB] focus:outline-none"
+            className="mt-1 block h-12 w-full rounded-2xl vidrio-hundido px-4 font-mono text-lg uppercase ring-2 ring-transparent focus:ring-[#145ACB] focus:outline-none"
           />
           <p id="ayuda-ticket" className="mt-1 text-xs text-slate-500">
             Con el número, el mismo ticket no se puede cargar dos veces.
@@ -159,7 +159,7 @@ export function CargaDeCompra({
         <label htmlFor="importe" className="text-sm font-medium text-slate-600">
           Importe de la compra
         </label>
-        <div className="mt-1 flex items-baseline gap-2 rounded-2xl bg-[#F3F5F9] px-4 py-3 ring-2 ring-transparent focus-within:ring-[#145ACB]">
+        <div className="mt-1 flex items-baseline gap-2 rounded-2xl vidrio-hundido px-4 py-3 ring-2 ring-transparent focus-within:ring-[#145ACB]">
           <span aria-hidden="true" className="text-3xl font-semibold text-slate-400">
             $
           </span>
@@ -214,7 +214,7 @@ export function CargaDeCompra({
           />
         </label>
       ) : (
-        sinVisita && <p className="rounded-2xl bg-slate-100 px-4 py-2.5 text-sm text-slate-600">{sinVisita}</p>
+        sinVisita && <p className="rounded-2xl bg-slate-100 px-4 py-2 text-sm text-slate-600">{sinVisita}</p>
       )}
 
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Teclado numérico">
@@ -228,7 +228,7 @@ export function CargaDeCompra({
               "h-14 rounded-2xl text-2xl font-semibold tabular-nums transition-colors",
               tecla === "borrar"
                 ? "text-slate-500 hover:bg-slate-100 active:bg-slate-200"
-                : "bg-[#F3F5F9] text-[#102641] hover:bg-slate-200/70 active:bg-slate-200",
+                : "vidrio-hundido text-[#102641] hover:bg-slate-200/70 active:bg-slate-200",
             )}
           >
             {tecla === "borrar" ? "⌫" : tecla}

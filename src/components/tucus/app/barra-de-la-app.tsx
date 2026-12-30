@@ -107,14 +107,14 @@ export function BarraDeLaApp() {
       data-barra-inferior=""
       className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
     >
-      <ul className="flex items-center justify-between rounded-[28px] border border-white/70 bg-white/85 px-2 py-1.5 shadow-[0_12px_32px_-12px_rgb(16_38_65/0.45)] backdrop-blur-xl">
+      <ul className="flex items-center justify-between vidrio-flotante gap-1 rounded-[32px] p-2">
         {SECCIONES.map((s) =>
           s === null ? (
-            <li key="escanear" className="-mt-7">
+            <li key="escanear" className="-mt-8 px-1">
               <Link
                 href="/mis-tucus/escanear"
                 aria-label="Escanear el QR de una caja"
-                className="grid size-[60px] place-items-center rounded-full border-4 border-white bg-[#F5D90A] text-[#102641] shadow-[0_10px_24px_-8px_rgb(192_149_3/0.9)] transition-transform active:scale-95"
+                className="resplandor grid size-16 place-items-center rounded-full bg-[#F5D90A] text-[#102641] ring-4 ring-white transition-transform active:scale-95"
               >
                 <IconoEscanear className="size-7" />
               </Link>
@@ -125,8 +125,8 @@ export function BarraDeLaApp() {
                 href={s.href}
                 aria-current={s.activa(ruta) ? "page" : undefined}
                 className={cn(
-                  "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium transition-colors",
-                  s.activa(ruta) ? "text-[#102641]" : "text-slate-500 hover:text-[#102641]",
+                  "flex min-h-12 flex-col items-center justify-center rounded-3xl text-xs font-medium transition-colors",
+                  s.activa(ruta) ? "bg-[#145ACB]/10 text-[#145ACB]" : "text-slate-600 hover:text-[#102641]",
                 )}
               >
                 {s.icono}
@@ -146,9 +146,9 @@ export function BarraLateral() {
   const escaneando = ruta.startsWith("/mis-tucus/escanear") || ruta.startsWith("/mis-tucus/caja/");
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-slate-200 bg-white px-4 py-6 lg:flex">
+    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-white/80 bg-white/60 px-4 py-6 lg:flex">
       <Link href="/mis-tucus" className="flex items-center gap-3 px-2">
-        <Image src="/tucus/icono-192.png" alt="" width={44} height={44} className="size-11 rounded-xl" />
+        <Image src="/tucus/icono-192.png" alt="" width={44} height={44} className="size-12 rounded-xl" />
         <span>
           <span className="block font-[Georgia,'Times_New_Roman',serif] text-2xl leading-none font-bold tracking-wide text-[#102641]">
             TUCUS
@@ -160,7 +160,7 @@ export function BarraLateral() {
       <Link
         href="/mis-tucus/escanear"
         aria-current={escaneando ? "page" : undefined}
-        className="mt-8 flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#F5D90A] font-semibold text-[#102641] transition-colors hover:bg-[#E6CB06]"
+        className="mt-8 flex h-12 items-center justify-center gap-2 resplandor rounded-2xl bg-[#F5D90A] font-semibold text-[#102641] transition-colors hover:bg-[#E6CB06]"
       >
         <IconoEscanear className="size-5" />
         Escanear
@@ -192,7 +192,7 @@ export function BarraLateral() {
 
       <Link
         href="/"
-        className="mt-auto flex h-11 items-center gap-2 rounded-2xl px-3 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#102641]"
+        className="mt-auto flex h-12 items-center gap-2 rounded-2xl px-3 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#102641]"
       >
         <span aria-hidden="true">←</span> Volver al sitio del Mercado
       </Link>

@@ -25,12 +25,12 @@ export function EscanearSegunPantalla({ enLaComputadora }: { enLaComputadora: Re
   if (pantalla === "celular" || conCamara) return <EscanerQr />;
 
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="max-w-2xl space-y-6">
       {enLaComputadora}
       <button
         type="button"
         onClick={() => setConCamara(true)}
-        className="h-12 rounded-2xl bg-white px-5 font-semibold text-[#145ACB] transition-colors hover:bg-slate-50"
+        className="h-12 rounded-2xl bg-white px-4 font-semibold text-[#145ACB] transition-colors hover:bg-[#145ACB]/5"
       >
         Usar la cámara de esta computadora
       </button>

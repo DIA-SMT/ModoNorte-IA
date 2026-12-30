@@ -4,8 +4,10 @@ import Link from "next/link";
 
 import { CodigoQr } from "@/components/canje/codigo-qr";
 import { Aviso, BOTON_PRINCIPAL } from "@/components/comerciante/mostrador";
+import { FOTO_DEL_MERCADO, FotoDeFondo } from "@/components/tucus/app/escena";
 import { EncabezadoDePantalla } from "@/components/tucus/billetera";
 import { cn } from "@/lib/cn";
+import { urlPublica } from "@/lib/media";
 import { origenPublico } from "@/lib/origen";
 import { contextoDelPanel } from "@/lib/panel";
 import { formatearTucus, textoDeRegla } from "@/lib/tucus";
@@ -31,7 +33,7 @@ export default async function QrDeLaCaja() {
     return (
       <>
         <EncabezadoDePantalla titulo="QR de la caja" volverA="/negocios/panel/caja" />
-        <div className="px-5 lg:px-0">
+        <div className="px-4 lg:px-0">
           <Aviso tono="advertencia" titulo="Tu local todavía no carga Tucus">
             El QR de la caja aparece cuando la Municipalidad aprueba el alta.
           </Aviso>
@@ -48,19 +50,22 @@ export default async function QrDeLaCaja() {
   const destino = origen ? `${origen}/mis-tucus/caja/${codigo}` : null;
 
   return (
-    // Sin la barra de abajo en esta pantalla: el azul baja hasta el borde,
+    // Sin la barra de abajo en esta pantalla: la foto baja hasta el borde,
     // sobre el espacio que el marco le guarda a la barra.
-    <div className="-mb-[calc(6.5rem+env(safe-area-inset-bottom))] flex min-h-dvh flex-col bg-[#145ACB] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-white lg:mb-0 lg:min-h-0 lg:rounded-[28px] lg:pt-0 lg:pb-10">
+    <div className="relative isolate -mb-[calc(8rem+env(safe-area-inset-bottom))] flex min-h-dvh flex-col overflow-hidden bg-[#0D3F94] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-white lg:mb-0 lg:min-h-0 lg:rounded-[32px] lg:pt-0 lg:pb-10">
+      <FotoDeFondo foto={urlPublica(comercio.imagenPortada) ?? FOTO_DEL_MERCADO} color="#0D3F94" parejo />
       <EncabezadoDePantalla titulo="" volverA="/negocios/panel/caja" oscuro />
       <div className="flex flex-1 flex-col items-center px-6 pb-8 text-center">
-        <p className="text-sm font-semibold tracking-wide text-white/80 uppercase">{comercio.nombre}</p>
-        <h1 className="mt-2 text-3xl leading-tight font-bold">Escaneá para sumar Tucus</h1>
-        <p className="mt-2 text-white/85">
+        <p className="text-sm font-semibold text-white/90">{comercio.nombre}</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight">Escaneá para sumar Tucus</h1>
+        <p className="mt-2 text-white/90">
           {textoDeRegla(regla)} de compra
           {regla.tucusPorVisita > 0 && ` · ${formatearTucus(regla.tucusPorVisita)} por visita`}
         </p>
 
-        <div className="mt-8 rounded-[28px] bg-white p-5 shadow-[0_24px_50px_-20px_rgb(0_0_0/0.45)]">
+        {/* El vidrio es el marco: el QR va sobre blanco pleno, para que se lea. */}
+        <div className="vidrio-noche mt-8 rounded-[32px] p-4">
+        <div className="rounded-2xl bg-white p-4">
           {destino ? (
             <CodigoQr
               contenido={destino}
@@ -72,6 +77,7 @@ export default async function QrDeLaCaja() {
               No pudimos armar el QR desde esta dirección. Usá el cartel impreso de «Regla y QR».
             </p>
           )}
+        </div>
         </div>
 
         <p className="mt-6 max-w-xs leading-relaxed text-white/90">

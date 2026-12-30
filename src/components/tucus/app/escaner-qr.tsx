@@ -134,7 +134,7 @@ export function EscanerQr() {
         <Link
           href="/mis-tucus"
           aria-label="Cerrar la cámara"
-          className="grid size-11 place-items-center rounded-full hover:bg-white/15"
+          className="grid size-12 place-items-center rounded-full hover:bg-white/15"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true" className="size-6">
             <path d="M6 6l12 12M18 6 6 18" />
@@ -155,11 +155,11 @@ export function EscanerQr() {
 
         {estado.tipo !== "sin-camara" && (
           <div className="absolute inset-0 grid place-items-center">
-            <div className="relative size-64 rounded-[28px] shadow-[0_0_0_100vmax_rgb(8_19_37/0.55)]">
-              <span className="absolute -top-0.5 -left-0.5 size-12 rounded-tl-[28px] border-t-4 border-l-4 border-white" />
-              <span className="absolute -top-0.5 -right-0.5 size-12 rounded-tr-[28px] border-t-4 border-r-4 border-white" />
-              <span className="absolute -bottom-0.5 -left-0.5 size-12 rounded-bl-[28px] border-b-4 border-l-4 border-white" />
-              <span className="absolute -right-0.5 -bottom-0.5 size-12 rounded-br-[28px] border-r-4 border-b-4 border-white" />
+            <div className="relative size-64 rounded-[32px] shadow-[0_0_0_100vmax_rgb(8_19_37/0.55)]">
+              <span className="absolute -top-0.5 -left-0.5 size-12 rounded-tl-[32px] border-t-4 border-l-4 border-white" />
+              <span className="absolute -top-0.5 -right-0.5 size-12 rounded-tr-[32px] border-t-4 border-r-4 border-white" />
+              <span className="absolute -bottom-0.5 -left-0.5 size-12 rounded-bl-[32px] border-b-4 border-l-4 border-white" />
+              <span className="absolute -right-0.5 -bottom-0.5 size-12 rounded-br-[32px] border-r-4 border-b-4 border-white" />
               {estado.tipo === "mirando" && (
                 <span className="absolute inset-x-6 top-1/2 h-0.5 animate-pulse rounded-full bg-[#5EEAD4]" />
               )}
@@ -167,7 +167,7 @@ export function EscanerQr() {
           </div>
         )}
 
-        <div className="absolute inset-x-0 bottom-0 p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]" role="status" aria-live="polite">
+        <div className="absolute inset-x-0 bottom-0 p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]" role="status" aria-live="polite">
           {estado.tipo === "pidiendo" && (
             <p className="text-center text-sm text-white/85">Abriendo la cámara…</p>
           )}
@@ -182,7 +182,7 @@ export function EscanerQr() {
             </p>
           )}
           {estado.tipo === "sin-camara" && (
-            <div className="rounded-[22px] bg-white p-5 text-[#102641]">
+            <div className="vidrio rounded-3xl p-4 text-[#102641]">
               <p className="text-lg font-bold">
                 {estado.motivo === "permiso" ? "La app no tiene permiso para la cámara" : "No pudimos abrir la cámara"}
               </p>

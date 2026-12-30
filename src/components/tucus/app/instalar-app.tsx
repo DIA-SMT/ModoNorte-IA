@@ -220,7 +220,7 @@ function Paso({ numero, children }: { numero: number; children: ReactNode }) {
       <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-[#145ACB] text-sm font-bold text-white">
         {numero}
       </span>
-      <span className="pt-0.5 leading-relaxed">{children}</span>
+      <span className="pt-1 leading-relaxed">{children}</span>
     </li>
   );
 }
@@ -400,11 +400,11 @@ export function InstalarApp({ app = "tucus" }: { app?: AppInstalable }) {
   const { entorno, puedeConBoton, instalar } = useInstalacion();
   const [conPasos, setConPasos] = useState(false);
 
-  if (!entorno) return <div className="h-40 rounded-[22px] bg-[#145ACB]/10" aria-hidden="true" />;
+  if (!entorno) return <div className="h-40 rounded-3xl bg-[#145ACB]/10" aria-hidden="true" />;
 
   if (entorno.instalada) {
     return (
-      <section className="flex items-start gap-3 rounded-[22px] bg-[#EAF7F3] p-5 text-[#087350]">
+      <section className="flex items-start gap-3 rounded-3xl bg-[#EAF7F3] p-4 text-[#087350]">
         <IconoCelular />
         <div>
           <h2 className="text-lg font-bold">Ya tenés la app {nombre === "Tucus" ? "de Tucus" : nombre}</h2>
@@ -417,7 +417,7 @@ export function InstalarApp({ app = "tucus" }: { app?: AppInstalable }) {
   const esCelular = entorno.plataforma !== "computadora";
 
   return (
-    <section className="rounded-[22px] bg-[#145ACB] p-5 text-white">
+    <section className="rounded-3xl bg-[#145ACB] p-4 text-white">
       <div className="flex items-start gap-3">
         <IconoCelular />
         <div className="min-w-0">
@@ -549,14 +549,14 @@ export function AlertaDeInstalacion({ app = "tucus" }: { app?: AppInstalable }) 
         aria-modal="true"
         aria-labelledby={titulo}
         tabIndex={-1}
-        className="relative w-full max-w-md animate-[hoja-sube_280ms_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:animate-none rounded-t-[28px] bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none"
+        className="relative w-full max-w-md animate-[hoja-sube_280ms_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:animate-none rounded-t-[32px] bg-white px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none"
       >
         <span aria-hidden="true" className="mx-auto block h-1.5 w-10 rounded-full bg-slate-200" />
         <button
           type="button"
           onClick={cerrar}
           aria-label="Cerrar por ahora"
-          className="absolute top-3 right-3 grid size-11 place-items-center rounded-full text-slate-400 hover:bg-slate-100"
+          className="absolute top-3 right-3 grid size-12 place-items-center rounded-full text-slate-400 hover:bg-slate-100"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true" className="size-5">
             <path d="M6 6l12 12M18 6 6 18" />
@@ -566,7 +566,7 @@ export function AlertaDeInstalacion({ app = "tucus" }: { app?: AppInstalable }) 
         <div className="mt-4 flex items-center gap-4">
           <Image src={icono} alt="" width={64} height={64} className="size-16 shrink-0 rounded-2xl shadow-[0_8px_20px_-10px_rgb(20_90_203/0.7)]" />
           <div className="min-w-0 pr-8">
-            <h2 id={titulo} className="text-xl leading-tight font-bold text-[#102641]">
+            <h2 id={titulo} className="text-xl font-bold text-[#102641]">
               Instalá {nombre} en tu celular
             </h2>
             <p className="mt-1 text-sm leading-snug text-slate-600">
@@ -576,11 +576,11 @@ export function AlertaDeInstalacion({ app = "tucus" }: { app?: AppInstalable }) 
         </div>
 
         {mostrarPasos ? (
-          <div className="mt-5 rounded-2xl bg-[#F3F5F9] p-4">
+          <div className="mt-6 rounded-2xl vidrio-hundido p-4">
             <PasosParaInstalar entorno={entorno} nombre={nombre} />
           </div>
         ) : (
-          <ul className="mt-5 space-y-2 text-sm text-[#102641]">
+          <ul className="mt-6 space-y-2 text-sm text-[#102641]">
             {ventajas.map((ventaja) => (
               <li key={ventaja} className="flex items-center gap-2">
                 <span aria-hidden="true" className="text-[#087350]">✓</span> {ventaja}
@@ -613,7 +613,7 @@ export function AlertaDeInstalacion({ app = "tucus" }: { app?: AppInstalable }) 
           <button
             type="button"
             onClick={ignorar}
-            className="h-12 w-full rounded-2xl font-semibold text-slate-500 transition-colors hover:bg-slate-50"
+            className="h-12 w-full rounded-2xl font-semibold text-slate-500 transition-colors hover:bg-[#145ACB]/5"
           >
             Ignorar
           </button>

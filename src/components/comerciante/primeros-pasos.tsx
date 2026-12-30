@@ -56,17 +56,17 @@ export function PrimerosPasos({
         </span>
       </TituloDeBloque>
       <Tarjeta className="overflow-hidden p-0">
-        <ol className="divide-y divide-slate-100">
+        <ol className="divide-y divide-[#145ACB]/10">
           {pasos.map(({ hecho, href, titulo, detalle }, i) => {
             const contenido = (
               <>
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold",
+                    "grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold",
                     hecho && "bg-[#EAF7F3] text-[#087350]",
                     !hecho && i === siguiente && "bg-[#F5D90A] text-[#102641]",
-                    !hecho && i !== siguiente && "bg-[#F3F5F9] text-slate-600",
+                    !hecho && i !== siguiente && "vidrio-hundido text-slate-600",
                   )}
                 >
                   {hecho ? "✓" : i + 1}
@@ -83,11 +83,11 @@ export function PrimerosPasos({
             return (
               <li key={href}>
                 {hecho ? (
-                  <div className="flex min-h-14 items-center gap-3 px-5 py-3">{contenido}</div>
+                  <div className="flex min-h-14 items-center gap-3 px-4 py-3">{contenido}</div>
                 ) : (
                   <Link
                     href={href}
-                    className="flex min-h-14 items-center gap-3 px-5 py-3 transition-colors hover:bg-slate-50"
+                    className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-[#145ACB]/5"
                   >
                     {contenido}
                     <span aria-hidden="true" className="text-xl text-slate-400">

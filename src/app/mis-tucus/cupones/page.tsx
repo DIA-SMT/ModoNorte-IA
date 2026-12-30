@@ -87,9 +87,9 @@ export default async function MisCuponesEnLaApp({
   return (
     <>
       <EncabezadoDePantalla titulo="Mis cupones" />
-      <div className="space-y-7 px-5 lg:max-w-3xl lg:px-0">
+      <div className="space-y-8 px-4 lg:max-w-3xl lg:px-0">
         {primero(parametros.aviso) === "no-disponible" && (
-          <p role="status" className="rounded-[18px] bg-amber-50 px-5 py-4 text-sm text-amber-900">
+          <p role="status" className="rounded-2xl bg-amber-50 px-4 py-4 text-sm text-amber-900">
             Ese beneficio ya no está disponible: el local lo dio de baja.
           </p>
         )}

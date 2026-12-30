@@ -37,7 +37,7 @@ export function SemanaDelLocal({
             <Comparacion actual={total} anterior={anterior} />
           </span>
           {/* El detalle de cada día está, con su tabla, en «Movimiento». */}
-          <span aria-hidden="true" className="mt-5 flex items-end gap-2">
+          <span aria-hidden="true" className="mt-6 flex items-end gap-2">
             {dias.map(({ corto, nombre, valor }, i) => (
               <span key={nombre} className="flex-1 text-center">
                 <span className="block text-xs font-semibold text-[#102641] tabular-nums">{valor}</span>
@@ -50,7 +50,7 @@ export function SemanaDelLocal({
                     style={{ height: `${(valor / maximo) * 100}%` }}
                   />
                 </span>
-                <span className="mt-1.5 block text-[11px] whitespace-nowrap text-slate-500">
+                <span className="mt-2 block text-xs whitespace-nowrap text-slate-500">
                   {i === dias.length - 1 ? "Hoy" : corto.split(/\s/)[0]}
                 </span>
               </span>

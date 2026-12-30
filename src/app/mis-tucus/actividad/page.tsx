@@ -36,7 +36,7 @@ export default async function Actividad() {
   return (
     <>
       <EncabezadoDePantalla titulo="Actividad" />
-      <div className="space-y-6 px-5 lg:max-w-3xl lg:px-0">
+      <div className="space-y-6 px-4 lg:max-w-3xl lg:px-0">
         {dias.length === 0 ? (
           <Tarjeta>
             <p className="text-sm text-slate-600">
@@ -48,9 +48,9 @@ export default async function Actividad() {
             <section key={d.dia}>
               <h2 className="mb-2 px-1 text-sm font-semibold text-slate-500 first-letter:uppercase">{d.dia}</h2>
               <Tarjeta className="py-1">
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-[#145ACB]/10">
                   {d.movimientos.map((m) => (
-                    <FilaDeMovimiento key={m.id} movimiento={m} ahora={ahora} />
+                    <FilaDeMovimiento key={m.id} movimiento={m} ahora={ahora} soloHora />
                   ))}
                 </ul>
               </Tarjeta>

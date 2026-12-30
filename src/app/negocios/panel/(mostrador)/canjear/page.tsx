@@ -11,6 +11,7 @@ import {
   CONTENIDO,
   ResultadoEnMostrador,
 } from "@/components/comerciante/mostrador";
+import { Sello } from "@/components/tucus/app/cupones";
 import { EncabezadoDePantalla, Tarjeta } from "@/components/tucus/billetera";
 import { BotonEnvio } from "@/components/ui/boton-envio";
 import { IconoQr } from "@/components/ui/iconos";
@@ -86,7 +87,7 @@ function Buscador({ conFoco }: { conFoco: boolean }) {
         maxLength={16}
         placeholder="ABC-DEF"
         aria-describedby="ayuda-codigo"
-        className="block h-16 w-full rounded-2xl bg-[#F3F5F9] text-center font-mono text-3xl font-bold tracking-[0.18em] text-[#102641] uppercase ring-2 ring-transparent placeholder:font-normal placeholder:text-slate-300 focus:ring-[#145ACB] focus:outline-none"
+        className="block h-16 w-full rounded-2xl vidrio-hundido text-center font-mono text-3xl font-bold tracking-[0.18em] text-[#102641] uppercase ring-2 ring-transparent placeholder:font-normal placeholder:text-slate-300 focus:ring-[#145ACB] focus:outline-none"
       />
       <BotonEnvio ancho textoEnviando="Buscando…" className={BOTON_GRANDE}>
         Buscar
@@ -100,8 +101,8 @@ function Buscador({ conFoco }: { conFoco: boolean }) {
 
 function AyudaDelQr() {
   return (
-    <p className="flex items-start gap-3 rounded-[22px] bg-white p-5 text-sm leading-relaxed text-slate-600">
-      <IconoQr className="mt-0.5 size-6 shrink-0 text-[#145ACB]" />
+    <p className="flex items-start gap-3 vidrio rounded-3xl p-4 text-sm leading-relaxed text-slate-600">
+      <IconoQr className="mt-1 size-6 shrink-0 text-[#145ACB]" />
       <span>
         <strong className="font-semibold text-[#102641]">
           También podés escanear el QR
@@ -127,12 +128,7 @@ function Cupon({
   return (
     <div className="text-left">
       <div className="flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="titulo grid size-14 shrink-0 -rotate-6 place-items-center rounded-full bg-acento-400 px-1 text-center text-sm leading-none break-words text-tinta-950"
-        >
-          {cupon.sello}
-        </span>
+        <Sello>{cupon.sello}</Sello>
         <h2 className="min-w-0 text-xl font-bold break-words text-[#102641]">
           {cupon.titulo}
         </h2>
@@ -141,7 +137,7 @@ function Cupon({
         {cupon.detalle}
       </p>
       {condiciones && (
-        <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed whitespace-pre-line text-slate-600">
+        <p className="mt-2 line-clamp-3 text-sm leading-relaxed whitespace-pre-line text-slate-600">
           <strong className="font-semibold text-[#102641]">Condiciones:</strong>{" "}
           {condiciones}
         </p>
@@ -329,12 +325,12 @@ export default async function Canjear({
         {aviso && <Aviso tono="advertencia">{aviso}</Aviso>}
         <Tarjeta>
           <Cupon canje={canje}>
-            <dl className="mt-4 grid grid-cols-2 divide-x divide-slate-200/70 rounded-2xl bg-[#F3F5F9]">
-              <div className="px-4 py-2.5">
+            <dl className="mt-4 grid grid-cols-2 divide-x divide-slate-200/70 rounded-2xl vidrio-hundido">
+              <div className="px-4 py-2">
                 <dt className="text-xs text-slate-500">Vecino</dt>
                 <dd className="truncate text-lg font-semibold text-[#102641]">{canje.vecino}</dd>
               </div>
-              <div className="px-4 py-2.5">
+              <div className="px-4 py-2">
                 <dt className="text-xs text-slate-500">El código vence en</dt>
                 <dd className="text-lg font-semibold text-[#102641]">
                   <CuentaRegresiva

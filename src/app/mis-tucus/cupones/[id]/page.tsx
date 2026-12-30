@@ -51,7 +51,7 @@ function Estado({ tono, titulo, children }: { tono: "exito" | "espera" | "error"
     <div
       role="status"
       className={cn(
-        "mt-5 rounded-[18px] px-5 py-5 text-center",
+        "mt-6 rounded-2xl px-4 py-6 text-center",
         tono === "exito" && "bg-[#EAF7F3] text-[#0b3d2e]",
         tono === "espera" && "bg-amber-50 text-amber-900",
         tono === "error" && "bg-rose-50 text-rose-900",
@@ -118,19 +118,19 @@ export default async function CuponEnLaApp({ params }: { params: Promise<{ id: s
     <>
       <AlTope clave={`${canje.id}:${estado}`} />
       <EncabezadoDePantalla titulo="" volverA="/mis-tucus/cupones" />
-      <div className="space-y-4 px-5 lg:max-w-md lg:px-0">
-        <Tarjeta className="px-5 pt-5 pb-6 text-center">
+      <div className="space-y-4 px-4 lg:max-w-md lg:px-0">
+        <Tarjeta className="px-4 pt-6 pb-6 text-center">
           <div className="flex items-center gap-3 text-left">
             <Sello apagado={estado === "VENCIDO" || estado === "ANULADO"}>{cupon.sello}</Sello>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-[#145ACB]">{comercio.nombre}</p>
-              <h1 className="line-clamp-2 text-xl leading-tight font-bold text-[#102641]">{cupon.titulo}</h1>
+              <h1 className="line-clamp-2 text-xl font-bold text-[#102641]">{cupon.titulo}</h1>
             </div>
           </div>
 
           {estado === "EMITIDO" && (
             <>
-              <p className="mt-5 text-sm font-semibold text-[#102641]">Mostrale este código al vendedor</p>
+              <p className="mt-6 text-sm font-semibold text-[#102641]">Mostrale este código al vendedor</p>
               {url ? (
                 <div className="mx-auto mt-3 w-full max-w-[14rem] overflow-hidden rounded-2xl ring-1 ring-slate-200">
                   <CodigoQr contenido={url} className="h-auto w-full" />
@@ -142,7 +142,7 @@ export default async function CuponEnLaApp({ params }: { params: Promise<{ id: s
               )}
               <p className="mt-3 text-xs text-slate-500">O dictale este código</p>
               <p
-                className="mt-0.5 font-mono text-4xl font-bold tracking-[0.18em] text-[#102641] select-all"
+                className="mt-1 font-mono text-4xl font-bold tracking-[0.18em] text-[#102641] select-all"
                 aria-label={`Código: ${canje.codigoCorto.split("").join(" ")}`}
               >
                 {corto}
@@ -153,7 +153,7 @@ export default async function CuponEnLaApp({ params }: { params: Promise<{ id: s
                   canjeId={canje.id}
                   restanteMs={canje.expiraEn.getTime() - ahora.getTime()}
                 />
-                <p className="mt-0.5 text-xs text-slate-500">Vale hasta las {horaDelDia(canje.expiraEn)} h</p>
+                <p className="mt-1 text-xs text-slate-500">Vale hasta las {horaDelDia(canje.expiraEn)} h</p>
               </div>
               {canje.tucusPorCanje && (
                 <p className="mt-4 rounded-2xl bg-[#FFF8CC] px-4 py-3 text-sm leading-snug text-[#102641]">

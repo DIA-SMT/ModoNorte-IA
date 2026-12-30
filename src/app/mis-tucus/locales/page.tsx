@@ -22,7 +22,7 @@ export default async function MisLocales() {
   return (
     <>
       <EncabezadoDePantalla titulo="Mis locales" />
-      <div className="space-y-3 px-5 lg:px-0">
+      <div className="space-y-3 px-4 lg:px-0">
         <p className="px-1 pb-1 text-sm leading-relaxed text-slate-600">
           Los Tucus de cada local son de ese local: se suman y se usan ahí.
         </p>
@@ -44,6 +44,7 @@ export default async function MisLocales() {
                     id={l.comercioId}
                     nombre={l.nombre}
                     saldo={l.saldo}
+                    foto={l.foto}
                     regla={regla ? textoDeRegla(regla) : undefined}
                   />
                 </li>

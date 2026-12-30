@@ -108,8 +108,8 @@ export default async function TucusDelLocal({
   return (
     <>
       <EncabezadoDePantalla titulo="Regla y cartel QR" volverA="/negocios/panel" />
-      <div className="space-y-5 px-5 lg:px-0 print:p-0">
-      <div className="space-y-5 print:hidden">
+      <div className="space-y-6 px-4 lg:px-0 print:p-0">
+      <div className="space-y-6 print:hidden">
         {aviso && <AlTope clave={clave} />}
         <p className="px-1 text-sm leading-relaxed text-slate-600">
           Los Tucus de tu local son puntos para tus clientes: los juntan comprando y visitándote, y
@@ -117,7 +117,7 @@ export default async function TucusDelLocal({
         </p>
 
         {aviso && (
-          <Alerta tipo={aviso.tipo} className="rounded-[18px]">
+          <Alerta tipo={aviso.tipo} className="rounded-2xl">
             {aviso.texto}
           </Alerta>
         )}
@@ -129,7 +129,7 @@ export default async function TucusDelLocal({
             {textoDeVisita(regla)}
             {regla.id === null && " (la regla inicial: todavía no la cambiaste)"}.
           </p>
-          <div className="mt-5">
+          <div className="mt-6">
             <FormularioDeRegla
               pesosPorTucu={regla.centavosPorTucu / 100}
               tucusPorVisita={regla.tucusPorVisita}
@@ -177,7 +177,7 @@ export default async function TucusDelLocal({
             </Alerta>
           )}
           {esLocal && (
-            <Alerta tipo="advertencia" className="mt-4 rounded-2xl">
+            <Alerta tipo="advertencia" className="mt-4 rounded-2xl wrap-anywhere">
               Este QR apunta a esta computadora ({destino}): sirve para probar,
               no para imprimir.
             </Alerta>
@@ -185,7 +185,7 @@ export default async function TucusDelLocal({
           {codigo && (
             <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-slate-600">
               <span>
-                Código de la caja: <code className="font-mono font-semibold text-[#102641]">{codigo}</code>
+                Código de la caja: <code className="font-mono font-semibold break-all text-[#102641]">{codigo}</code>
               </span>
               <BotonConfirmar
                 accion={cambiarQrDeCaja}
@@ -209,9 +209,10 @@ export default async function TucusDelLocal({
       </div>
 
       {destino && (
-        <article className="cartel-a4 mx-auto flex max-w-[210mm] flex-col items-center rounded-[22px] bg-white px-6 py-10 text-center sm:px-12 sm:py-14 print:max-w-none print:rounded-none print:border-0 print:p-0">
+        <article className="cartel-a4 mx-auto flex max-w-[210mm] flex-col items-center vidrio rounded-3xl px-6 py-10 text-center sm:px-12 sm:py-14 print:max-w-none print:rounded-none print:border-0 print:p-0">
           <p className="volanta text-municipal-600">Mercado del Norte · MODO NORTE+</p>
-          <h2 className="titulo mt-4 max-w-xl text-4xl leading-tight text-tinta-900 sm:text-5xl">
+          {/* Es papel, no app: el título conserva su cuerpo para leerse de lejos. */}
+          <h2 className="titulo mt-4 max-w-xl text-4xl text-tinta-900 sm:text-[3rem] sm:leading-[3.5rem]">
             Sumá Tucus en {comercio.nombre}
           </h2>
           <p className="mt-4 max-w-md text-lg leading-relaxed text-slate-700">
@@ -224,14 +225,14 @@ export default async function TucusDelLocal({
             alt={`Código QR de la caja de ${comercio.nombre}`}
             className="mt-8 size-60 sm:size-72 print:size-[90mm]"
           />
-          <p className="mt-3 font-mono text-sm text-slate-500">{codigo}</p>
+          <p className="mt-3 font-mono text-sm break-all text-slate-500">{codigo}</p>
 
           <ol className="mt-10 grid w-full max-w-2xl gap-6 text-left sm:grid-cols-3 print:grid-cols-3">
             {PASOS.map((paso, indice) => (
               <li key={paso.titulo}>
                 <span
                   aria-hidden="true"
-                  className="titulo grid size-9 place-items-center rounded-full bg-acento-400 text-lg text-tinta-950"
+                  className="titulo grid size-8 place-items-center rounded-full bg-acento-400 text-lg text-tinta-950"
                 >
                   {indice + 1}
                 </span>

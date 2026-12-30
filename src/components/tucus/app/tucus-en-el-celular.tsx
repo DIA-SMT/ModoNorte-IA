@@ -12,7 +12,7 @@ export async function TucusEnElCelular() {
   const origen = origenPublico(process.env.NEXT_PUBLIC_APP_URL, await headers());
 
   return (
-    <section className="hidden items-center gap-5 rounded-[22px] bg-white p-5 lg:flex">
+    <section className="hidden items-center gap-6 vidrio rounded-3xl p-4 lg:flex">
       {origen && (
         <CodigoQr
           contenido={`${origen}/mis-tucus`}

@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Suspense, type ReactNode } from "react";
 
 import { BarraLateralDelLocal, PestaniasDelLocal } from "@/components/comerciante/app-del-mostrador";
+import { LuzAmbiental } from "@/components/tucus/app/escena";
 import { AlertaDeInstalacion, CapturaDeInstalacion } from "@/components/tucus/app/instalar-app";
 import { InicialDeLocal } from "@/components/tucus/billetera";
 import { CAPTURA_TEMPRANA_DE_INSTALACION } from "@/lib/instalacion";
@@ -42,7 +43,8 @@ export function MarcoDeMiLocal({
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-dvh bg-[#F3F5F9] lg:flex print:bg-white">
+    <div className="app-mercado min-h-dvh lg:flex print:bg-white">
+      <LuzAmbiental />
       {/* Antes que nada: el aviso de «se puede instalar» puede llegar antes que la app. */}
       <script dangerouslySetInnerHTML={{ __html: CAPTURA_TEMPRANA_DE_INSTALACION }} />
       <BarraLateralDelLocal
@@ -50,7 +52,7 @@ export function MarcoDeMiLocal({
         estado={comercio.estado}
         inicial={<InicialDeLocal id={comercio.id} nombre={comercio.nombre} />}
       />
-      <main className="relative mx-auto min-h-dvh w-full max-w-md min-w-0 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:max-w-5xl lg:px-10 lg:py-8 print:max-w-none print:p-0">
+      <main className="relative mx-auto min-h-dvh w-full max-w-md min-w-0 pb-[calc(8rem+env(safe-area-inset-bottom))] lg:max-w-5xl lg:px-10 lg:py-8 print:max-w-none print:p-0">
         {children}
       </main>
       <Suspense>

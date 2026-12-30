@@ -35,7 +35,7 @@ export function SaldoALaVista({ total }: { total: number }) {
   }
 
   return (
-    <div className="flex items-center justify-center gap-3 lg:justify-start">
+    <div className="flex items-center justify-between gap-4">
       <p className="text-6xl leading-none font-bold tracking-tight tabular-nums" aria-live="polite">
         {oculto ? (
           <>
@@ -51,7 +51,7 @@ export function SaldoALaVista({ total }: { total: number }) {
         onClick={alternar}
         aria-label={oculto ? "Mostrar el saldo" : "Ocultar el saldo"}
         aria-pressed={oculto}
-        className="grid size-11 place-items-center rounded-full text-white/85 transition-colors hover:bg-white/15"
+        className="grid size-12 place-items-center rounded-full text-white/85 transition-colors hover:bg-white/15"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-6">
           {oculto ? (
